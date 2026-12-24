@@ -1,0 +1,12 @@
+/* node stamp.mjs [--check]  : before every release. Writes the list of files with their fingerprints and the version into sw.js,
+   and the list of modules that the first screens need into index.html. --check only says whether both are up to date. */
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../site'), check = process.argv.includes('--check'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const walk = (d = '') => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + e.name + '/') : [d + e.name]).sort();
+/* everything app.js needs at once: these are asked for together, not one after the other */
+const seen = new Set(), follow = f => { if (seen.has(f)) return; seen.add(f); for (const m of read(f).matchAll(/^\s*(?:import|export)\s[^;]*?from\s*'(\.[^']+)'|^import\s*'(\.[^']+)'/gm)) follow(path.posix.join(path.posix.dirname(f), m[1] || m[2])); }; follow('js/app.js');
+const mods = [...seen].filter(f => f !== 'js/app.js').map(f => `<link rel="modulepreload" href="${f}">`).join('\n'); let html = read('index.html').replace(/<!-- modules -->[\s\S]*?<\/head>/, `<!-- modules -->\n${mods}\n</head>`);
+const files = walk().filter(f => !/^(_headers|sw\.js|index\.html|share\.jpg)$|\.json$/.test(f)), sum = f => 'sha256-' + crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, f))).digest('base64'), list = files.map(f => [f, sum(f)]);
+const bare = html.replace(/<meta name="version" content="[^"]*">\r?\n/, ''), V = 'pithami2-' + crypto.createHash('sha256').update(bare + JSON.stringify(list)).digest('hex').slice(0, 10); html = bare.replace('<link rel="manifest"', `<meta name="version" content="${V}">\n<link rel="manifest"`);
+const sw = read('sw.js').replace(/const V = '[^']*'/, `const V = '${V}'`).replace(/FILES = \{[\s\S]*?\n\}/, 'FILES = {\n' + list.map(([f, h]) => `  '${f}': '${h}'`).join(',\n') + '\n}');
+const same = html === read('index.html') && sw === read('sw.js'); if (check) { console.log(same ? 'up to date ' + V : 'NOT up to date: run stamp.mjs'); process.exit(same ? 0 : 1); } fs.writeFileSync(path.join(ROOT, 'index.html'), html); fs.writeFileSync(path.join(ROOT, 'sw.js'), sw); console.log(V, files.length, 'files,', seen.size, 'at the start');

@@ -1,17 +1,13 @@
 # Pithami
 
-Measure a room with the camera, photos or a tape measure, see it as a plan and in 3D, and get up to three better layouts for the furniture you have. Greek and English. Nothing leaves the visitor's device.
+"What fits in my room?": measure a room, tap the furniture you have, and the app says whether it fits, where to pass, and which layout works better. Greek and English, made for a phone, works offline after the first visit. Nothing leaves the phone.
 
-Live: https://pithami.pages.dev
+- Live: https://pithami.pages.dev (Cloudflare Pages project `pithami`, uploaded by hand; this repository is not connected to it)
+- `site/`: the whole app, no build step
+- `test/`: start `node test/serve.mjs`, then `node test/app.mjs [part of a test's name]`; needs Chrome
 
-- `site/` is exactly what is live. Plain HTML, CSS and JavaScript, no build step.
-- `tests/`: checks of the measuring, the layout and the steps. `tools/`: demo pictures.
-- `NOTES.md`: how it works and what was checked.
+After any change in `site/` run `node test/stamp.mjs` first. It writes the version and the file hashes into `sw.js`; without it, phones keep the old version.
 
-## Publish
+Never let the service worker wait for a page to reload inside its `activate` event: the page waits for the worker and both stand still.
 
-```
-npx wrangler pages deploy site --project-name pithami --branch main
-```
-
-The page is not connected to this repo: a change here goes live only when that command is run, or after the Cloudflare Pages project is connected to it.
+Version pithami2-175b41280e, 24 December 2026. The first app (before that day) is in the history of this repository.

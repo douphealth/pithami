@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Pithami: what fits in your room, and where</title>
+<meta name="description" content="Type two numbers and see what fits in your room, and where. Free, no account, nothing leaves your phone.">
+<link rel="canonical" href="https://pithami.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pithami.pages.dev/">
+<meta property="og:title" content="Pithami: what fits in your room, and where">
+<meta property="og:description" content="Type two numbers and see what fits in your room, and where. Γράψε δύο νούμερα και δες τι χωράει στο δωμάτιό σου και πού.">
+<meta property="og:image" content="https://pithami.pages.dev/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="el_GR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#CBE4DC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#10211E" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="format-detection" content="telephone=no">
+<meta name="version" content="pithami2-175b41280e">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script src="js/boot.js"></script>
+<link rel="stylesheet" href="app.css">
+<script type="module" src="js/app.js"></script>
+<!-- modules -->
+<link rel="modulepreload" href="js/store.js">
+<link rel="modulepreload" href="js/fit.js">
+<link rel="modulepreload" href="js/geom.js">
+<link rel="modulepreload" href="js/catalog.js">
+<link rel="modulepreload" href="js/share-code.js">
+<link rel="modulepreload" href="js/words.js">
+<link rel="modulepreload" href="js/plan.js">
+<link rel="modulepreload" href="js/draw.js">
+<link rel="modulepreload" href="js/dom.js">
+<link rel="modulepreload" href="js/engine.js">
+<link rel="modulepreload" href="js/screens/size.js">
+<link rel="modulepreload" href="js/screens/openings.js">
+<link rel="modulepreload" href="js/screens/pick.js">
+<link rel="modulepreload" href="js/screens/answer.js">
+<link rel="modulepreload" href="js/screens/better.js">
+<link rel="modulepreload" href="js/screens/home.js">
+</head>
+<body>
+<div id="app" data-screen="size" data-state="none">
+<header id="top">
+<button type="button" class="b ic" id="b-back" hidden></button>
+<b id="brand"><svg viewBox="0 0 34 24" aria-hidden="true"><path fill="#FFCE1F" d="M4 3h29v18H4z"/><path fill="none" stroke="#1B1A12" stroke-width="1.6" d="M9 3v6M14 3v9M19 3v6M24 3v9M29 3v6"/><path fill="none" stroke="#8A9391" stroke-width="3" d="M2.500 1v22"/></svg><span class="el">Πιθαμή</span><span class="en">Pithami</span></b>
+<span class="grow"></span>
+<button type="button" class="b ic" id="b-undo" disabled></button><button type="button" class="b ic" id="b-redo" disabled></button>
+<button type="button" class="b text" id="b-lang"><span class="el" lang="en">English</span><span class="en" lang="el">Ελληνικά</span></button>
+<button type="button" class="b ic" id="b-more" hidden></button>
+</header>
+<div id="head"><h1 id="word"><span class="el">Πόσο είναι το δωμάτιο;</span><span class="en">How big is the room?</span></h1><p id="sub"><span class="el">Παράδειγμα. Γράψε τα δικά σου.</span><span class="en">An example. Type your own numbers.</span></p></div>
+<section id="stage">
+<svg id="first" viewBox="-60 -64 560 480" aria-hidden="true"><path class="w" fill-rule="evenodd" d="M-14-14H434V354H-14zM0 0H420V340H0z"/><path class="f" d="M0 0H420V340H0z"/><path fill="#FFCE1F" d="M0-54H420V-26H0zM-54 0H-26V340H-54z"/><text x="210" y="-32" text-anchor="middle">4.20</text><text transform="translate(-32 170) rotate(-90)" text-anchor="middle">3.40</text></svg>
+<canvas id="plan" tabindex="0" role="application"></canvas>
+<div id="over"></div>
+</section>
+<main id="panel">
+<section id="size">
+<div class="pair">
+<div class="tb"><label for="len"><span class="el">Μήκος</span><span class="en">Length</span></label><div class="band"><span class="mid"><input id="len" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" maxlength="9" value="4.20" size="4"><span class="u" aria-hidden="true">m</span></span></div></div>
+<div class="tb"><label for="wid"><span class="el">Πλάτος</span><span class="en">Width</span></label><div class="band"><span class="mid"><input id="wid" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="9" value="3.40" size="4"><span class="u" aria-hidden="true">m</span></span></div></div>
+</div>
+<div class="foot"><button type="button" class="b main" id="b-next"><span class="el">Συνέχεια</span><span class="en">Next</span></button></div>
+<div class="links"><button type="button" class="b text" id="b-notape"><span class="el">Δεν έχω μέτρο</span><span class="en">I have no tape measure</span></button><button type="button" class="b text" id="b-notrect"><span class="el">Δεν είναι ορθογώνιο</span><span class="en">Not a rectangle</span></button></div>
+</section>
+<section id="scr" hidden></section>
+</main>
+</div>
+<div id="sheet"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="live" class="vh" role="status" aria-live="polite"></div>
+<div id="trouble" role="alert" hidden></div>
+<noscript><p class="nojs">Η Πιθαμή χρειάζεται JavaScript. Pithami needs JavaScript.</p></noscript>
+</body>
+</html>

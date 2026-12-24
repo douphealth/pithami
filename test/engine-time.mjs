@@ -1,0 +1,8 @@
+/* Times with 8 pieces in the room.   node engine-time.mjs
+   Every number: first call in a fresh thread of thought (cold), then the quickest and the middle one of many. Other programs on the computer make the middle worse, not the quickest. */
+import { fitNow, checkNow } from '../site/js/core.js';
+import { search } from '../site/js/layouts.js';
+import { firstRoom, make, PICK } from '../site/js/fit.js';
+const it = (k, x, y, r = 0) => ({ ...make(k), id: k, x, y, r }), room = { ...firstRoom(480, 390), items: [it('sofa', 300, 200, 90), it('coffee', 200, 200, 90), it('tv', 20, 150, 270), it('armchair', 240, 330, 180), it('dining', 420, 330), it('bookcase', 440, 15), it('desk', 60, 40), it('plant', 340, 30)] }, tidy = { ...firstRoom(560, 430), items: [it('sofa', 280, 47), it('coffee', 280, 170), it('tv', 280, 410, 180), it('armchair', 60, 190, 270), it('dining', 480, 230), it('bookcase', 510, 16), it('desk', 60, 35), it('plant', 30, 400)] };
+const plans = r => { let o; for (const x of search(r)) if (x) o = x.done; return o; }, row = (name, f, n, limit) => { const T = []; for (let i = 0; i < n; i++) { const t = performance.now(); f(i); T.push(performance.now() - t); } const cold = T[0], S = T.slice().sort((a, b) => a - b); console.log(S[0] <= limit ? 'ok  ' : 'BAD ', name.padEnd(26), 'cold', cold.toFixed(0).padStart(5), ' quickest', S[0].toFixed(1).padStart(6), ' middle', S[n >> 1].toFixed(1).padStart(6), ' limit', limit); if (S[0] > limit) process.exitCode = 1; };
+for (const [name, r] of [['crowded', room], ['tidy', tidy]]) { for (const k of PICK) row(name + ' fit ' + k, () => fitNow(r, { ...make(k), id: 'new' }), 15, 150); row(name + ' check', () => checkNow(r), 40, 40); row(name + ' layouts', () => plans(r), 12, 1200); }

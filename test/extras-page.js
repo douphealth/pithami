@@ -1,0 +1,17 @@
+/* Test page: the four extras, each loaded only on its button, as the app will do. ?lang=en, ?go=3d|bed|ar|film|photo */
+import * as R from '/extras-rooms.js';
+const q = new URLSearchParams(location.search), W = await (await fetch('/js/three/words-needed.json')).json(), L = q.get('lang') === 'en' ? 1 : 0, $ = s => document.querySelector(s); document.documentElement.lang = L ? 'en' : 'el';
+const NAME = { sofa: ['Καναπές', 'Sofa'], coffee: ['Τραπεζάκι', 'Coffee table'], tv: ['Τηλεόραση', 'TV'], armchair: ['Πολυθρόνα', 'Armchair'], bookcase: ['Βιβλιοθήκη', 'Bookcase'], plant: ['Φυτό', 'Plant'], lamp: ['Φωτιστικό', 'Lamp'], rug: ['Χαλί', 'Rug'], wardrobe: ['Ντουλάπα', 'Wardrobe'], bed: ['Κρεβάτι', 'Bed'] };
+export const t = (k, v) => { const w = W[k] ? W[k][L] : NAME[k] ? NAME[k][L] : k; return w.replace(/\{(\w+)\}/g, (m, n) => (v && v[n] !== undefined ? v[n] : m)); };
+const main = $('#main'), note = s => { $('#note').textContent = s; }; let stop = null; const T = window.T = { R, t, note };
+const clear = () => { if (stop) stop(); stop = null; main.replaceChildren(); note(''); }, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GO = {
+  async '3d'() { const m = await import('/js/three/index.js'); if (!await m.can()) return note('3D: no'); T.v = m.view(main, T.room || R.living, { words: t, calm, onPick: id => { T.picked = id; note(id || '-'); }, onRest: n => { T.rest = n; }, onStand: on => { T.inside = on; }, paper: getComputedStyle(document.body).backgroundColor }); stop = () => T.v.stop(); },
+  async bed() { T.room = R.bedroom; await GO['3d'](); T.room = null; },
+  async ar() { const m = await import('/js/ar.js'); T.ar = m; if (!await m.can()) note('AR: ' + (L ? 'not on this device' : 'όχι σε αυτή τη συσκευή')); const b = document.createElement('div'); b.className = 'x-root'; for (const it of R.living.items.filter(i => i.kind !== 'rug')) { const k = document.createElement('button'); k.className = 'x-btn'; k.textContent = t(it.kind) + ' ' + it.w + ' × ' + it.d; k.onclick = () => { T.placed = m.place(it, t); T.placed.catch(e => note(String(e.message || e))); }; b.append(k); } main.append(b); },
+  async film() { const m = await import('/js/film.js'); T.film = m; if (!await m.can()) return note('film: no'); const b = await m.film(R.before, R.after, R.moves, t, { el: main, calm, gain: R.gain }); T.blob = b; const v = document.createElement(b.type.startsWith('image') ? 'img' : 'video'); v.className = 'film'; v.src = URL.createObjectURL(b); if (v.tagName === 'VIDEO') Object.assign(v, { controls: true, loop: true, muted: true, playsInline: true, autoplay: true }); main.replaceChildren(v); note(b.type + ' ' + Math.round(b.size / 1024) + ' KB'); stop = () => URL.revokeObjectURL(v.src); },
+  async photo() { const m = await import('/js/photo.js'); if (!await m.can()) return note('photo: no'); T.p = m.inPhoto(main, T.room || R.living, t, { calm }); stop = () => T.p.stop(); }
+};
+for (const [k, n] of [['3d', '3D'], ['bed', L ? 'Bedroom 3D' : 'Υπνοδωμάτιο 3D'], ['ar', t('ar_title')], ['film', L ? 'Film' : 'Ταινία'], ['photo', L ? 'Own photo' : 'Φωτογραφία']]) { const b = document.createElement('button'); b.textContent = n; b.dataset.go = k; b.onclick = () => T.go(k); $('#bar').append(b); }
+T.go = async k => { clear(); for (const b of $('#bar').children) b.setAttribute('aria-pressed', b.dataset.go === k); try { await GO[k](); T.ready = k; } catch (e) { console.error(e); note(String(e.message || e)); } };
+T.t = t; if (q.get('go') !== 'none') T.go(q.get('go') || '3d');

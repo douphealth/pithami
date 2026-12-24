@@ -1,0 +1,49 @@
+/* The extras: 3D, real room, film, own photo. Loaded with the first of them. Uses the app's colours when they are there. */
+.x-root, .x3-flat, .x-btn { --x-paper: var(--g, #F4EEE2); --x-ink: var(--ink, #16130A); --x-soft: var(--quiet, #6A6252); --x-line: var(--soft2, #CFC4AF); --x-tape: var(--tape, #FFCE1F); --x-sheet: var(--sheet, #FFFDF7); --x-txt: var(--txt, system-ui, sans-serif); --x-num: var(--num, Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif); }
+@media (prefers-color-scheme: dark) { .x-root, .x3-flat, .x-btn { --x-paper: var(--g, #1B1A17); --x-ink: var(--ink, #F4EEE2); --x-soft: var(--quiet, #B7AD9A); --x-line: var(--soft2, #4A453B); --x-sheet: var(--sheet, #26241F); } }
+.x-btn { min-height: 48px; min-width: 48px; padding: 0 18px; border: 2px solid var(--x-ink); border-radius: 4px; background: var(--x-sheet); color: var(--x-ink); font: 600 17px/1.2 var(--x-txt); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.x-btn:focus-visible, .x-swatch:focus-visible, .x-cv:focus-visible, .x3-cv:focus-visible, .x-pick:focus-within { outline: 3px solid var(--x-tape); outline-offset: 2px; box-shadow: 0 0 0 5px var(--x-ink); }
+.x-btn[disabled] { opacity: .45; cursor: default; }
+.x-btn.main { background: var(--x-tape); border-color: #16130A; color: #16130A; }
+.x3-cv { cursor: grab; outline: none; } .x3-cv:active { cursor: grabbing; }
+.x-hide { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.x-root [hidden], .x-btn[hidden] { display: none; }
+/* the film while it is made */
+.film-cv { display: block; width: 100%; height: 100%; object-fit: contain; }
+.film-cv.x-hide { width: 1px; height: 1px; opacity: .01; }
+.film-say { position: absolute; left: 12px; right: 12px; bottom: 12px; margin: 0; padding: 10px 14px 14px; border-radius: 4px; background: linear-gradient(var(--x-tape), var(--x-tape)) 0 100% / calc(var(--p, 0) * 100%) 6px no-repeat var(--x-sheet); color: var(--x-ink); font: 600 18px/1.3 var(--x-txt); }
+/* the own photo. In the app it lies in a sheet with the class "tall": it takes the whole sheet, and on a phone on its side the whole screen */
+@media (orientation: portrait) { #sheet section.tall { max-height: none; height: 96vh; height: calc(var(--h, 100dvh) - 10px); } }
+@media (orientation: landscape) and (max-height: 560px) { #sheet section.tall { width: 100vw; } #sheet section.tall header { padding-top: 2px; padding-bottom: 0; } }
+#sheet .tall .sb { flex: 1 1 auto; display: flex; flex-direction: column; padding: 0 6px 6px; } #sheet .tall #photo { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; } #sheet .tall .ph { flex: 1 1 0; height: auto; }
+.x-btn { text-align: center; justify-content: center; }
+.ph { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; box-sizing: border-box; padding: 10px; color: var(--x-ink); font: 400 17px/1.35 var(--x-txt); }
+.ph p { margin: 0; } .ph-say { font: 600 19px/1.28 var(--x-txt); min-height: 2.56em; display: flex; align-items: center; } .ph[data-step="dots"] .ph-say { font-size: 17px; min-height: 3.84em; } .ph-small { color: var(--x-soft); font-size: 16px; }
+.ph { overflow-y: auto; } .ph > * { flex: none; }
+.ph .ph-view { position: relative; flex: 1 1 0; min-height: 200px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; border-radius: 4px; }
+.ph[data-step="dots"] .ph-view { background: #3A3732; } .ph[data-step="see"] .ph-view { flex: 0 1 auto; } .ph[data-step="see"] .ph-bar { margin-top: auto; }
+.ph-cv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; } .ph-gl { position: absolute; outline: none; }
+.ph-dot { position: absolute; left: 0; top: 0; width: 48px; height: 48px; padding: 0; border: 0; background: none; border-radius: 50%; touch-action: none; }
+.ph-dot::before { content: ""; position: absolute; inset: 12px; border-radius: 50%; border: 5px solid var(--x-tape); box-shadow: 0 0 0 2.5px #16130A, inset 0 0 0 2.5px #16130A; } .ph-dot.on::before { inset: 17px; border-width: 3px; }
+.ph-dot:focus-visible { outline: 3px solid #fff; outline-offset: -4px; }
+.ph-loupe { position: absolute; top: 8px; width: 132px; height: 132px; border-radius: 50%; box-shadow: 0 0 0 3px #FFCE1F, 0 0 0 5.5px #16130A; pointer-events: none; z-index: 2; }
+.ph-more { display: flex; flex-direction: column; gap: 8px; } .ph-walls, .ph-things, .ph-colours { display: flex; gap: 8px; overflow-x: auto; padding: 4px; scrollbar-width: none; }
+.x-pick { flex: none; display: flex; flex-direction: column; align-items: center; min-width: 60px; padding: 4px 6px 3px; border: 2px solid transparent; border-radius: 4px; background: none; color: var(--x-ink); font: 600 17px/1.15 var(--x-num); touch-action: manipulation; } .x-pick canvas { width: 44px; height: 36px; }
+.x-pick[aria-checked="true"], .x-pick[aria-pressed="true"] { border-color: var(--x-ink); background: var(--x-sheet); } .x-pick[aria-pressed="false"] { opacity: .5; } .x-pick:focus-visible { outline: 3px solid var(--x-ink); outline-offset: 1px; }
+.x-swatch { flex: none; box-sizing: border-box; min-width: 48px; height: 48px; padding: 0 12px; border: 2px solid var(--x-ink); border-radius: 50%; background: var(--c, transparent); color: var(--x-ink); font: 600 16px/1 var(--x-txt); touch-action: manipulation; } .x-swatch:first-child { border-radius: 4px; } .x-swatch[aria-checked="true"] { box-shadow: 0 0 0 3px var(--x-sheet), 0 0 0 6px var(--x-ink); } .ph-colours { padding: 7px; }
+.ph-bar { display: flex; gap: 10px; } .ph-bar .x-btn { flex: 1 1 0; min-height: 54px; padding: 0 10px; } .ph[data-step="start"] .ph-bar { flex-direction: column; } .ph[data-step="start"] .x-btn { flex: none; font-size: 19px; min-height: 58px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .ph { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 272px; } .ph[data-step="start"] { display: flex; } .ph .ph-view { grid-area: 1 / 1 / 4 / 2; min-height: 160px; aspect-ratio: auto !important; } .ph .ph-say { grid-column: 2; font-size: 17px; min-height: 2.56em; } .ph-more { grid-column: 2; overflow-y: auto; gap: 2px; } .ph-more > * { flex: none; } .ph-bar { grid-column: 2; gap: 6px; } .ph .ph-bar .x-btn { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 4px; font-size: 16px; line-height: 1.15; }
+}
+@media (orientation: portrait) and (max-height: 700px) { .ph { gap: 6px; padding-top: 4px; } .ph .ph-say { font-size: 16px; min-height: 2.56em; } .ph[data-step="see"] .ph-say { min-height: 1.3em; } .ph-more { gap: 2px; } .ph .x-pick canvas { width: 36px; height: 29px; } .ph-bar .x-btn { min-height: 48px; } }
+/* the layer over the camera */
+.ar { position: fixed; inset: 0; z-index: 1000; touch-action: none; user-select: none; -webkit-user-select: none; color: var(--x-ink); }
+.ar-say { position: absolute; left: max(12px, env(safe-area-inset-left)); right: 124px; top: max(12px, env(safe-area-inset-top)); margin: 0; padding: 11px 14px; border-radius: 4px; background: var(--x-sheet); font: 600 18px/1.3 var(--x-txt); pointer-events: none; }
+.ar-x { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); min-width: 100px; padding: 0 12px; }
+.ar-bar { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; gap: 10px; }
+.ar-bar .x-btn { flex: 1; min-height: 56px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .ar-say { right: auto; width: min(38vw, 300px); }
+  .ar-bar { left: auto; width: 190px; flex-direction: column; } .ar-bar .x-btn { flex: none; }
+}
+.x3-in { position: absolute; right: 12px; bottom: 12px; z-index: 2; }

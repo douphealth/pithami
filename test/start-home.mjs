@@ -1,0 +1,4 @@
+﻿/* node start-home.mjs out.jpg : the drawn home, for looking at */
+import { phone, HOME } from './phone.mjs'; import { writeFileSync } from 'node:fs';
+const p = await phone({ w: 1000, h: 1000, dpr: 1, touch: false, lang: 'en' }); try { await p.visit();
+  const u = await p.js(`const [S,D,H]=await Promise.all([import('./js/share-code.js'),import('./js/draw.js'),import('./js/demo-home.js')]);const c=document.createElement('canvas');c.width=1000;c.height=1000;const x=c.getContext('2d');x.fillStyle='#CBE4DC';x.fillRect(0,0,1000,1000);const s=1;for(const q of H.HOME){D.scene(x,S.unpack(q.code),{s,x:35+q.at[0]*s,y:35+q.at[1]*s},{dark:false,dpr:1,soft:true})}return c.toDataURL('image/jpeg',.9)`); writeFileSync(process.argv[2], Buffer.from(u.split(',')[1], 'base64')); console.log(p.errors.join('|')); } finally { await p.end(); }

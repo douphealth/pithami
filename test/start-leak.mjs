@@ -1,0 +1,9 @@
+/* The way must never "leak" through a gap that is too narrow. Walk marks the gap between two things as a line on a net of points; a line at exactly 45 degrees
+   used to run right through the points, and rounding opened a hole in it: 81 cm was promised where 57 are free.
+   Two things stand corner to corner, dx and dy apart, whole centimetres; the only way leads between the two corners. */
+import { Walk, scene } from '../site/js/walk.js'; import { rectRoom } from '../site/js/fit.js'; let n = 0, bad = 0, worst = ''; const at = (id, x0, y0, x1, y1, r, kind = 'dresser') => r % 180 ? { id, kind, x: (x0 + x1) / 2, y: (y0 + y1) / 2, r, w: y1 - y0, d: x1 - x0, h: 80 } : { id, kind, x: (x0 + x1) / 2, y: (y0 + y1) / 2, r, w: x1 - x0, d: y1 - y0, h: 80 };
+for (const [dx, dy] of [[40, 40], [30, 30], [50, 50], [35, 35], [45, 45], [41, 41], [40, 20], [20, 40], [30, 60], [25, 50], [40, 41], [33, 44]]) for (let s = 0; s < 40; s++) for (const g of [5, 10]) {
+  const L = 200 + s, D = 90 + dy + 48, room = { v: 2, type: 'bedroom', poly: rectRoom(560, D), h: 270, openings: [{ id: 'o', kind: 'opening', wall: 3, at: 2, w: 70, h: 210, sill: 0, hinge: 'a', swing: 'out' }], items: [] }, I = [at('a', 0, 0, L, 90, 270, 'wardrobe'), at('b', L + dx, 90 + dy, L + dx + 100, D, 180), at('c', 500, 0, 560, 60, 0, 'wardrobe')], real = Math.hypot(dx, dy); I[0].kind = 'dresser'; I[0].r = 0; I[0].w = L; I[0].d = 90;
+  const m = new Walk(scene(room), g).run(I.slice(1).concat({ ...I[0], r: 0 })), c = m.stops.find(q => q.to === 'c').cm; n++; if (c > real + 0.1) { bad++; worst = worst || `${dx} x ${dy}, shifted ${s}, net ${g}: promised ${c.toFixed(1)}, free ${real.toFixed(1)}`; }
+}
+console.log(`${n} narrow places, ${bad} leak ${worst}`); console.log(bad ? 'wrong' : 'all right'); process.exitCode = bad ? 1 : 0;

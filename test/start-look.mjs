@@ -1,0 +1,4 @@
+/* node start-look.mjs  : what starter.js makes of the usual sizes, as text with times */
+import { TYPE, TYPES, blank, furnishNow } from '../site/js/starter.js';
+const T = []; for (const t of TYPES) for (const [w, d] of TYPE[t].usual) { const r = blank(t, w, d); let a = performance.now(), o = furnishNow(r); a = performance.now() - a; T.push(a); console.log(`${t} ${w}x${d}  ${a.toFixed(0)} ms` + (o.small ? '  SMALL ' + JSON.stringify(o.small.lack) + ' ' + o.small.items.map(i => i.kind).join() : '')); for (const p of o.plans) console.log(`   ${p.key} ${p.tight ? 'TIGHT ' : ''}${p.cm} cm: ` + p.items.map(i => i.kind + ' ' + i.w + 'x' + i.d).join(', ') + '\n      ' + p.facts.map(f => JSON.stringify(f)).join(' ')); }
+T.sort((a, b) => a - b); console.log('middle', T[T.length >> 1].toFixed(0), 'worst', T[T.length - 1].toFixed(0));

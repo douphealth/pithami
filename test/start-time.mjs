@@ -1,0 +1,6 @@
+/* node start-time.mjs [times slower = 4] [only this kind] : how long starter.js takes for the usual sizes, until the first version and until all.
+   Counts the processor's own time (not the clock), so other programs on the computer hardly change it. */
+import { TYPE, TYPES, blank, furnish } from '../site/js/starter.js'; const K = +process.argv[2] || 4, only = process.argv[3], cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+const run = (r, part) => { const g = furnish(r); for (; ;) { const x = g.next(); if (x.done || part && x.value) return x.value; } }, time = (f) => { let n = 0; const t = cpu(); while (cpu() - t < 260 && n < 60) { f(); n++; } return (cpu() - t) / n * K; };
+for (let i = 0; i < 2; i++) for (const k of TYPES) if (!only || k === only) run(blank(k)); let one = 0, all = 0; for (const k of TYPES) { if (only && k !== only) continue; const L = TYPE[k].usual.map(([w, d]) => { const r = blank(k, w, d), a = time(() => run(r, true)), b = time(() => run(r)); one = Math.max(one, a); all = Math.max(all, b); return `${w}x${d}: ${a.toFixed(0)} / ${b.toFixed(0)} ms`; }); console.log(k.padEnd(8), L.join('   ')); }
+console.log(`a phone ${K} times slower: first version after at most ${one.toFixed(0)} ms, all after at most ${all.toFixed(0)} ms`); process.exitCode = one > 500 ? 1 : 0;

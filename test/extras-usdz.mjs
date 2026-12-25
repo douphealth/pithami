@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { shells, SIZE } from './extras-shapes.mjs';
 import { usdz } from '../site/js/three/usdz.js';
 import { KNOWN } from '../site/js/three/shapes.js';
+import { upOf } from '../site/js/catalog.js';
 import { deflateSync, crc32 } from 'node:zlib';
 export function read(b) { // → { files: Map name → bytes }, throws when a rule of the format is broken
   const v = new DataView(b.buffer, b.byteOffset, b.length), e = b.length - 22; if (v.getUint32(e, true) !== 0x06054b50) throw Error('no end record'); const n = v.getUint16(e + 10, true); let o = v.getUint32(e + 16, true), end = 0; const files = new Map(); if (o + v.getUint32(e + 12, true) !== e) throw Error('directory size');
@@ -22,7 +23,7 @@ export function parse(files) {
 const tri = x => { const o = []; let k = 0; for (const c of x.cnt) { for (let j = 2; j < c; j++) o.push(x.i[k], x.i[k + j - 1], x.i[k + j]); k += c; } return o; };
 export function check(b, it) { // → worst size error in cm
   const f = read(b), q = parse(f), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; if (q.up !== 'Y') throw Error('up'); let open = 0, vol = 0, tapes = 0; for (const x of q.M) { const s = shells({ p: x.p, i: tri(x), n: x.n || [] }); open += s.open || 0; if (s.inward) throw Error(x.name + ' has ' + s.inward + ' shells inside out'); if (x.name.startsWith('Tape')) { tapes++; continue; } for (let i = 0; i < x.p.length; i++) { lo[i % 3] = Math.min(lo[i % 3], x.p[i]); hi[i % 3] = Math.max(hi[i % 3], x.p[i]); } }
-  const k = q.unit * 100, S = hi.map((h, i) => (h - lo[i]) * k), err = Math.max(Math.abs(S[0] - it.w), Math.abs(S[1] - it.h), Math.abs(S[2] - it.d), Math.abs(lo[1]) * k); return { err, open, parts: q.M.length - tapes, tapes, kb: b.length / 1024, tris: q.M.reduce((s, x) => s + tri(x).length / 3, 0) };
+  const k = q.unit * 100, S = hi.map((h, i) => (h - lo[i]) * k), err = Math.max(Math.abs(S[0] - it.w), Math.abs(S[1] - it.h), Math.abs(S[2] - it.d), Math.abs(lo[1] * k - upOf(it))); return { err, open, parts: q.M.length - tapes, tapes, kb: b.length / 1024, tris: q.M.reduce((s, x) => s + tri(x).length / 3, 0) };
 }
 if (process.argv[1].endsWith('extras-usdz.mjs')) {
   const [, , file, w, d, h] = process.argv; if (file) { console.log(check(new Uint8Array(readFileSync(file)), { w: +w, d: +d, h: +h })); process.exit(); }

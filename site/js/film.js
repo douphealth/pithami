@@ -7,6 +7,8 @@
 import { Painter } from './three/gl.js';
 import { Stage } from './three/stage.js';
 import { drawFlat } from './three/flat.js';
+import { mini, angle, frame as inFrame, band } from './three/shot.js';
+import { sunNow, towards, riseSet, mainWindow } from './three/sun.js';
 import { clean, walls, bounds, parts, overlap, inside, spin, corners, clamp, lerp, ease, wording, el, css, FLAT, FONT, TAPE, INK } from './three/base.js';
 
 const W = 720, H = 1280, RH = 760, RY = 176, LEN = 6, GO = 0.9, END = 4.6, PAPER = '#F4EEE2', SOFT = '#6A6252';
@@ -39,7 +41,7 @@ async function measure(a, b) { try { const E = await import('./engine.js'), [p, 
 
 export async function film(before, after, moves, words, o = {}) {
   css(); const t = wording(words), s = script(before, after, moves), stop = () => { if (o.signal && o.signal.aborted) throw new DOMException('stopped', 'AbortError'); }, gain = o.gain === undefined ? await measure(before, after) : o.gain, type = o.still ? '' : kind(); stop(); if (document.fonts && document.fonts.ready) await document.fonts.ready;
-  const room = await rooms(s, o, !type); try { stop(); if (type) { try { const b = await record(s, room, gain, t, type, o, stop); if (b && b.size > 5000) return b; } catch (e) { if (e.name === 'AbortError') throw e; } } return await card(s, room, gain, t); } finally { room.end(); }
+  const room = await rooms(s, o, !type); try { stop(); if (type) { try { const b = await record((c, n) => paint(c, s, room, gain, t, n), t, type, o, stop); if (b && b.size > 5000) return b; } catch (e) { if (e.name === 'AbortError') throw e; } } return await card(s, room, gain, t); } finally { room.end(); }
 }
 
 /* the room in 3D, or drawn flat where 3D is missing or too slow to be recorded */
@@ -48,7 +50,8 @@ async function rooms(s, o, still) {
   try {
     const cv = el('canvas', '', { width: W, height: RH }); p = new Painter(cv, {}); p.setRoom({ ...s.A, items: s.A.items }); const st = Object.assign(Object.create(Stage.prototype), { room: s.A, p, cam: { yaw: -0.6, pitch: 0.92, zoom: 1, pan: [0, 0] }, pad: { l: 0, r: 0, t: 0, b: 0 }, in: 0, inTo: 0, hot: null, me: {}, pose: null }); st.walls(); const face = yaw => st.ws.forEach((w, i) => { st.cut[i] = w.n[0] * Math.sin(yaw) + w.n[1] * Math.cos(yaw) >= -0.08 ? 1 : 0; }); face(-0.52);
     const set = (u, pose) => { st.cam.yaw = lerp(-0.6, -0.44, ease(u)); p.setItems(s.items, pose); }; draw.live = (u, pose) => { set(u, pose); p.draw({ ...st.view(W, RH), w: W, h: RH }); return cv; }; draw.still = async (u, w = W, h = RH, n = 24) => { set(u, s.pose(u)); return p.still(st.view(w, h), w, h, n); };
-    if (!still) { draw.live(0, s.pose(0)); const g = p.gl, b = new Uint8Array(4); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); const t0 = performance.now(); for (let i = 0; i < 5; i++) { draw.live(i / 5, s.pose(i / 5)); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); } if ((performance.now() - t0) / 5 > 27) { draw.live = draw.still = null; return draw; } }
+    const quick = () => { draw.live(0, s.pose(0)); const g = p.gl, b = new Uint8Array(4); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); const t0 = performance.now(); for (let i = 0; i < 5; i++) { draw.live(i / 5, s.pose(i / 5)); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); } return (performance.now() - t0) / 5; };
+    if (!still && quick() > 27) { p.simple(); if (quick() > 32) { draw.live = draw.still = null; return draw; } } // first the simpler light, then the plan
     draw.first = await draw.still(0); draw.last = await draw.still(1);
   } catch (e) { draw.live = draw.still = draw.first = draw.last = null; } return draw;
 }
@@ -71,13 +74,35 @@ function ribbon(c, gain, s, t, e, y, h, width) {
   const key = gain && 'k_' + gain.key, line = key ? t(key, { from: whole(gain.from), to: whole(gain.to) }) : ''; c.fillStyle = TAPE; c.fillRect(0, y, lerp(h * 2, width, e), h); c.fillStyle = INK; for (let x = 9; x < lerp(h * 2, width, e); x += 9) c.fillRect(x, y, x % 90 ? 2 : 3, h * (x % 90 ? 0.14 : 0.3)); big(c, count, 44, y + h * 0.84, h * 0.56, 0, width - 88); if (line && line !== key) big(c, line, 44, y + h + 62, 44);
 }
 
-async function record(s, room, gain, t, type, o, stop) {
+/* six seconds of draw(c, time), recorded as they are shown */
+async function record(draw, t, type, o, stop) {
   const cv = el('canvas', 'film-cv' + (o.el && !o.calm ? '' : ' x-hide'), { width: W, height: H }), c = cv.getContext('2d', { alpha: false }); (o.el || document.body).append(cv); let note = null; if (o.el) { note = el('p', 'x-root film-say', { role: 'status' }); note.textContent = t('film_making'); o.el.append(note); }
   try {
-    paint(c, s, room, gain, t, 0); const stream = cv.captureStream(30), R = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4500000 }), bits = []; let bad = null; R.ondataavailable = e => { if (e.data && e.data.size) bits.push(e.data); }; R.onerror = e => { bad = e.error || new Error('recorder'); }; const ended = new Promise(r => { R.onstop = r; }); R.start(1000); let time = 0, last = performance.now();
-    while (time < LEN + 0.12) { await frame(); stop(); if (bad) throw bad; const now = performance.now(), gap = now - last; last = now; if (document.hidden || gap > 700) { if (R.state === 'recording') R.pause(); while (document.hidden) await new Promise(r => setTimeout(r, 120)); if (R.state === 'paused') R.resume(); last = performance.now(); continue; } time += gap / 1000; paint(c, s, room, gain, t, Math.min(time, LEN)); if (note) note.style.setProperty('--p', Math.min(1, time / LEN)); }
+    draw(c, 0); const stream = cv.captureStream(30), R = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4500000 }), bits = []; let bad = null; R.ondataavailable = e => { if (e.data && e.data.size) bits.push(e.data); }; R.onerror = e => { bad = e.error || new Error('recorder'); }; const ended = new Promise(r => { R.onstop = r; }); R.start(1000); let time = 0, last = performance.now();
+    while (time < LEN + 0.12) { await frame(); stop(); if (bad) throw bad; const now = performance.now(), gap = now - last; last = now; if (document.hidden || gap > 700) { if (R.state === 'recording') R.pause(); while (document.hidden) await new Promise(r => setTimeout(r, 120)); if (R.state === 'paused') R.resume(); last = performance.now(); continue; } time += gap / 1000; draw(c, Math.min(time, LEN)); if (note) note.style.setProperty('--p', Math.min(1, time / LEN)); }
     if (R.state !== 'inactive') R.stop(); await ended; stream.getTracks().forEach(k => k.stop()); return new Blob(bits, { type: (R.mimeType || type).split(';')[0] });
   } finally { cv.remove(); if (note) note.remove(); }
+}
+
+/* A day in the room, in six seconds: the sun goes round, the lamps come on, the picture turns a little.
+     tour(room, { el, calm, signal, title, left, mark, where, month }) → Blob, or an error where the phone cannot record */
+export async function tour(room, o = {}) {
+  css(); const type = kind(), t = wording(o.words || {}), stop = () => { if (o.signal && o.signal.aborted) throw new DOMException('stopped', 'AbortError'); }; if (!type) throw new Error('no recorder'); if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  const R = clean(room), Y = 168, Z = 960, st = mini(R), s = R.look && R.look.s || {}, win = mainWindow(R), rs = s.a !== undefined ? riseSet(o.where, o.month) : null;
+  try {
+    const cam = { ...angle(R, W / Z), pitch: 0.86 }, box = { l: 26, r: 26, t: 30, b: 30 }, turn = 0.15, F = [-turn, 0, turn].map(d => inFrame(st, W, Z, { ...cam, yaw: cam.yaw + d }, box)), zoom = Math.max(...F.map(f => f.zoom)), day = [0.5, 4.1], dusk = [3.8, 4.9];
+    const light = n => { const k = clamp((n - day[0]) / (day[1] - day[0]), 0, 1), lamps = ease(clamp((n - dusk[0]) / (dusk[1] - dusk[0]), 0, 1)), night = clamp((n - dusk[0]) / (dusk[1] - dusk[0]), 0, 1); if (s.n || !win) return { alt: lerp(8 + 34 * Math.sin(k * Math.PI), -6, night), dir: [0, -1, 0], lamps };
+      if (rs && rs.up === undefined) { const q = sunNow(o.where, o.month, lerp(rs.rise + 0.35, rs.set - 0.1, k)); return { alt: lerp(q.alt, -6, night), dir: towards(q, s.a), lamps }; }
+      const w = walls(R.poly)[win.wall], alt = 11 + 27 * Math.sin(k * Math.PI), e = alt * Math.PI / 180, a = Math.atan2(-w.n[1], -w.n[0]) + lerp(-1.05, 1.05, k); return { alt: lerp(alt, -6, night), dir: [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], lamps }; };
+    let q = 1; const cv = st.cv, one = n => { const u = ease(clamp(n / LEN, 0, 1)), d = lerp(-turn, turn, u), i = u * 2, a = F[Math.min(1, Math.floor(i))], b = F[Math.min(2, Math.floor(i) + 1)], v = i - Math.min(1, Math.floor(i)), w = Math.round(W * q), h = Math.round(Z * q); if (cv.width !== w) { cv.width = w; cv.height = h; } st.cam = { ...cam, yaw: cam.yaw + d, zoom, pan: [0, 0], shift: [lerp(a.shift[0], b.shift[0], v), lerp(a.shift[1], b.shift[1], v)] }; st.face(st.cam.yaw); st.p.setLight(light(n)); st.p.draw({ ...st.view(W, Z), w, h }); return cv; };
+    /* how fast is this phone? smaller or simpler pictures rather than a jerky film */
+    const g = st.p.gl, px = new Uint8Array(4), test = () => { one(1); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < 4; i++) { one(1.4 + i); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); } return (performance.now() - t0) / 4; }; let ms = test(); if (ms > 27) { st.p.simple(); ms = test(); } if (ms > 27) { q = ms > 50 ? 0.5 : 0.7; test(); }
+    const draw = (c, n) => {
+      c.globalAlpha = 1; c.fillStyle = PAPER; c.fillRect(0, 0, W, H); c.drawImage(one(n), 0, Y, W, Z); c.fillStyle = INK; c.textBaseline = 'alphabetic'; c.textAlign = 'left'; big(c, o.title || '', 44, 118, 84, 0, W - 250); band(c, W, H - 96, 96, o.left || '', o.mark || '');
+      /* the way of the sun, small, in the corner */
+      const k = clamp((n - day[0]) / (day[1] - day[0]), 0, 1), x = W - 118, y = 128, r = 66; c.lineWidth = 3; c.strokeStyle = 'rgba(22,19,10,.35)'; c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.stroke(); c.strokeStyle = INK; c.beginPath(); c.moveTo(x - r - 14, y); c.lineTo(x + r + 14, y); c.stroke(); const a = Math.PI * (1 + k), down = clamp((n - dusk[0]) / 0.7, 0, 1); c.save(); c.beginPath(); c.rect(x - r - 30, y - r - 30, 2 * r + 60, r + 28.5); c.clip(); c.beginPath(); c.arc(x + Math.cos(a) * r, y + Math.sin(a) * r + down * 26, 15, 0, 7); c.fillStyle = TAPE; c.fill(); c.lineWidth = 3.5; c.stroke(); c.restore();
+    }; void t; stop(); return await record(draw, k => ({ film_making: o.making || '' })[k] || '', type, o, stop);
+  } finally { st.p.end(); }
 }
 
 /* before above, after below: for phones that cannot record */

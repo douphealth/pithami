@@ -19,8 +19,8 @@ export class Mesh {
   skin(R, s) { const K = R.map(r => r.map(q => this.v(q[0], q[1], s))); for (let i = 0; i + 1 < K.length; i++) for (let j = 0; j + 1 < K[i].length; j++) { this.tri(K[i][j], K[i + 1][j], K[i + 1][j + 1]); this.tri(K[i][j], K[i + 1][j + 1], K[i][j + 1]); } }
   /* rounded box standing on y. o: r = radius, seg = steps, puff = how much each side swells [x, y, z] */
   box(x, y, z, w, h, d, s, o = {}) {
-    const H = [w / 2, h / 2, d / 2], r = Math.min(o.r === undefined ? 0.5 : o.r, ...H), seg = r < 0.05 ? 0 : o.seg || (r > 3 ? 3 : r > 1.2 ? 2 : 1), f = o.puff, C = [x, y + h / 2, z];
-    const grid = a => { if (!seg) return [-H[a], H[a]]; const g = [], m = f ? 4 : 1, t = i => Math.tan(i / seg * Math.PI / 4); for (let i = seg; i >= 0; i--) g.push(-H[a] + r - r * t(i)); for (let i = 1; i < m; i++) g.push((H[a] - r) * (2 * i / m - 1)); for (let i = 0; i <= seg; i++) g.push(H[a] - r + r * t(i)); return g; };
+    const H = [w / 2, h / 2, d / 2], r = Math.min(o.r === undefined ? 0.5 : o.r, ...H), seg = r < 0.05 ? 0 : o.seg || (r > 1.2 ? 2 : 1), f = o.puff, C = [x, y + h / 2, z];
+    const grid = a => { if (!seg) return [-H[a], H[a]]; const g = [], m = f ? 3 : 1, t = i => Math.tan(i / seg * Math.PI / 4); for (let i = seg; i >= 0; i--) g.push(-H[a] + r - r * t(i)); for (let i = 1; i < m; i++) g.push((H[a] - r) * (2 * i / m - 1)); for (let i = 0; i <= seg; i++) g.push(H[a] - r + r * t(i)); return g; };
     const G = [grid(0), grid(1), grid(2)];
     const pt = (q, face) => {
       if (!seg) return [q.map((v, i) => v + C[i]), face];

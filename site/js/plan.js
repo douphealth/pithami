@@ -3,6 +3,7 @@
 import { walls, onWall, bounds, corners, toLocal, dist, clamp, nearest, turn } from './geom.js';
 import { parts, flat, KINDS, make } from './catalog.js';
 import { leaves, gaps, snap, blocked, pushIn, addOpening, moveOpening } from './fit.js';
+import { tint } from './look-plan.js';
 import { palette, shell, floor, paint, opening, piece, tuck, shadow, placed, outline, trace, tape, tapeCase, wallTapes, person, order, T } from './draw.js';
 import { metres, t } from './words.js';
 
@@ -141,7 +142,7 @@ export class Plan {
   layer(cv, f) { const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); f(c); }
   room(c) { c.translate(this.v.x, this.v.y); c.scale(this.v.s, this.v.s); }
   frame(n) {
-    const o = this.o, r = o.room, c = this.c; if (!r || !this.W) return; const t0 = now(); this.glide(n); const s = this.v.s, dpr = this.dpr, pal = palette(r.style || 'shutter', o.dark), ws = walls(this.poly), g = this.g, mov = g && g.live && g.hit.k === 'item' ? g.hit.id : this.press && !this.from ? this.press : null, vk = [s, this.v.x, this.v.y, o.dark, dpr].join(), size = o.mode === 'size', place = ['door', 'window', 'balcony', 'opening'].includes(o.mode), opn = place ? clamp((n - (this.t.open || 0)) / 420, 0, 1) : 1;
+    const o = this.o, r = o.room, c = this.c; if (!r || !this.W) return; const t0 = now(); this.glide(n); const s = this.v.s, dpr = this.dpr, pal = tint(palette(r.style || 'shutter', o.dark), r), ws = walls(this.poly), g = this.g, mov = g && g.live && g.hit.k === 'item' ? g.hit.id : this.press && !this.from ? this.press : null, vk = [s, this.v.x, this.v.y, o.dark, dpr, pal.paint].join(), size = o.mode === 'size', place = ['door', 'window', 'balcony', 'opening'].includes(o.mode), opn = place ? clamp((n - (this.t.open || 0)) / 420, 0, 1) : 1;
     const kA = vk + JSON.stringify([this.poly, r.openings, r.floor, r.style, r.guess, o.hotDoor && [...o.hot], o.mode, this.preview ? 1 : 0, opn]), hotDoors = o.hot;
     if (kA !== this.kA || this.hd !== hotDoors) { this.kA = kA; this.hd = hotDoors; this.layer(this.A, c => { this.room(c); shell(c, this.poly, s, dpr, pal); floor(c, this.poly, r.floor || 'oak', s, pal); paint(c, this.poly, s, dpr, pal); for (const q of r.openings) if (ws[q.wall]) { const door = q.kind === 'door' || q.kind === 'opening', guess = r.guess && (door ? r.guess.door : r.guess.window), swap = this.preview && (door === (o.mode === 'door' || o.mode === 'opening')) && guess; opening(c, ws[q.wall], q, s, pal, { floor: r.floor || 'oak', hot: hotDoors.has(q.id), alpha: swap ? 0.0001 : guess && (place || size) ? 0.5 : 1, open: q.id === this.fresh ? ease(opn) : 1 }); } }); }
     const G = this.guests(n), I = order(G ? G.done : r.items), kB = vk + mov + I.map(i => { const p = this.pose.get(i.id) || i; return i.id === mov ? '' : [i.kind, p.x, p.y, p.r, i.w, i.d, i.h, i.seats, i.flip, i.lock, i.round, i.inch].join(); }).join('|') + r.style;
@@ -153,7 +154,7 @@ export class Plan {
     c.setTransform(1, 0, 0, 1, 0, 0); if (G) c.globalAlpha = G.alpha; c.drawImage(this.B, 0, 0); c.globalAlpha = 1; c.setTransform(dpr, 0, 0, dpr, 0, 0); if (G && G.next) { const i = G.next, k = 0.55 + 0.45 * G.k; c.save(); this.room(c); c.translate(i.x, i.y); c.scale(k, k); c.translate(-i.x, -i.y); this.item(c, i, s, pal, 1 - G.k); c.restore(); }
     if (mov) { const i = r.items.find(q => q.id === mov); if (i) { c.save(); this.room(c); this.item(c, { ...i, ...this.pose.get(i.id) }, s, pal, g && g.live ? 1 : 0.4); c.restore(); } }
     if (o.mode === 'room') this.marks(c, chosen, pal, n, mov); this.dims(c, ws, n, s, size);
-    if (o.mode === 'room' && this.w && !mov && !o.quiet) this.stroll(c, n, pal); else if (size && !(g && g.live)) this.greet(c, n, pal);
+    if ((o.mode === 'room' || o.ready) && this.w && !mov && !o.quiet) this.stroll(c, n, pal); else if (size && !o.ready && !(g && g.live)) this.greet(c, n, pal);
     if (chosen && (mov || this.touched === chosen.id) && o.mode === 'room') this.around(c, chosen, g); else this.labels = [];
     if (g && g.live && g.hit.k === 'item') this.pace(now() - t0);
   }
@@ -187,7 +188,7 @@ export class Plan {
     const p = this.stride(n), w = this.w, s = this.v.s; c.save(); this.room(c); c.fillStyle = pal.ink; for (let d = 16, k = 0; d < p.s - 14; d += 27, k++) { const i = w.L.findIndex(v => v >= d); if (i < 1) continue; const a = w.p[i - 1], b = w.p[i], an = Math.atan2(b[1] - a[1], b[0] - a[0]), e = k % 2 ? 6 : -6; c.globalAlpha = 0.17; c.beginPath(); c.ellipse(a[0] - Math.sin(an) * e, a[1] + Math.cos(an) * e, 7.5, 3.2, an, 0, 7); c.fill(); } c.restore();
     c.save(); this.room(c); person(c, p.x, p.y, p.face, p.rest ? 0 : p.step, p.side, s, this.dpr, pal); c.restore(); if (!p.rest) this.ask();
     const said = this.o.pass && this.o.pass.ab.map(q => this.px(q)), near = said && this.labels.some(l => dist([l.x, l.y], [(said[0][0] + said[1][0]) / 2, (said[0][1] + said[1][1]) / 2]) < 52 || Math.abs(l.cm - this.o.pass.cm) < 2); // never two tapes on top of each other
-    if (said && !near && (w.said || p.rest || this.calm)) { const [a, b] = this.o.pass.ab, cm = this.o.pass.cm; tape(c, this.px(a), this.px(b), String(Math.floor(cm + 0.05)), { thick: 20, size: 18, px: s, dpr: this.dpr, stop: true, plate: cm < 60 ? '#C9301A' : cm < 75 ? '#B25C00' : null }); }
+    if (said && !near && (w.said || p.rest || this.calm)) { const [a, b] = this.o.pass.ab, cm = this.o.pass.cm; tape(c, this.px(a), this.px(b), this.o.pass.say || String(Math.floor(cm + 0.05)), { thick: 20, size: 18, px: s, dpr: this.dpr, stop: true, plate: cm < 60 ? '#C9301A' : cm < 75 ? '#B25C00' : null }); }
   }
   /* first screen: the person stands in the middle, so that the size means something */
   greet(c, n, pal) {

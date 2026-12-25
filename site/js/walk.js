@@ -35,7 +35,7 @@ const cuts = (ax, ay, bx, by, cx, cy, dx, dy) => { const x = bx - ax, y = by - a
 
 export class Walk {
   constructor(sc, g = 5) {
-    this.sc = sc; this.g = g; this.x0 = sc.B[0] - g * 0.618; this.y0 = sc.B[1] - g * 0.618; this.c = Math.ceil((sc.B[2] - sc.B[0]) / g) + 2; this.r = Math.ceil((sc.B[3] - sc.B[1]) / g) + 2; const n = this.n = this.c * this.r;
+    this.sc = sc; this.g = g; this.x0 = sc.B[0] - g * 0.6180339887; this.y0 = sc.B[1] - g * 0.4142135624; /* two unlike shifts: no line, not even one at 45 degrees, may run through the points of the net, or it gets a hole there */ this.c = Math.ceil((sc.B[2] - sc.B[0]) / g) + 2; this.r = Math.ceil((sc.B[3] - sc.B[1]) / g) + 2; const n = this.n = this.c * this.r;
     this.H = new Float64Array(n).fill(1e9); this.V = new Float64Array(n).fill(1e9); this.HI = new Int16Array(n); this.VI = new Int16Array(n); this.L = new Int32Array(n); this.up = new Int32Array(n + 1); this.T = new Int32Array(2 * n); this.t = 0;
     this.W = sc.ws.map(w => ({ id: 'wall', q: null, C: [w.a, w.b], box: Math.abs(w.t[0] * w.t[1]) < 1e-12 ? bounds([w.a, w.b]) : null }));
     this.base = []; for (let i = 0; i < this.W.length; i++) { this.mark(this.W[i].C[0], this.W[i].C[1], 0, -1); for (let j = i + 2; j < this.W.length; j++) this.pair(this.W[i], this.W[j], this.base); }

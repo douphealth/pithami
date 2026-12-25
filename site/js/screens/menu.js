@@ -11,7 +11,8 @@ import { shapes } from './shape.js';
 
 export function menu(A) {
   const go = f => () => { shut(true); f(); }, load = (file, f) => go(() => import(file).then(f).catch(A.lost)), item = (w, ic, f) => btn(t(w), f, '', ic);
-  const L = [item('myRooms', 'rooms', go(() => rooms(A))), item('sendPic', 'picture', go(() => share(A, 'picture'))), item('sendRoom', 'link', go(() => share(A, 'link'))), item('print', 'print', load('../print.js', m => m.print(A))), item('look', 'look', go(() => look(A))), item('size', 'ruler', go(() => A.go('size'))), item('doors', 'door', go(() => A.go('door'))), item('windowsToo', 'window', go(() => A.go('window'))), item('shape', 'shape', go(() => shapes(A)))];
+  const L = [item('myRooms', 'rooms', go(() => rooms(A))), item('sendPic', 'picture', go(() => share(A, 'picture'))), item('sendRoom', 'link', go(() => share(A, 'link'))), item('print', 'print', load('../print.js', m => m.print(A))), item('look', 'look', go(() => A.go('look'))), item('size', 'ruler', go(() => A.go('size'))), item('doors', 'door', go(() => A.go('door'))), item('windowsToo', 'window', go(() => A.go('window'))), item('shape', 'shape', go(() => shapes(A)))];
+  L.splice(3, 0, item('wa_way', 'come', go(() => A.go('way'))), item('wa_shop', 'bag', go(() => A.go('shop'))), item('wa_mat', 'bucket', go(() => A.go('materials'))));
   if (A.can3d) L.push(item('view3d', 'cube', load('./extras.js', m => m.open3d(A)))); if (A.canPhoto && S.room.items.length) L.push(item('inPhoto', 'camera', load('./extras.js', m => m.openPhoto(A)))); if (A.canAr && S.room.items.length) L.push(item('seeReal', 'phone', load('./extras.js', m => m.openReal(A))));
   L.push(btn(t('otherLang'), go(() => A.language(lang() === 'el' ? 'en' : 'el')), '', 'send')); L[L.length - 1].firstElementChild.style.visibility = 'hidden'; sheet(nameOf(S.room), [h('div', { cls: 'menu two' }, L), h('p', { cls: 'hint' }, kept())]);
 }

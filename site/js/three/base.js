@@ -1,6 +1,7 @@
 /* Shared by the four extras: room helpers, matrices, and the camera solver for one photo.
    Plan: centimetres, x to the right, y down the page, walls clockwise, r in degrees (0 = back to the top, faces +y).
    In 3D: X = x, Z = y, Y = height above the floor. */
+import * as CAT from '../catalog.js';
 export const RAD = Math.PI / 180;
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -29,23 +30,12 @@ export function overlap(a, b) {
   }
   return min;
 }
-export const FLAT = k => k === 'rug';
+/* What there is, and what stands where, comes from the one catalogue. What a later catalogue adds (upOf, sky, more roles) is used when it is there. */
+export const kindOf = it => CAT.KINDS[it.kind] || {}, roleOf = it => kindOf(it).role || '', upOf = it => (CAT.upOf ? CAT.upOf(it) : 0), topOf = it => upOf(it) + it.h;
+export const parts = CAT.parts, chairs = CAT.chairs;
+/* nobody bumps into it: a rug, a curtain, a ceiling lamp */
+export const FLAT = k => !!(CAT.KINDS[k] || {}).flat, isRug = it => FLAT(it.kind) && roleOf(it) === 'rug' && upOf(it) < 5;
 export const isWindow = o => o.kind === 'window' || o.kind === 'balcony';
-/* what really stands on the floor: a corner sofa is two rectangles */
-export function parts(it) {
-  if (it.kind !== 'corner') return [{ x: it.x, y: it.y, w: it.w, d: it.d, r: it.r }];
-  const m = Math.min(95, it.d * 0.6), c = Math.min(95, it.w * 0.42), s = it.flip ? -1 : 1, a = toWorld(it, 0, -it.d / 2 + m / 2), b = toWorld(it, s * (it.w / 2 - c / 2), m / 2);
-  return [{ x: a[0], y: a[1], w: it.w, d: m, r: it.r }, { x: b[0], y: b[1], w: c, d: it.d - m, r: it.r }];
-}
-/* chairs around a table, only when the plan has them (item.seats) */
-export function chairs(it) {
-  const n = it.seats || 0, out = []; if (!n || (it.kind !== 'dining' && it.kind !== 'round')) return out;
-  if (it.kind === 'round') { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; out.push({ x: Math.sin(a) * (it.w / 2 + 12), y: Math.cos(a) * (it.d / 2 + 12), r: 180 - a / RAD }); } return out; }
-  const ends = n > 2 * Math.max(1, Math.floor(it.w / 55)) ? 1 : 0, L = Math.max(0, n - 2 * ends), a = Math.ceil(L / 2), b = L - a; // the same rule as js/catalog.js, so that plan and 3D agree
-  const put = (c, y, r) => { for (let i = 0; i < c; i++) out.push({ x: it.w * ((i + 0.5) / c - 0.5), y, r }); };
-  put(a, it.d / 2 + 12, 180); put(b, -it.d / 2 - 12, 0); if (ends) out.push({ x: it.w / 2 + 12, y: 0, r: 90 }, { x: -it.w / 2 - 12, y: 0, r: 270 });
-  return out;
-}
 const TALL = { sofa: 80, corner: 80, armchair: 80, pouf: 42, coffee: 38, tv: 48, bookcase: 200, sideboard: 78, console: 80, dining: 75, round: 75, bench: 45, bed: 105, single: 95, crib: 90, night: 52, wardrobe: 220, dresser: 85, mirror: 170, desk: 74, shelf: 90, piano: 115, fridge: 185, lamp: 155, plant: 140, rug: 1, shoes: 105, coat: 180, bath: 58, shower: 200, chair: 82 };
 const num = (v, d) => (Number.isFinite(+v) && v !== null && v !== '' ? +v : d);
 /* a safe copy: nothing the app saves may break the drawing */
@@ -96,9 +86,9 @@ export function project(M, x, y, z) { const w = M[3] * x + M[7] * y + M[11] * z 
 export function pick(ray, items, hit) {
   let best = null, bt = 1e9;
   for (const it of items) for (const q of parts(it)) {
-    const c = Math.cos(q.r * RAD), s = Math.sin(q.r * RAD), L = v => [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c], o = L([ray.o[0] - q.x, ray.o[1], ray.o[2] - q.y]), d = L(ray.d), B = [[-q.w / 2, q.w / 2], [0, Math.max(6, it.h)], [-q.d / 2, q.d / 2]];
+    const c = Math.cos(q.r * RAD), s = Math.sin(q.r * RAD), L = v => [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c], o = L([ray.o[0] - q.x, ray.o[1], ray.o[2] - q.y]), d = L(ray.d), B = [[-q.w / 2, q.w / 2], [upOf(it), upOf(it) + Math.max(6, it.h)], [-q.d / 2, q.d / 2]];
     let t0 = 0, t1 = 1e9; for (let i = 0; i < 3; i++) { let u = (B[i][0] - o[i]) / d[i], v = (B[i][1] - o[i]) / d[i]; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); }
-    if (t0 < t1) { const t = t0 + (FLAT(it.kind) ? 200 : 0); if (t < bt) { bt = t; best = it; } }
+    if (t0 < t1) { const t = t0 + (isRug(it) ? 200 : 0); if (t < bt) { bt = t; best = it; } }
   }
   if (hit) hit.t = bt; return best;
 }

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://pithami.pages.dev/sitemap.xml

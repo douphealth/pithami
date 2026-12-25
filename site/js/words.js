@@ -75,6 +75,7 @@ const W = {
   before: ['Πριν', 'Before'], after: ['Μετά', 'After'], keepIt: ['Κράτα αυτή', 'Keep this one'], keepMine: ['Μένω στη δική μου', 'Keep mine'], film: ['Φτιάξε βιντεάκι', 'Make a short film'], slider: ['Σύρε από πριν σε μετά', 'Slide from before to after'],
 
   // menu
+  wa_way: ['Μπαίνει στο σπίτι;', 'Will it come in?'], wa_shop: ['Κάρτα για το μαγαζί', 'Card for the shop'], wa_mat: ['Πόσα υλικά θέλω;', 'How much do I need?'], wa_seeWay: ['Δες πώς', 'See how'],
   myRooms: ['Τα δωμάτιά μου', 'My rooms'], newRoom: ['Νέο δωμάτιο', 'New room'], sendPic: ['Στείλε εικόνα', 'Send picture'], sendRoom: ['Στείλε το δωμάτιο', 'Send the room'], print: ['Τύπωσέ το σε κλίμακα', 'Print to scale'], look: ['Χρώματα', 'Colours'], shape: ['Σχήμα δωματίου', 'Room shape'], size: ['Μέγεθος δωματίου', 'Room size'], doors: ['Πόρτα', 'Door'], windowsToo: ['Παράθυρα', 'Windows'], view3d: ['Δες το σε 3D', 'See it in 3D'], view2d: ['Σχέδιο', 'Plan'], inPhoto: ['Στη δική σου φωτογραφία', 'In your own photo'], language: ['Γλώσσα', 'Language'],
   roomName: ['Όνομα', 'Name'], rename: ['Άλλαξε όνομα', 'Rename'], deleteRoom: ['Σβήσε το δωμάτιο', 'Delete the room'], deleted: ['Το «{name}» σβήστηκε', '“{name}” was deleted'], bringBack: ['Φέρ’ το πίσω', 'Bring it back'], aRoom: ['Δωμάτιο {n}', 'Room {n}'], openNow: ['Ανοιχτό τώρα', 'Open now'],
   keptHere: ['Τα δωμάτιά σου μένουν μόνο σε αυτό το κινητό.', 'Your rooms stay on this phone only.'], keptApple: ['Το iPhone τα σβήνει αν δεν ανοίξεις την Πιθαμή για 7 μέρες. Στείλε το δωμάτιο στον εαυτό σου, ή βάλε την Πιθαμή στην αρχική οθόνη.', 'The iPhone may erase them after 7 days without a visit. Send the room to yourself, or add Pithami to the home screen.'], notKept: ['Αυτός ο browser δεν κρατάει το δωμάτιο όταν κλείσει. Στείλ’ το στον εαυτό σου.', 'This browser forgets the room when it closes. Send it to yourself.'], full: ['Δεν έχει χώρο για αποθήκευση. Στείλε το δωμάτιο στον εαυτό σου.', 'There is no space to save. Send the room to yourself.'],
@@ -106,6 +107,7 @@ const W = {
   r_plan: ['Σχέδιο του δωματίου, {w} επί {d}. {n}', 'Plan of the room, {w} by {d}. {n}'], r_keys: ['Τα βέλη μετακινούν το έπιπλο κατά 1 εκ., με Shift κατά 10. R το γυρίζει, Delete το βγάζει.', 'Arrow keys move the piece by 1 cm, with Shift by 10. R turns it, Delete removes it.'], r_minus: ['{what}: 1 εκ. λιγότερο', '{what}: 1 cm less'], r_plus: ['{what}: 1 εκ. περισσότερο', '{what}: 1 cm more'], r_whole: ['Δες όλο το δωμάτιο', 'See the whole room'], r_at: ['{name}, {n} εκ. από τον τοίχο', '{name}, {n} cm from the wall']
 };
 export function t(key, v) {
+  if (key === 'm' && unit() === 'ft') return ''; // the marks ′ and ″ already say it
   const e = W[key]; let s = e ? e[L === 'el' ? 0 : 1] : key;
   if (v) s = s.replace(/\{(\w+)\}/g, (m, k) => v[k] === undefined ? '' : v[k]);
   return s;
@@ -129,6 +131,8 @@ const K = {
   box: ['Δικό σου έπιπλο', 'το έπιπλό σου', 'το έπιπλό σου', 'στο έπιπλό σου', 'Your own piece'], other: ['Δικό σου έπιπλο', 'το έπιπλό σου', 'το έπιπλό σου', 'στο έπιπλό σου', 'Your own piece'],
   door: ['Πόρτα', 'η πόρτα', 'την πόρτα', 'στην πόρτα', 'Door'], window: ['Παράθυρο', 'το παράθυρο', 'το παράθυρο', 'στο παράθυρο', 'Window'], balcony: ['Μπαλκονόπορτα', 'η μπαλκονόπορτα', 'την μπαλκονόπορτα', 'στην μπαλκονόπορτα', 'Balcony door'], opening: ['Άνοιγμα', 'το άνοιγμα', 'το άνοιγμα', 'στο άνοιγμα', 'Opening'], wall: ['Τοίχος', 'ο τοίχος', 'τον τοίχο', 'στον τοίχο', 'Wall']
 };
+/* other parts add their things: {kind: [the five forms above]} */
+export const addThings = o => { Object.assign(K, o); };
 const up = s => s.charAt(0).toUpperCase() + s.slice(1), low = s => s === 'TV' ? s : s.charAt(0).toLowerCase() + s.slice(1);
 /* form: '' name, 'a' subject inside a sentence, 'A' the same at its start, 'b' object, 's' "to the" */
 export function thing(kind, form = '') {
@@ -139,7 +143,8 @@ export function thing(kind, form = '') {
 
 /* numbers */
 const dec = s => L === 'el' ? s.replace('.', ',') : s;
-export const metres = cm => dec((Math.round(cm) / 100).toFixed(2));
+import { unit, feet, readFeet } from './units.js';
+export const metres = cm => unit() === 'ft' ? feet(cm) : dec((Math.round(cm) / 100).toFixed(2));
 export const metresUnit = cm => metres(cm) + ' ' + t('m');
 export const one = v => dec(v.toFixed(1));
 export const cmText = cm => Math.round(cm) + ' ' + t('cm');
@@ -148,6 +153,7 @@ export const sizeText = it => Math.round(it.w) + ' × ' + Math.round(it.d);
 /* What a person means by "4,20", "4.2", "420", "4", "4 20", "4m20", "4,20 μ.", "228 εκ".
    room = true: a wall, so a bare 4 or 13 is metres. Returns centimetres or NaN. */
 export function readSize(text, room) {
+  const ft = readFeet(text, room); if (ft !== null) return ft;
   let s = String(text || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[’'′]/g, '.'); if (!s) return NaN;
   const unitCm = /(εκ|cm|ek)/.test(s), unitM = !unitCm && /(μ|m)/.test(s);
   s = s.replace(/(εκ|cm|ek)\.?/g, ' ').replace(/([μm])\.?/g, ' ').trim().replace(/,/g, '.');

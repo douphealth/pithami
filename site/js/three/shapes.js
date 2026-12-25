@@ -2,6 +2,8 @@
    what only stands on it or around it (vases, a lamp, chairs) is an extra and is left out when bare = true. */
 import { Mesh, S } from './mesh.js';
 import { chairs, clamp } from './base.js';
+import { upOf } from '../catalog.js';
+import more from './shapes-more.js';
 const rnd = s => () => { s = (s * 16807 + 11) % 2147483647; return s / 2147483647; };
 
 /* ---- pieces of furniture that come back ---- */
@@ -64,15 +66,17 @@ const BUILD = {
   },
   crib(m, { w, d, h }) { for (const a of [-1, 1]) for (const b of [-1, 1]) m.box(a * (w / 2 - 2), 0, b * (d / 2 - 2), 4, h, 4, S.woodV, { r: 1 }); for (const a of [-1, 1]) { m.box(a * (w / 2 - 2), h - 5, 0, 3.4, 4, d - 6, S.wood, { r: 1 }); m.box(a * (w / 2 - 2), 26, 0, 3, 4, d - 6, S.wood, { r: 0.8 }); for (let i = 1; i < 14; i++) m.cyl(a * (w / 2 - 2), 28, -d / 2 + d * i / 14, 0.8, h - 32, S.wood, 0.8, 7); } for (const b of [-1, 1]) m.box(0, 26, b * (d / 2 - 2), w - 6, h - 27, 2.4, S.wood, { r: 0.8 }); m.box(0, 28, 0, w - 6, 13, d - 7, S.linen, { r: 4, puff: [0, 1, 0] }); m.box(0, 38, d * 0.16, w - 8, 5, d * 0.5, S.cushA, { r: 2.2, puff: [0, 1.4, 0] }); },
   night(m, { w, d, h }) { const q = (h - 19) / 2; legs(m, w - 2, d - 2, 14, S.wood2, 1.6, 4, 1.5); m.box(0, 13, -1, w, h - 13, d - 2, S.wood, { r: 0.8 }); front(m, w - 3, q, d - 4, 15.5, 1, S.wood, { rows: 1 }); front(m, w - 3, q, d - 4, 16.5 + q, 1, S.wood, { rows: 1 }); m.extra(() => { m.lathe(-w * 0.16, h, -4, [[0, 0], [6, 0], [7.5, 4], [4, 11], [2, 15], [1.4, 20], [0, 20]], S.pot, 18); m.lathe(-w * 0.16, h + 17, -4, [[13, 0], [9, 17], [8.4, 17], [12.4, 0]], S.shade, 22); m.box(w * 0.22, h, 5, 13, 2.2, 18, S.book2, { r: 0.2 }); }); },
-  wardrobe(m, { w, d, h }) { m.box(0, 0, 0, w - 1, 7, d - 4, S.dark, { r: 0.2 }); m.box(0, 6, -1.4, w, h - 6, d - 2.8, S.door, { r: 0.6 }); front(m, w - 2, h - 12, d - 4.4, 9, Math.max(2, Math.round(w / 50)), S.door); },
+  wardrobe(m, { w, d, h, slide }) { m.box(0, 0, 0, w - 1, 7, d - 4, S.dark, { r: 0.2 }); m.box(0, 6, -1.4, w, h - 6, d - 2.8, S.door, { r: 0.6 });
+    if (slide) { const n = Math.max(2, Math.round(w / 95)); for (const y of [8, h - 5]) m.box(0, y, d / 2 - 1.2, w - 2, 3, 2.4, S.metal, { r: 0.2 }); for (let i = 0; i < n; i++) { const c = w / n, x = -w / 2 + c * (i + 0.5), z = d / 2 - (i % 2 ? 1 : 2); m.box(x, 10, z, c - 1, h - 15, 1.6, S.door, { r: 0.3 }); if (i === 0) m.box(x, 13, z + 0.7, c - 7, h - 21, 0.6, S.steel, { r: 0 }); for (const a of [-1, 1]) m.box(x + a * (c / 2 - 1.6), 10, z + 0.7, 2, h - 15, 0.8, S.metal, { r: 0.2 }); } return; }
+    front(m, w - 2, h - 12, d - 4.4, 9, Math.max(2, Math.round(w / 50)), S.door); },
   dresser(m, { w, d, h }) { const n = w > 80 ? 2 : 1, q = (h - 19) / 3; legs(m, w - 6, d - 4, 14, S.wood2, 2, 6, 1.5); m.box(0, 13, -1, w, h - 13, d - 2, S.wood, { r: 0.8 }); for (let j = 0; j < 3; j++) front(m, w - 3, q - 1, d - 4, 16 + q * j, n, S.wood, { rows: 1 }); m.extra(() => { vase(m, -w * 0.3, h, 0, 24, rnd(w + 5)); m.box(w * 0.2, h, 0, 24, 9, 16, S.pot, { r: 1.4 }); }); },
   mirror(m, { w, d, h }) { const lean = Math.atan2(Math.max(0, d - 4), h) / Math.PI * 180; m.at(0, 0, d / 2 - 2, () => { m.box(0, 0, 0, w, h, 3, S.wood, { r: 1.4 }); m.box(0, 3, 1.3, w - 6, h - 6, 0.6, S.steel, { r: 0 }); }, { x: -lean }); if (d > 12) m.tube([[0, 0, -d / 2 + 1], [0, h * 0.8, d / 2 - 3 - Math.tan(lean / 57.3) * h * 0.8]], 1.2, S.wood2, 7); },
-  desk(m, { w, d, h }) {
+  desk(m, { w, d, h, seats }) {
     m.box(0, h - 3, 0, w, 3, d, S.wood, { r: 0.9, seg: 2 }); legs(m, w, d, h - 3, S.wood2, 2, 6, 2); m.box(w / 2 - 26, h - 15, -2, 40, 12, d - 14, S.wood, { r: 0.5 });
     m.extra(() => {
       m.at(-w * 0.04, h, -2, () => { m.box(0, 0, 4, 32, 1.3, 22, S.steel, { r: 0.5 }); m.at(0, 1, -7, () => { m.box(0, 0, 0, 32, 21, 0.9, S.steel, { r: 0.4 }); m.box(0, 1, 0.4, 30, 19, 0.4, S.screen, { r: 0 }); }, { x: -14 }); }); const x = -w / 2 + 14, z = -d / 2 + 14;
       m.cyl(x, h, z, 7.5, 1.6, S.dark); m.tube([[x, h + 1, z], [x + 3, h + 22, z], [x + 10, h + 40, z + 3]], 0.7, S.dark); m.at(x + 12, h + 34, z + 4, () => m.lathe(0, 0, 0, [[8.5, 0], [4, 10], [3.4, 10], [7.8, 0]], S.shade, 18), { z: 18 }); m.lathe(w / 2 - 12, h, -d / 2 + 14, [[0, 0], [4, 0], [4.2, 9.5], [3.6, 9.5], [3.4, 1], [0, 1]], S.pot, 14);
-      m.at(0, 0, d / 2 + 24, () => chair(m, S.wood2, S.cushB), { y: 189 });
+      if (seats !== 0) m.at(0, 0, d / 2 + 24, () => chair(m, S.wood2, S.cushB), { y: 189 });
     });
   },
   piano(m, { w, d, h }) { m.box(0, 8, -d / 2 + 18, w, h - 8, 36, S.dark, { r: 0.8 }); m.box(0, 60, 4, w, 14, d - 8, S.dark, { r: 1 }); m.box(0, 74, d / 2 - 14, w - 12, 1.6, 15, S.white, { r: 0.2 }); for (const a of [-1, 1]) m.box(a * (w / 2 - 4), 0, d / 2 - 12, 6, 62, 7, S.dark, { r: 0.8 }); m.box(0, 0, -4, w, 9, d - 24, S.dark, { r: 0.6 }); m.extra(() => m.at(0, 0, d / 2 + 26, () => { m.box(0, 46, 0, 60, 6, 32, S.fabric2, { r: 2.4, puff: [0, 1, 0] }); legs(m, 58, 32, 46, S.dark, 2, 5); })); },
@@ -103,11 +107,12 @@ const BUILD = {
   other(m, { w, d, h }) { m.box(0, 0, 0, w, h, d, S.wood, { r: Math.min(2, w / 6, d / 6, h / 6), seg: 2 }); }
 };
 BUILD.single = BUILD.bed; BUILD.shelf = BUILD.bookcase;
+more(BUILD, { rnd, legs, pillow, vase, books, front, chair, bowl, around, seat, chairs });
 
 export const KNOWN = Object.keys(BUILD);
 export function furniture(it, bare) {
-  const m = new Mesh(); (BUILD[it.kind] || BUILD.other)(m, it); m.fit(it.w, it.h, it.d);
+  const m = new Mesh(); (BUILD[it.kind] || BUILD.other)(m, it); m.fit(it.w, it.h, it.d); const up = upOf(it); if (up) for (let k = 1; k < m.p.length; k += 3) m.p[k] += up; // what hangs, hangs at its height
   if (bare && m.loose.includes(1)) { const map = [], q = new Mesh(); m.s.forEach((s, k) => { if (m.loose[k]) return; map[k] = q.s.length; for (let i = 0; i < 3; i++) { q.p.push(m.p[3 * k + i]); q.n.push(m.n[3 * k + i]); } q.s.push(s); }); for (let i = 0; i < m.i.length; i += 3) if (map[m.i[i]] !== undefined) q.i.push(map[m.i[i]], map[m.i[i + 1]], map[m.i[i + 2]]); return q.done(); }
   return m.done();
 }
-export const meshKey = (it, bare) => [it.kind, it.w, it.d, it.h, it.seats || 0, it.inch || 0, it.flip ? 1 : 0, bare ? 1 : 0].join('_');
+export const meshKey = (it, bare) => [it.kind, it.w, it.d, it.h, it.seats === undefined ? '' : it.seats, upOf(it), it.slide ? 1 : 0, it.round ? 1 : 0, it.inch || 0, it.flip ? 1 : 0, bare ? 1 : 0].join('_');

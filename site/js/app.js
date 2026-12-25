@@ -12,8 +12,9 @@ import pick from './screens/pick.js';
 import answer from './screens/answer.js';
 import better from './screens/better.js';
 import home from './screens/home.js';
+import { units } from './start-kit.js';
 
-const boot = window.pithami, SC = { home, size, door, window: windows, pick, answer, better }, ORDER = ['size', 'door', 'window', 'pick', 'answer', 'better'], wide = matchMedia('(min-width: 560px) and (orientation: landscape), (min-width: 900px)'), darkQ = matchMedia('(prefers-color-scheme: dark)'), calmQ = matchMedia('(prefers-reduced-motion: reduce)');
+const boot = window.pithami, SC = { look: { draw: a => { a.head({ word: t('look') }); import('./screens/look.js').then(m => { SC.look = m.default; if (S.screen === 'look') { a.sc = SC.look; a.draw(); } }).catch(e => { a.go('answer', 'same'); a.lost(e); }); } }, home, size, door, window: windows, pick, answer, better }, LATER = { ready: 'ready', kinds: 'ready', way: 'way', shop: 'shop', trace: 'trace', materials: 'materials' }, ORDER = ['home', 'size', 'door', 'window', 'pick', 'answer', 'better'], wide = matchMedia('(min-width: 560px) and (orientation: landscape), (min-width: 900px)'), darkQ = matchMedia('(prefers-color-scheme: dark)'), calmQ = matchMedia('(prefers-reduced-motion: reduce)');
 const on = {}; for (const k of ['grab', 'live', 'drop', 'pick', 'open', 'place', 'gap', 'wall', 'pull', 'slide', 'spot', 'locked', 'zoom']) on[k] = (...a) => { const f = SC[S.screen].on && SC[S.screen].on[k] || common[k]; if (f) return f(A, ...a); }; on.trouble = e => { console.warn(e); boot.trouble(e && e.message || e); };
 
 export const A = {
@@ -21,10 +22,11 @@ export const A = {
   get dark() { return darkQ.matches; }, get calm() { return calmQ.matches; }, get wide() { return wide.matches; },
   /* to another screen. how: 'push' (a step for the back button), 'same' (no step), 'pop' (came from the back button) */
   go(name, how = 'push') {
+    const turn = A.turn = (A.turn || 0) + 1; if (!SC[name] && LATER[name]) { import(`./screens/${LATER[name]}.js`).then(m => Promise.resolve(m.ready).then(() => { SC[name] = m[name] || m.default; if (turn === A.turn) A.go(name, how); })).catch(e => { if (turn !== A.turn) return; A.lost(e); if (how === 'pop' || S.screen === 'home') A.go('home', 'same'); }); return; } // screens that are fetched when somebody goes there
     if (!SC[name]) name = 'size'; const was = SC[S.screen]; if (A.sc && was && was.leave && S.screen !== name) was.leave(A); hush(); if (sheetOpen()) shut(true); S.screen = name; A.openId = null; A.sc = SC[name];
     const n = (history.state && history.state.n) || 0; try { if (how === 'push') history.pushState({ s: name, n: n + 1 }, ''); else history.replaceState({ s: name, n }, ''); } catch { } save(); A.draw(); const p = $('#panel'); p.scrollTop = 0; $('#live').textContent = $('#word').textContent; A.tell();
   },
-  back() { if (history.state && history.state.n > 0) { history.back(); return; } A.go(S.screen === 'home' ? 'home' : ORDER[Math.max(0, ORDER.indexOf(S.screen) - 1)], 'same'); },
+  back() { if (history.state && history.state.n > 0) { history.back(); return; } A.go(S.screen === 'home' ? 'home' : SC[S.screen].up || ORDER[Math.max(0, ORDER.indexOf(S.screen) - 1)], 'same'); },
   /* draw the current screen from the facts */
   draw() {
     const sc = A.sc, scr = $('#scr'), isSize = S.screen === 'size'; $('#app').dataset.screen = S.screen; $('#size').hidden = !isSize; scr.hidden = isSize; if (!isSize) scr.replaceChildren(); $('#over').replaceChildren(); if (A.see3d && S.screen !== 'answer') A.end3d(); sc.draw(A, scr); A.top();
@@ -40,11 +42,11 @@ export const A = {
     const w = $('#word'), s = $('#sub'); document.documentElement.dataset.state = state; $('#app').classList.toggle('big', big); if (w.textContent !== word || w.firstElementChild) w.textContent = word; s.replaceChildren(...[].concat(sub).filter(Boolean)); A.big = big; A.fitHead(); const m = document.querySelectorAll('meta[name=theme-color]'), c = getComputedStyle(document.documentElement).getPropertyValue('--g').trim(); m.forEach(q => { if (q.content !== c) q.content = c; });
   },
   fitHead() { const w = $('#word'); w.style.lineHeight = ''; if (A.big) { const H = innerHeight; fitWord(w, A.wide ? Math.min(84, H * 0.16) : Math.min(88, Math.max(40, H * (H < 700 ? 0.096 : 0.108)))); const s = $('#sub'); s.style.fontSize = ''; const W = s.clientWidth; for (let f = 16; f > 13 && s.scrollWidth > W + 1; f -= 0.5) s.style.fontSize = f / 16 + 'rem'; s.classList.toggle('two', s.scrollWidth > W + 1); } else { const H = innerHeight; $('#sub').style.fontSize = ''; if (H > 740 && !A.wide) { w.style.fontSize = Math.round(Math.min(46, innerWidth * 0.113, H * 0.054)) + 'px'; } else w.style.fontSize = ''; } },
-  top() { const first = S.screen === 'size' && !touched(S.room) || S.screen === 'home'; $('#brand').hidden = !first; $('#b-back').hidden = first; $('#b-more').hidden = S.screen === 'size' && !touched(S.room); $('#b-lang').hidden = !(first || S.screen === 'size'); $('#b-undo').hidden = $('#b-redo').hidden = S.screen === 'home'; A.undoButtons(); const b = $('#b-3d'); if (b) b.hidden = S.screen !== 'answer'; },
-  undoButtons() { const u = $('#b-undo'), r = $('#b-redo'); u.disabled = !S.back.length; r.disabled = !S.fwd.length; },
+  top() { const first = S.screen === 'home'; $('#brand').hidden = !first; $('#b-back').hidden = first; $('#b-more').hidden = (first || S.screen === 'size') && !touched(S.room); $('#b-lang').hidden = !(first || S.screen === 'size'); $('#b-undo').hidden = $('#b-redo').hidden = S.screen === 'home'; A.undoButtons(); const b = $('#b-3d'); if (b) b.hidden = S.screen !== 'answer'; },
+  undoButtons() { const u = $('#b-undo'), r = $('#b-redo'), q = A.sc && A.sc.past ? A.sc.past() : S; u.disabled = !q.back.length; r.disabled = !q.fwd.length; }, // a screen may keep its own steps: past() and step(redo)
   label() { const b = bounds(S.room.poly); $('#plan').setAttribute('aria-label', t('r_plan', { w: metres(b[2] - b[0]), d: metres(b[3] - b[1]), n: S.room.items.length === 1 ? t('one_thing') : t('n_things', { n: S.room.items.length }) }) + (S.screen === 'answer' ? ' ' + t('r_keys') : '')); },
-  step(f) { hush(); if (!f()) { A.undoButtons(); return; } const s = SC[S.screen]; if (s.again) s.again(A); A.draw(); },
-  language(l) { setLang(l); document.documentElement.lang = lang(); document.title = t('title'); chrome(); save(); A.draw(); },
+  step(f) { if (A.sc.step) { A.sc.step(f === redo); return; } hush(); if (!f()) { A.undoButtons(); return; } const s = SC[S.screen]; if (s.again) s.again(A); A.draw(); },
+  language(l) { setLang(l); units(); if (size.measure) size.measure(); document.documentElement.lang = lang(); document.title = t('title'); chrome(); save(); A.draw(); },
   menu() { import('./screens/menu.js').then(m => m.menu(A)).catch(A.lost); },
   share(what) { import('./screens/menu.js').then(m => m.share(A, what)).catch(A.lost); },
   lost(e) { console.warn(e); say(t('noOpen'), [t('tryAgain'), () => location.reload()], 9000); }
@@ -67,8 +69,8 @@ function measure() { const v = window.visualViewport, H = Math.round(v && v.scal
 function start() {
   const got = load(), early = boot.early.slice(), len = $('#len').value, wid = $('#wid').value; document.documentElement.lang = lang(); document.title = t('title'); chrome(); measure(); A.plan = new Plan($('#plan'), on);
   $('#b-back').onclick = () => A.back(); $('#b-undo').onclick = () => A.step(undo); $('#b-redo').onclick = () => A.step(redo); $('#b-more').onclick = () => A.menu(); $('#b-lang').onclick = () => A.language(lang() === 'el' ? 'en' : 'el');
-  size.adopt(A, len, wid); if (got.got || got.bad || got.again || S.first) A.go(S.screen, 'same'); else A.go('home', 'same');
-  addEventListener('popstate', e => { const s = e.state && e.state.s; if (sheetOpen()) { shut(); try { history.pushState({ s: S.screen, n: (e.state && e.state.n || 0) + 1 }, ''); } catch { } return; } A.go(s && SC[s] ? s : 'size', 'pop'); });
+  size.adopt(A, len, wid); const to = history.state && history.state.s === 'trace' && !got.got && !got.bad ? 'trace' : S.first || !(got.got || got.bad || got.again) ? 'home' : S.screen; A.go(LATER[to] ? 'home' : to, 'same'); if (LATER[to]) A.go(to, 'same');
+  addEventListener('popstate', e => { const s = e.state && e.state.s; if (sheetOpen()) { shut(); try { history.pushState({ s: S.screen, n: (e.state && e.state.n || 0) + 1 }, ''); } catch { } return; } A.go(s && (SC[s] || LATER[s]) ? s : 'home', 'pop'); });
   const v = window.visualViewport; if (v) { v.addEventListener('resize', measure); v.addEventListener('scroll', measure); } addEventListener('resize', measure); addEventListener('orientationchange', () => setTimeout(measure, 250));
   for (const q of [darkQ, calmQ, wide]) { const f = () => { A.draw(); A.fitHead(); }; if (q.addEventListener) q.addEventListener('change', f); else q.addListener(f); }
   addEventListener('keydown', e => { if (e.key === 'Escape') { if (sheetOpen()) shut(); return; } const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName); if ((e.ctrlKey || e.metaKey) && !typing && /^[zy]$/i.test(e.key)) { e.preventDefault(); A.step(/y/i.test(e.key) || e.shiftKey ? redo : undo); } else if (!typing && A.sc.key && document.activeElement === $('#plan')) A.sc.key(A, e); });

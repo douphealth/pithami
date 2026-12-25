@@ -20,7 +20,7 @@
 <meta name="theme-color" content="#10211E" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="format-detection" content="telephone=no">
-<meta name="version" content="pithami2-175b41280e">
+<meta name="version" content="pithami2-3c2e2cd08f">
 <link rel="manifest" href="app.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -33,17 +33,25 @@
 <link rel="modulepreload" href="js/geom.js">
 <link rel="modulepreload" href="js/catalog.js">
 <link rel="modulepreload" href="js/share-code.js">
+<link rel="modulepreload" href="js/look-room.js">
 <link rel="modulepreload" href="js/words.js">
+<link rel="modulepreload" href="js/units.js">
 <link rel="modulepreload" href="js/plan.js">
+<link rel="modulepreload" href="js/look-plan.js">
 <link rel="modulepreload" href="js/draw.js">
+<link rel="modulepreload" href="js/draw-more.js">
 <link rel="modulepreload" href="js/dom.js">
 <link rel="modulepreload" href="js/engine.js">
 <link rel="modulepreload" href="js/screens/size.js">
+<link rel="modulepreload" href="js/start-kit.js">
+<link rel="modulepreload" href="js/words-start.js">
 <link rel="modulepreload" href="js/screens/openings.js">
 <link rel="modulepreload" href="js/screens/pick.js">
+<link rel="modulepreload" href="js/words-pieces.js">
 <link rel="modulepreload" href="js/screens/answer.js">
 <link rel="modulepreload" href="js/screens/better.js">
 <link rel="modulepreload" href="js/screens/home.js">
+<link rel="modulepreload" href="js/demo-home.js">
 </head>
 <body>
 <div id="app" data-screen="size" data-state="none">
@@ -55,14 +63,19 @@
 <button type="button" class="b text" id="b-lang"><span class="el" lang="en">English</span><span class="en" lang="el">Ελληνικά</span></button>
 <button type="button" class="b ic" id="b-more" hidden></button>
 </header>
-<div id="head"><h1 id="word"><span class="el">Πόσο είναι το δωμάτιο;</span><span class="en">How big is the room?</span></h1><p id="sub"><span class="el">Παράδειγμα. Γράψε τα δικά σου.</span><span class="en">An example. Type your own numbers.</span></p></div>
+<link rel="stylesheet" href="start.css">
+<div id="head"><h1 id="word"><span class="el">Τι χωράει στο δωμάτιό σου;</span><span class="en">What fits in your room?</span></h1><p id="sub"><span class="el">Πάτα ένα δωμάτιο ή δοκίμασε το δικό σου.</span><span class="en">Tap a room, or try your own.</span></p></div>
 <section id="stage">
-<svg id="first" viewBox="-60 -64 560 480" aria-hidden="true"><path class="w" fill-rule="evenodd" d="M-14-14H434V354H-14zM0 0H420V340H0z"/><path class="f" d="M0 0H420V340H0z"/><path fill="#FFCE1F" d="M0-54H420V-26H0zM-54 0H-26V340H-54z"/><text x="210" y="-32" text-anchor="middle">4.20</text><text transform="translate(-32 170) rotate(-90)" text-anchor="middle">3.40</text></svg>
+<svg id="first" viewBox="-30 -86 974 1030" aria-hidden="true"><path class="w" d="M-14-14H928V932H-14z"/><path class="f" d="M0 0H540V420H0zM554 0H914V420H554zM0 434H914V564H0zM0 578H380V918H0zM394 578H584V918H394zM598 578H914V918H598z"/><path fill="#FFCE1F" d="M0-80H540V-24H0z"/></svg>
 <canvas id="plan" tabindex="0" role="application"></canvas>
 <div id="over"></div>
 </section>
 <main id="panel">
-<section id="size">
+<section id="start">
+<button type="button" class="b main st-fit" id="b-fit"><span class="el">Χωράει;</span><span class="en">Does it fit?</span><small class="el">Δοκίμασε ένα έπιπλο στο δωμάτιό σου</small><small class="en">Check one piece in your room</small></button>
+<div class="st-roads"><button type="button" class="b soft" id="b-furnish"><svg class="st-pic" viewBox="0 0 24 24" aria-hidden="true"><path class="y" d="M4 13h16v5H4z"/><path class="l" d="M4 13V9.500A2.500 2.500 0 016.500 7h11A2.500 2.500 0 0120 9.500V13M3 12.500h18V18H3zM12 7v5.500M5.500 18v2M18.500 18v2"/></svg><span class="el">Έπιπλωσέ μου το δωμάτιο</span><span class="en">Furnish my room</span></button><button type="button" class="b soft" id="b-way"><svg class="st-pic" viewBox="0 0 24 24" aria-hidden="true"><path class="y" d="M5 4h8v16H5z"/><path class="l" d="M5 20V4h8v16M3 20h18M10.500 12.300h.01M21 12h-5.500M18 9.500L15.500 12l2.500 2.500"/></svg><span class="el">Περνάει από την πόρτα;</span><span class="en">Will it come through the door?</span></button><button type="button" class="b soft" id="b-trace"><svg class="st-pic" viewBox="0 0 24 24" aria-hidden="true"><path class="y" d="M12 11h8v9h-8z"/><path class="l" d="M4 4h16v16H4zM12 4v4M12 11v9M12 11h2.500M17.500 11H20M4 13h4"/></svg><span class="el">Έχω κάτοψη</span><span class="en">I have a floor plan</span></button><button type="button" class="b soft" id="b-materials"><svg class="st-pic" viewBox="0 0 24 24" aria-hidden="true"><path class="y" d="M5 4h12v5H5z"/><path class="l" d="M5 4h12v5H5zM17 6.500h3V12h-8v3M10.500 15h3v5.500h-3z"/></svg><span class="el">Πόση μπογιά και πάτωμα;</span><span class="en">How much paint and floor?</span></button></div>
+</section>
+<section id="size" hidden>
 <div class="pair">
 <div class="tb"><label for="len"><span class="el">Μήκος</span><span class="en">Length</span></label><div class="band"><span class="mid"><input id="len" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" maxlength="9" value="4.20" size="4"><span class="u" aria-hidden="true">m</span></span></div></div>
 <div class="tb"><label for="wid"><span class="el">Πλάτος</span><span class="en">Width</span></label><div class="band"><span class="mid"><input id="wid" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="9" value="3.40" size="4"><span class="u" aria-hidden="true">m</span></span></div></div>

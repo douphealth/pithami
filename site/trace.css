@@ -1,0 +1,18 @@
+/* The screen that turns a floor plan into rooms. Colours and sizes come from app.css. */
+#tr { position: absolute; inset: 0; } #tr canvas { position: absolute; left: 0; top: 0; display: block; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } #tr canvas:focus-visible { outline-offset: -4px; }
+[data-screen="trace"] :is(#plan, #b-more, #b-whole, #b-3d) { display: none; }
+[data-screen="trace"] #scr { display: grid; gap: 8px; } [data-screen="trace"] #scr[hidden] { display: none; } [data-screen="trace"] .foot { margin-top: 0; }
+#tr.drop { box-shadow: inset 0 0 0 4px var(--tape); }
+/* while it works: a piece of tape runs down the picture */
+.tr-run { position: absolute; left: 0; right: 0; top: 0; height: 100%; pointer-events: none; overflow: hidden; } .tr-run::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 12px; background: repeating-linear-gradient(90deg, #1B1A12 0 1.5px, transparent 1.5px 20px) 0 100%/20px 6px repeat-x, var(--tape); box-shadow: 0 2px 7px rgba(12,30,27,.35); animation: tr-run 1.5s cubic-bezier(.45,0,.55,1) infinite alternate; }
+@keyframes tr-run { from { top: 6%; } to { top: 92%; } } @media (prefers-reduced-motion: reduce) { .tr-run::before { top: 48%; } }
+/* the room under the finger: its size on tape, what can be done with it */
+.tr-one { display: flex; align-items: center; gap: 4px 10px; min-height: 48px; } .tr-one .plate { font-size: 1.35rem; white-space: nowrap; } .tr-one .dim { flex: 1; min-width: 0; font: 600 1.02rem/1.15 var(--num); color: var(--quiet); } .tr-one .b { flex: none; }
+.tr-one .b.soft { padding: 0 12px; font-size: 1rem; }
+.tr-kinds { display: flex; gap: 6px; overflow-x: auto; margin: 0 calc(var(--sider) * -1) 0 calc(var(--side) * -1); padding: 2px var(--sider) 2px var(--side); scrollbar-width: none; overscroll-behavior-x: contain; } .tr-kinds::-webkit-scrollbar { display: none; } .tr-kinds .b { flex: none; padding: 0 14px; min-height: 46px; font-size: 1.02rem; }
+.tr-open { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .tr-open .b { min-width: 0; padding: 0 8px; }
+.tr-foot2 { display: flex; gap: 8px; } .tr-foot2 .b.main { flex: 1.35 1 0; width: auto; min-width: 0; } .tr-foot2 .b.soft { flex: 1 1 0; min-width: 0; min-height: 54px; padding: 0 10px; }
+.tr-own { min-height: 46px; }
+[data-screen="trace"] .links { margin-top: -4px; } [data-screen="trace"] .band.wait { outline: 3px dashed var(--ink); outline-offset: -3px; } [data-screen="trace"] .mid input::placeholder { color: rgba(27,26,18,.62); opacity: 1; }
+@media (max-width: 379px) { .tr-one .b.soft { padding: 0 9px; } .tr-one .plate { font-size: 1.2rem; } .tr-foot2 .b { font-size: 1.05rem; } } @media (max-width: 345px) { .tr-foot2 .b.soft { padding: 0 6px; font-size: 1rem; } .tr-foot2 .b.soft svg { display: none; } }
+@media (min-width: 560px) and (orientation: landscape), (min-width: 900px) { .tr-kinds { flex-wrap: wrap; margin-left: 0; padding-left: 0; overflow: visible; } }

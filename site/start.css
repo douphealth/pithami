@@ -1,0 +1,46 @@
+/* The first screen, the ready rooms, the whole home, the size screen. Colours and sizes come from app.css. */
+#st-stage, .st-over { position: absolute; inset: 0; } #st-stage > canvas { position: absolute; left: 0; top: 0; display: block; }
+[data-screen="home"] #plan, [data-screen="kinds"] #plan { visibility: hidden; }
+[data-screen="ready"] :is(#b-more, #b-undo, #b-redo), [data-screen="kinds"] :is(#b-more, #b-undo, #b-redo) { display: none; }
+/* a ready room has nothing to undo: its one extra button takes that place on top, clear of the drawing */
+[data-screen="ready"] #over { position: fixed; top: calc(4px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); bottom: auto; }
+.live #start { display: none; } html[lang="el"] small.en, html:not([lang="el"]) small.el { display: none; }
+#start, [data-screen="home"] #scr, [data-screen="ready"] #scr { display: grid; gap: 8px; }
+
+/* small drawings with one yellow part */
+.st-pic { width: 26px; height: 26px; flex: none; } .st-pic .l { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } .st-pic .y { fill: var(--tape); }
+
+/* the rooms of the drawn home can be tapped: the name is the button's face, the whole room its body */
+.st-rm { position: absolute; border-radius: 4px; touch-action: manipulation; } .st-rm > span { position: absolute; transform: translate(-50%, -50%); background: var(--sheet); color: var(--ink); font: 700 .92rem/1 var(--num); padding: 4px 7px 5px; border-radius: 6px; white-space: nowrap; box-shadow: 0 1px 5px rgba(10,30,26,.3); }
+.st-rm:active { box-shadow: inset 0 0 0 3px var(--ink); background: rgba(255,206,31,.18); } .st-rm.busy { box-shadow: inset 0 0 0 3px var(--ink); } @media (hover: hover) { .st-rm:hover { box-shadow: inset 0 0 0 3px var(--ink); } }
+.st-fit { flex-direction: column; gap: 3px; min-height: 62px; } .st-fit span { font-size: 1.4rem; line-height: 1; } .st-fit small { font: 500 .95rem/1.1 var(--txt); opacity: .86; }
+.st-roads { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.6rem, 100%), 1fr)); gap: 8px; } .st-roads:empty { display: none; } .st-gone { visibility: hidden; } .st-roads .b { justify-content: flex-start; text-align: left; gap: 10px; padding: 6px 10px; min-height: 52px; font-size: 1rem; line-height: 1.15; }
+
+/* which room? nine furnished pictures */
+.st-kinds .st-over { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; align-content: center; gap: clamp(2px, 2.4vh, 22px) 6px; padding: 6px var(--sider) 6px var(--side); } .st-kd { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 9px; min-width: 0; min-height: 0; font: 600 1rem/1.05 var(--num); text-align: center; padding: 4px 2px; }
+.st-kd:active, .st-kd.busy { background: var(--soft2); } @media (hover: hover) { .st-kd:hover { background: var(--soft); } }
+
+/* a ready room: the two sizes carry their name inside the tape */
+.st-in { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .st-in .tb { position: relative; } .st-in .tb label { position: absolute; z-index: 1; left: 11px; top: 5px; margin: 0; font-size: .8rem; line-height: 1; color: var(--tick); pointer-events: none; } .st-in .band { height: max(54px, 3.2rem); } .st-in .mid { padding: 9px 4px 7px 8px; } .st-in .mid input { font-size: 1.6rem; }
+.st-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; } .st-row .b { padding: 4px 5px; min-height: 48px; font-size: 1rem; line-height: 1.08; } .st-wait { border-radius: 9px; min-height: 48px; background: var(--soft); opacity: .5; } .st-row.st-usual .b { min-height: 44px; font-weight: 500; }
+.st-facts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-content: flex-start; min-height: 3.9rem; font-size: .98rem; line-height: 1.25; } .st-facts p { display: flex; align-items: center; gap: 7px; } .st-facts .plate { font-size: 1.08rem; white-space: nowrap; } .st-facts .st-list { display: block; }
+
+/* the whole home on one board */
+.st-hold { overflow: hidden; } .st-hold :is(#word, #sub) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-board, .st-board button { touch-action: none; } .st-cell { position: absolute; border-radius: 7px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; } .st-cell > span { display: block; max-width: 100%; padding: 0 3px 3px; font: 700 1rem/1.1 var(--num); } .st-cell > span b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; } .st-cell > span i { display: block; font: 500 .86rem/1.15 var(--txt); color: var(--quiet); white-space: nowrap; }
+.st-cell.on { box-shadow: 0 0 0 2.5px var(--ink); } .st-cell:active { background: var(--soft2); } .st-cell.st-new { justify-content: center; gap: 4px; border: 2px dashed var(--quiet); font: 600 .98rem/1.1 var(--num); padding: 4px; } .st-cell.fits { box-shadow: 0 0 0 4px #0E8A48; } .st-cell.tight { box-shadow: 0 0 0 4px #B25C00; } .st-cell.no { box-shadow: 0 0 0 4px #C9301A; }
+.st-acts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; min-height: 54px; } .st-acts .b { flex-direction: column; gap: 2px; min-height: 54px; padding: 5px 2px; font-size: .95rem; }
+.st-to { display: grid; gap: 4px; } .st-to .b { justify-content: flex-start; text-align: left; gap: 12px; min-height: 76px; padding: 4px 10px 4px 4px; width: 100%; } .st-to .b:disabled { opacity: 1; } .st-to .b:disabled canvas { opacity: .45; } .st-to b { display: block; } .st-to i { display: flex; align-items: center; gap: 7px; font: 500 .96rem/1.25 var(--txt); } .st-dot { width: 13px; height: 13px; border-radius: 50%; flex: none; background: var(--soft2); } .st-dot.fits { background: #0E8A48; } .st-dot.tight { background: #D9820A; } .st-dot.no { background: #C9301A; }
+
+/* size: usual sizes to tap, metres or feet */
+.st-sizes { margin-top: 8px; }  #size .foot { margin-top: 8px; }
+/* counting tiles, shoes, sheets or steps along a wall */
+.st-count canvas { display: block; width: 100%; height: 74px; margin: 8px 0 2px; } .st-count h3 { margin: 16px 0 6px; font-size: 1.1rem; } .st-count h3:first-child { margin-top: 0; } .st-count .row { flex-wrap: wrap; } .st-count .st-with { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .st-with .b { padding: 4px; font-size: 1rem; line-height: 1.05; }
+
+@media (max-height: 740px) and (max-width: 559px) { .st-usual { display: none; } .st-fit { min-height: 56px; } .st-roads .b { min-height: 46px; padding: 4px 9px; font-size: .95rem; } .st-roads, #start, [data-screen="home"] #scr, [data-screen="ready"] #scr { gap: 6px; } .st-facts { min-height: 3.6rem; gap: 4px 12px; } }
+@media (max-width: 345px) { .st-acts .b { font-size: .86rem; } .st-rm > span { font-size: .8rem; padding: 3px 5px 4px; } }
+@media (max-height: 600px) and (max-width: 345px) { [data-screen="home"] #sub:not(:empty) { display: none; } #start small, .st-fit small, .st-rm:is([data-type="hall"], [data-type="bath"]) { display: none !important; } .st-fit { min-height: 48px; } .st-roads .b { font-size: .88rem; gap: 6px; padding: 3px 7px; } }
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 860px) { .st-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st-acts .b { flex-direction: row; justify-content: flex-start; gap: 7px; min-height: 46px; padding: 4px 8px; } }
+@media (max-width: 17rem) { .st-roads, .st-acts, .st-in, .st-count .st-with { grid-template-columns: 1fr; } .st-row { grid-auto-flow: row; } .st-usual { display: none; } .st-fit small { display: none; } .st-kinds .st-over { overflow-y: auto; grid-template: none / repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) and (min-height: 640px) { .st-roads { grid-template-columns: 1fr; } .st-roads .b { min-height: 56px; font-size: 1.1rem; } .st-kd { font-size: 1.2rem; gap: 9px; } #start, [data-screen="home"] #scr, [data-screen="ready"] #scr { gap: 12px; } }
+@media (min-width: 560px) and (max-height: 480px) and (orientation: landscape) { .st-usual { display: none; } .st-facts { min-height: 0; } }

@@ -1,7 +1,8 @@
 /* How things look from above. Pure drawing on a canvas: used on the screen, in the picture to send,
    on paper and in the small buttons. Centimetres for the room and its things, screen pixels for tapes. */
 import { walls, onWall, bounds, inside, toWorld, toLocal } from './geom.js';
-import { chairs, parts, flat, KINDS } from './catalog.js';
+import { chairs, parts, flat, KINDS, arms, bent, openOf } from './catalog.js';
+import more, { FRONT } from './draw-more.js';
 
 export const NUM = 'Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "HelveticaNeue-CondensedBold", "Arial Narrow", sans-serif';
 export const T = 14; // wall thickness on the drawing, cm
@@ -34,7 +35,7 @@ export function palette(style, dark) {
 }
 
 /* ---------- pen: the canvas, one screen pixel in cm, the colours ---------- */
-let c, u, P;
+let c, u, P, still = false;
 function rr(x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 const ink = (fill, stroke) => { if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.lineWidth = stroke * 1.25 * u; c.strokeStyle = P.line; c.stroke(); } };
 const box = (x, y, w, h, r, fill, stroke = 1) => { if (w <= 0 || h <= 0) return; rr(x, y, w, h, r); ink(fill, stroke); };
@@ -88,13 +89,14 @@ const D = {
   },
   crib(w, d) { box(-w / 2, -d / 2, w, d, 4, P.w); box(-w / 2 + 5, -d / 2 + 5, w - 10, d - 10, 4, P.linen); box(-w / 2 + 10, -d / 2 + 10, w - 20, 22, 8, P.white, 0.9); box(-w / 2 + 6, -d / 2 + 48, w - 12, d - 55, 6, P.f2); },
   night(w, d) { box(-w / 2, -d / 2, w, d, 2.5, P.w); fronts(w, d, 1); knobs(-w / 2, d / 2 + 1, w, 1); const r = Math.min(w, d) * 0.3; oval(-w * 0.1, -d * 0.08, r, r, P.a); oval(-w * 0.1, -d * 0.08, r * 0.4, r * 0.4, P.white, 0.6); },
-  wardrobe(w, d) {
-    const x = -w / 2, y = -d / 2, n = Math.max(2, Math.round(w / 50)), col = [P.f, P.b, P.a, P.f3, P.white, P.f2]; box(x, y, w, d, 1.5, P.w2); box(x + 3, y + 3, w - 6, d - 9, 0.5, P.w3, 0.8); line(2.2, 0.8, x + 4, y + d * 0.46, -x - 4, y + d * 0.46);
+  wardrobe(w, d, it) {
+    const x = -w / 2, y = -d / 2, n = Math.max(2, Math.round(w / (it.slide ? 95 : 50))), col = [P.f, P.b, P.a, P.f3, P.white, P.f2]; box(x, y, w, d, 1.5, P.w2); box(x + 3, y + 3, w - 6, d - 9, 0.5, P.w3, 0.8); line(2.2, 0.8, x + 4, y + d * 0.46, -x - 4, y + d * 0.46);
     for (let i = 0, k = x + 9; k < -x - 8; i++, k += 7 + rnd(i) * 4) { const h = d * (0.3 + rnd(i + 5) * 0.08); if (rnd(i + 21) < 0.12) continue; turned(k, y + d * 0.46, (rnd(i + 11) - 0.5) * 16, () => box(-2, -h, 4, h * 2, 2, col[Math.floor(rnd(i + 31) * 6)], 0.8)); }
+    if (it.slide) { box(x, y + d - 8, w, 8, 0.5, P.w2, 0.9); for (let i = 0; i < n; i++) { const a = x + w * i / n - (i ? 3 : 0), b = x + w * (i + 1) / n + (i < n - 1 ? 3 : 0); box(a, y + d - (i % 2 ? 4 : 7.6), b - a, 3.6, 0.5, i % 2 ? P.w : P.glass, 0.9); } return; }
     for (let i = 0; i < n; i++) { box(x + w * i / n, y + d - 5, w / n, 5, 0.5, P.w); box(x + w * (i + (i % 2 || n % 2 && i === n - 1 ? 0.14 : 0.86)) / n - 2.5, y + d, 5, 2, 1, P.line, 0); }
   },
   mirror(w, d) { box(-w / 2, -d / 2, w, d, 2, P.w2); box(-w / 2 + 2, d / 2 - Math.min(5, d * 0.5), w - 4, Math.min(4, d * 0.4), 1, P.glass, 0.8); },
-  desk(w, d) { turned(0, d / 2 + 13, 180, () => { box(-22, -20, 44, 42, 13, P.f2); box(-19, -25, 38, 9, 4.5, P.f3); }); box(-w / 2, -d / 2, w, d, 3, P.w); grain(-w / 2, -d / 2, w, d, true); turned(0, d * 0.05, 0, () => { box(-17, -12, 34, 22, 2, P.metal); box(-14, -8, 28, 9, 1, P.screen, 0.5); box(-17, -15, 34, 4, 1.5, P.screen, 0.8); }); oval(w / 2 - 15, -d / 2 + 15, 8.5, 8.5, P.a); oval(w / 2 - 15, -d / 2 + 15, 3, 3, P.white, 0.5); turned(-w / 2 + 19, d * 0.02, -9, () => box(-8, -11, 16, 22, 1, P.white, 0.8)); cup(Math.min(w / 2 - 14, 31), d * 0.18); },
+  desk(w, d, it) { if (it.seats !== 0) turned(0, d / 2 + 13, 180, () => { box(-22, -20, 44, 42, 13, P.f2); box(-19, -25, 38, 9, 4.5, P.f3); }); box(-w / 2, -d / 2, w, d, 3, P.w); grain(-w / 2, -d / 2, w, d, true); turned(0, d * 0.05, 0, () => { box(-17, -12, 34, 22, 2, P.metal); box(-14, -8, 28, 9, 1, P.screen, 0.5); box(-17, -15, 34, 4, 1.5, P.screen, 0.8); }); oval(w / 2 - 15, -d / 2 + 15, 8.5, 8.5, P.a); oval(w / 2 - 15, -d / 2 + 15, 3, 3, P.white, 0.5); turned(-w / 2 + 19, d * 0.02, -9, () => box(-8, -11, 16, 22, 1, P.white, 0.8)); cup(Math.min(w / 2 - 14, 31), d * 0.18); },
   piano(w, d) { box(-w / 2, -d / 2, w, d, 2, P.screen); const kd = Math.min(16, d * 0.28), y = d / 2 - kd, n = Math.round((w - 12) / 4.6), p = []; box(-w / 2 + 6, y, w - 12, kd, 1, P.white, 0.9); for (let i = 1; i < n; i++) p.push(-w / 2 + 6 + (w - 12) * i / n, y, -w / 2 + 6 + (w - 12) * i / n, d / 2); line(0.6, 0.6, ...p); c.fillStyle = P.screen; for (let i = 0; i < n; i++) if (![2, 6].includes(i % 7)) c.fillRect(-w / 2 + 6 + (w - 12) * (i + 0.7) / n, y, (w - 12) / n * 0.6, kd * 0.6); },
   sink(w, d) { box(-w / 2, -d / 2, w, d, 1.5, P.stone); const b = Math.min(50, w - 12); box(-b / 2, -d / 2 + 12, b, d - 20, 6, P.metal); box(-b / 2 + 4, -d / 2 + 16, b - 8, d - 28, 5, P.white, 0.6); oval(0, 0, 2.4, 2.4, P.line, 0); box(-1.8, -d / 2 + 4, 3.6, 17, 1.8, P.white, 0.9); },
   hob(w, d) { box(-w / 2, -d / 2, w, d, 1.5, P.stone); box(-w / 2 + 4, -d / 2 + 5, w - 8, d - 14, 3, P.screen); for (const a of [-1, 1]) for (const b of [-1, 1]) { c.strokeStyle = P.metal; c.lineWidth = 1.4 * u; c.beginPath(); c.arc(a * w * 0.21, b * d * 0.18 - 2, a * b > 0 ? 9 : 7, 0, TAU); c.stroke(); } knobs(-w / 2 + 8, d / 2 - 4.5, w - 16, 5); },
@@ -103,7 +105,7 @@ const D = {
   fridge(w, d) { box(-w / 2, -d / 2, w, d, 3, P.white); box(-w / 2, d / 2 - 6, w, 6, 1.5, P.metal); box(-w / 2 + 5, d / 2, 14, 2.4, 1, P.line, 0); line(0.9, 0.35, -w * 0.3, -d * 0.2, w * 0.3, -d * 0.2, -w * 0.3, -d * 0.1, w * 0.3, -d * 0.1); },
   washer(w, d) { box(-w / 2, -d / 2, w, d, 4, P.white); const r = Math.min(w, d) * 0.3; oval(0, 3, r, r, P.metal); oval(0, 3, r * 0.76, r * 0.76, P.glass, 0.8); knobs(-w / 2 + 4, -d / 2 + 6, w * 0.4, 2); },
   lamp(w) { const r = w / 2, g = c.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 2.1); g.addColorStop(0, 'rgba(255,236,170,.55)'); g.addColorStop(1, 'rgba(255,236,170,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * 2.1, 0, TAU); c.fill(); oval(0, 0, r, r, P.a); oval(0, 0, r * 0.3, r * 0.3, P.white, 0.8); },
-  plant(w, d) { const r = Math.min(w, d) / 2; oval(0, 0, r * 0.5, r * 0.5, P.w2); for (let k = 0; k < 2; k++) for (let i = 0; i < 7; i++) turned(0, 0, i * 360 / 7 + k * 26, () => { const L = r * (k ? 0.7 : 0.98), q = r * 0.24; c.beginPath(); c.moveTo(0, -r * 0.08); c.quadraticCurveTo(q * 1.5, -L * 0.55, 0, -L); c.quadraticCurveTo(-q * 1.5, -L * 0.55, 0, -r * 0.08); ink(k ? P.leaf : P.leaf2, 0.8); line(0.7, 0.4, 0, -r * 0.16, 0, -L * 0.8); }); },
+  plant(w, d) { const r = Math.min(w, d) / 2, n = r < 16 ? 5 : r < 34 ? 7 : 9; oval(0, 0, r * 0.5, r * 0.5, P.w2); if (r >= 34) for (let i = 0; i < 9; i++) turned(0, 0, i * 40 + 20, () => { oval(0, -r * 0.74, r * 0.15, r * 0.25, P.leaf2, 0.8); }); for (let k = 0; k < 2; k++) for (let i = 0; i < n; i++) turned(0, 0, i * 360 / n + k * 26, () => { const L = r * (k ? 0.7 : 0.98), q = r * 0.24; c.beginPath(); c.moveTo(0, -r * 0.08); c.quadraticCurveTo(q * 1.5, -L * 0.55, 0, -L); c.quadraticCurveTo(-q * 1.5, -L * 0.55, 0, -r * 0.08); ink(k ? P.leaf : P.leaf2, 0.8); line(0.7, 0.4, 0, -r * 0.16, 0, -L * 0.8); }); },
   rug(w, d) { const x = -w / 2, y = -d / 2, p = []; if (w >= d) for (let i = 2; i < d - 1; i += 5) p.push(x, y + i, x - 4, y + i, -x, y + i, -x + 4, y + i); else for (let i = 2; i < w - 1; i += 5) p.push(x + i, y, x + i, y - 4, x + i, -y, x + i, -y + 4); line(0.8, 0.5, ...p); box(x, y, w, d, 1.5, P.a, 0.9); box(x + 8, y + 8, w - 16, d - 16, 1, null, 0.7); box(x + 13, y + 13, w - 26, d - 26, 1, mix(P.a, P.f, 0.22), 0.7); },
   shoes(w, d) { box(-w / 2, -d / 2, w, d, 2, P.w); const n = Math.max(1, Math.round(w / 45)); fronts(w, d, n); knobs(-w / 2, d / 2 + 1, w, n); },
   coat(w, d) { box(-w / 2, -d / 2, w, Math.min(8, d), 2, P.w2); const n = Math.max(3, Math.round(w / 16)), col = [P.f, P.b, P.a, P.f3]; for (let i = 0; i < n; i++) turned(-w / 2 + w * (i + 0.5) / n, 2, (rnd(i) - 0.5) * 14, () => box(-4, -d / 2 + 4, 8, d - 8, 4, col[i % 4], 0.9)); },
@@ -112,21 +114,24 @@ const D = {
   bath(w, d) { box(-w / 2, -d / 2, w, d, 7, P.white); box(-w / 2 + 7, -d / 2 + 7, w - 14, d - 14, 26, P.glass, 0.9); oval(-w / 2 + 24, 0, 2.6, 2.6, P.line, 0); },
   shower(w, d) { box(-w / 2, -d / 2, w, d, 3, P.white); box(-w / 2 + 4, -d / 2 + 4, w - 8, d - 8, 2, P.glass, 0.7); oval(0, 0, 3.4, 3.4, P.metal, 0.9); oval(-w / 2 + 16, -d / 2 + 16, 9, 9, P.metal, 0.9); }
 };
+more(D, { box, oval, line, turned, rnd, grain, cushion, seat, cup, knobs, fronts, couch, ink, rr, sat: it => sat(it), get c() { return c; }, get u() { return u; }, get P() { return P; }, get still() { return still; } });
 D.shelf = D.bookcase; D.chest = D.dresser; D.single = D.bed; D.other = D.box; D.sofa2 = D.sofa;
 
 /* one piece, centre at 0,0, back towards the top. px = screen pixels per cm */
 export function piece(ctx, it, px, pal) { c = ctx; u = 1 / px; P = pal; c.lineJoin = 'round'; c.lineCap = 'round'; (D[it.kind] || D.box)(it.w, it.d, it); }
-const roundish = it => ['round', 'pouf', 'plant', 'lamp'].includes(it.kind) || it.round;
+const roundish = it => (KINDS[it.kind] || {}).disc || it.kind === 'oval' || it.kind === 'bbq' && it.w < 75 || it.round;
+/* what one can see the floor through throws its shadow, but is not laid out as a solid body first */
+const AIRY = new Set(['office', 'clothesrail', 'highchair', 'bike', 'pram', 'bicycle', 'parasol', 'bbq', 'rack', 'bidet', 'wc', 'towelrail', 'cornerbath', 'coat', 'speaker', 'treadmill', 'plant']);
 /* soft shadow under a piece; taller things throw a longer one. dpr because blur ignores the scale of the canvas */
 export function shadow(ctx, it, px, dpr, pal, lift = 0) {
-  if (KINDS[it.kind] && KINDS[it.kind].flat) return; const h = Math.min(1, (it.h || 60) / 200); ctx.save(); ctx.shadowColor = pal.shade; ctx.shadowBlur = (7 + h * 9 + lift * 14) * dpr; ctx.shadowOffsetX = (1 + h * 3 + lift * 2) * dpr; ctx.shadowOffsetY = (2 + h * 5 + lift * 10) * dpr; ctx.fillStyle = pal.f3; ctx.beginPath();
-  if (roundish(it)) ctx.arc(0, 0, Math.max(1, Math.min(it.w, it.d) / 2 - 1), 0, TAU); else for (const q of parts({ ...it, x: 0, y: 0, r: 0 })) ctx.rect(q.x - q.w / 2 + 1.5, q.y - q.d / 2 + 1.5, q.w - 3, q.d - 3); ctx.fill(); ctx.restore();
+  if (KINDS[it.kind] && KINDS[it.kind].flat) return; const h = Math.min(1, (it.h || 60) / 200); ctx.save(); ctx.shadowColor = pal.shade; const off = AIRY.has(it.kind) ? 20000 : 0; if (off) { const t = ctx.getTransform(); ctx.setTransform(t.a, t.b, t.c, t.d, t.e - off, t.f); ctx.globalAlpha *= 0.62; } ctx.shadowBlur = (7 + h * 9 + lift * 14) * dpr; ctx.shadowOffsetX = (1 + h * 3 + lift * 2) * dpr + off; ctx.shadowOffsetY = (2 + h * 5 + lift * 10) * dpr; ctx.fillStyle = pal.f3; ctx.beginPath();
+  if (roundish(it)) ctx.ellipse(0, 0, Math.max(1, it.w / 2 - 1), Math.max(1, it.d / 2 - 1), 0, 0, TAU); else for (const q of parts({ ...it, x: 0, y: 0, r: 0 })) ctx.rect(q.x - q.w / 2 + 1.5, q.y - q.d / 2 + 1.5, q.w - 3, q.d - 3); ctx.fill(); ctx.restore();
 }
 export function placed(ctx, it, f) { ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.r * DEG); f(); ctx.restore(); }
 /* outline of the solid part, for the ring around the chosen piece */
 export function outline(ctx, it, grow) {
   ctx.beginPath(); const X = it.w / 2 + grow, Y = it.d / 2 + grow; if (roundish(it)) { ctx.ellipse(0, 0, X, Y, 0, 0, TAU); return; }
-  if (it.kind === 'corner') { const m = Math.min(95, it.d * 0.6), k = Math.min(95, it.w * 0.42), f = it.flip ? -1 : 1, a = f * (it.w / 2 - k - grow), b = -it.d / 2 + m + grow; ctx.moveTo(-X * f, -Y); ctx.lineTo(X * f, -Y); ctx.lineTo(X * f, Y); ctx.lineTo(a, Y); ctx.lineTo(a, b); ctx.lineTo(-X * f, b); ctx.closePath(); return; }
+  if (bent(it)) { const { m, c: k, s: f } = arms(it), a = f * (it.w / 2 - k - grow), b = -it.d / 2 + m + grow; ctx.moveTo(-X * f, -Y); ctx.lineTo(X * f, -Y); ctx.lineTo(X * f, Y); ctx.lineTo(a, Y); ctx.lineTo(a, b); ctx.lineTo(-X * f, b); ctx.closePath(); return; }
   roundPath(ctx, -X, -Y, 2 * X, 2 * Y, Math.min(8 + grow, it.w / 2, it.d / 2));
 }
 
@@ -201,7 +206,9 @@ export function person(ctx, x, y, face, step, side, px, dpr, pal, al = 1) {
   oval(-9, 3 + s, 5, 10.5, shoe, 0); oval(9, 3 - s, 5, 10.5, shoe, 0); oval(-20, 2 - s * 0.7, 4.6, 8, skin, 0.9); oval(20, 2 + s * 0.7, 4.6, 8, skin, 0.9); oval(0, 0, 21, 10.5, P.b); oval(0, 5.5, 5, 6, skin, 0.9); oval(0, 0, 9.8, 10.2, '#5A3B28'); c.globalAlpha = al * 0.4; c.lineWidth = 0.8 * u; c.strokeStyle = '#F4D9C2'; c.beginPath(); c.arc(-1, -1, 5.5, Math.PI * 0.95, Math.PI * 1.7); c.stroke(); c.restore();
 }
 
-export const order = items => items.slice().sort((a, b) => ((KINDS[b.kind] || {}).flat ? 1 : 0) - ((KINDS[a.kind] || {}).flat ? 1 : 0) || (a.h || 0) - (b.h || 0));
+/* rugs first, then by the height of their upper edge, and last what hangs over everything */
+const layer = it => { const k = KINDS[it.kind] || {}; return k.sky ? 2 : k.flat || it.kind === 'mat' ? 0 : 1; }, top = it => (it.h || 0) + ((KINDS[it.kind] || {}).up ? it.up === undefined ? KINDS[it.kind].up : it.up : 0);
+export const order = items => items.slice().sort((a, b) => layer(a) - layer(b) || top(a) - top(b));
 /* a whole room on any canvas: for pictures, paper and small previews. view = {s, x, y}: screen = cm * s + x */
 export function scene(ctx, room, view, o = {}) {
   const pal = palette(room.style, o.dark), dpr = o.dpr || 1, ws = walls(room.poly), s = view.s, fl = o.plain ? 'none' : room.floor, soft = o.soft !== false; ctx.save(); ctx.translate(view.x, view.y); ctx.scale(s, s); shell(ctx, room.poly, s, dpr, pal, soft); floor(ctx, room.poly, fl, s, pal); if (!o.plain) paint(ctx, room.poly, s, dpr, pal);
@@ -212,9 +219,12 @@ export function scene(ctx, room, view, o = {}) {
 /* chairs that would stand in a wall or in another piece are not drawn: it.gone holds their numbers */
 const sat = it => chairs(it).filter((_, k) => !(it.gone && it.gone.includes(k)));
 export function tuck(room, it) {
-  if (it.kind !== 'dining' && it.kind !== 'round') return it; const gone = []; chairs(it).forEach((q, k) => { for (const [dx, dy] of [[-16, -16], [16, -16], [16, 16], [-16, 16]]) { const p = toWorld(it, q.x + dx, q.y + dy); if (!inside(room.poly, p[0], p[1]) || room.items.some(o => o.id !== it.id && !flat(o) && parts(o).some(r => { const l = toLocal(r, p[0], p[1]); return Math.abs(l[0]) < r.w / 2 - 3 && Math.abs(l[1]) < r.d / 2 - 3; }))) { gone.push(k); break; } } }); return gone.length ? { ...it, gone } : it;
+  if ((KINDS[it.kind] || {}).role !== 'table') return it; const gone = []; chairs(it).forEach((q, k) => { for (const [dx, dy] of [[-16, -16], [16, -16], [16, 16], [-16, 16]]) { const p = toWorld(it, q.x + dx, q.y + dy); if (!inside(room.poly, p[0], p[1]) || room.items.some(o => o.id !== it.id && !flat(o) && parts(o).some(r => { const l = toLocal(r, p[0], p[1]); return Math.abs(l[0]) < r.w / 2 - 3 && Math.abs(l[1]) < r.d / 2 - 3; }))) { gone.push(k); break; } } }); return gone.length ? { ...it, gone } : it;
 }
 export function pictogram(cv, it, w, h, dark, style = 'shutter', max = 9) {
-  const dpr = Math.min(3, window.devicePixelRatio || 1), g = cv.getContext('2d'), both = it.kind === 'dining' || it.kind === 'round', extra = both || it.kind === 'desk' ? 24 : 0, W = it.w + (it.kind === 'round' || it.kind === 'dining' && it.seats > 4 ? 48 : 6), H = it.d + extra * (both ? 2 : 1) + 8, s = Math.min((w - 8) / W, (h - 7) / H, max), pal = palette(style, dark); cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-  g.scale(dpr, dpr); g.translate(w / 2, h / 2 - (both ? 0 : extra / 2 * s)); g.scale(s, s); piece(g, it, s, pal);
+  const dpr = Math.min(3, window.devicePixelRatio || 1), g = cv.getContext('2d'), K = KINDS[it.kind] || KINDS.other, both = K.role === 'table', extra = both ? it.seats === 0 ? 0 : 24 : K.role === 'desk' && it.seats !== 0 && it.kind !== 'cornerdesk' ? it.kind === 'standing' ? 40 : 33 : 0, pal = palette(style, dark); cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  /* thin things on a wall are shown from the front, a sofa bed and a table that opens are shown open */
+  const face = FRONT[it.kind], long = K.open ? openOf(it) : 0, fw = face && face.long ? it.d : it.w, W = face ? fw * 1.1 : Math.max(it.w + (it.pair ? 88 : 0), K.grow === 'w' ? long : 0) + (both && (K.disc || it.kind === 'oval' || it.seats > 4) ? 48 : 6), H = face ? Math.max(it.h * (face.air || 1.06), fw * 0.5) : (it.kind === 'sofabed' ? long : it.d) + extra * (both ? 2 : 1) + 8, s = Math.min((w - 8) / W, (h - 7) / H, max);
+  g.scale(dpr, dpr); g.translate(w / 2, h / 2 - (both ? 0 : extra / 2 * s) - (it.kind === 'sofabed' ? (long - it.d) / 2 * s : 0)); g.scale(s, s); still = true;
+  try { if (face) { c = g; u = 1 / s; P = pal; g.lineJoin = g.lineCap = 'round'; face(fw, it.h, it); } else piece(g, K.open && it.kind !== 'recliner' ? { ...it, show: true } : it, s, pal); if (it.pair) for (const x of [-1, 1]) { g.save(); g.translate(x * (it.w / 2 + 22), 20 - it.d / 2); piece(g, { kind: 'night', x: 0, y: 0, r: 0, w: 40, d: 40, h: 52 }, s, pal); g.restore(); } } finally { still = false; }
 }

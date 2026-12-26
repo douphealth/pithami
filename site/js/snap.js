@@ -1,13 +1,16 @@
 /* From one photo to a room: opening the photo, the way to snap-worker.js, what is kept on the phone, a made-up photo as an example.
    The sums are in snap-geo.js. Nothing here asks the internet for anything. */
 import { canvas } from './trace.js';
+import { sample } from './appearance.js';
+import { quality } from './measure.js';
+
 
 /* ================= the photo ================= */
 /* → { canvas (at most 2,000 dots), w, h, f: the lens in parts of the longer side, 0 when the photo does not say } */
 export async function openPhoto(blob) {
   const P = await import('./three/pixels.js'), x = P.exif(await blob.slice(0, 262144).arrayBuffer()), q = await P.load(blob, 2000), [W, H] = q.full, near = (a, b) => Math.abs(a / b - 1) < 0.02;
   /* a photo that was cut has lost what its note says about the lens */ const whole = !x.w || near(Math.max(x.w, x.h) / Math.min(x.w, x.h), Math.max(W, H) / Math.min(W, H)), r = Math.max(W, H) / Math.min(W, H), usual = [4 / 3, 3 / 2, 16 / 9, 1, 20 / 9, 19.5 / 9].some(k => near(r, k));
-  return { canvas: q.canvas, w: q.canvas.width, h: q.canvas.height, f: q.f35 && whole && usual ? q.f35 * Math.hypot(W, H) / 43.27 / Math.max(W, H) : 0 };
+  return { quality: quality(sample(q.canvas),144), canvas: q.canvas, w: q.canvas.width, h: q.canvas.height, f: q.f35 && whole && usual ? q.f35 * Math.hypot(W, H) / 43.27 / Math.max(W, H) : 0 };
 }
 /* the reader works on 1,000 dots: enough for the edges of a room, and quick */
 function small(c, max = 1000) { const k = Math.min(1, max / Math.max(c.width, c.height)), w = Math.round(c.width * k), h = Math.round(c.height * k), o = canvas(w, h), g = o.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, w, h); return { data: g.getImageData(0, 0, w, h).data, w, h }; }
@@ -29,8 +32,11 @@ export async function example(tall) {
 const KEY = 'pithami.snap', base = () => new Promise((yes, no) => { const q = indexedDB.open('pithami-snap', 1); q.onupgradeneeded = () => q.result.createObjectStore('pic'); q.onsuccess = () => yes(q.result); q.onerror = () => no(q.error); q.onblocked = () => no(new Error('blocked')); }), soon = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('late')), ms))]);
 const deal = async (mode, f) => { const d = await soon(base(), 4000); try { return await soon(new Promise((yes, no) => { const x = d.transaction('pic', mode), q = f(x.objectStore('pic')); x.oncomplete = () => yes(q.result); x.onerror = x.onabort = () => no(x.error || new Error('no')); }), 8000); } finally { d.close(); } };
 /* bytes, not a file object: older Safari cannot keep those */
-export const keepPic = async P => { const blob = await new Promise(r => P.canvas.toBlob(r, 'image/jpeg', 0.9)); if (!blob) throw new Error('no'); const b = await blob.arrayBuffer(); await deal('readwrite', s => s.put({ b, f: P.f }, 'now')); }, dropPic = () => deal('readwrite', s => s.delete('now')).catch(() => { });
-export const readPic = async () => { const q = await deal('readonly', s => s.get('now')); if (!q || !q.b) throw new Error('gone'); const P = await import('./three/pixels.js'), c = (await P.load(new Blob([q.b], { type: 'image/jpeg' }), 2000)).canvas; return { canvas: c, w: c.width, h: c.height, f: q.f }; };
+let saving = Promise.resolve();
+const writePic = async (P, id) => { const blob = await new Promise(r => P.canvas.toBlob(r, 'image/jpeg', 0.9)); if (!blob) throw new Error('no'); const b = await blob.arrayBuffer(); await deal('readwrite', s => s.put({ b, f: P.f, id }, 'now')); };
+export const keepPic = (P,id) => saving = saving.catch(()=>{}).then(()=>writePic(P,id));
+export const dropPic = () => saving = saving.catch(()=>{}).then(()=>deal('readwrite',s=>s.delete('now'))).catch(()=>{});
+export const readPic = async id => { await saving.catch(()=>{}); const q = await deal('readonly', s => s.get('now')); if (!q || !q.b || id && q.id !== id) throw new Error('gone'); const P = await import('./three/pixels.js'), c = (await P.load(new Blob([q.b], { type: 'image/jpeg' }), 2000)).canvas; return { canvas: c, w: c.width, h: c.height, f: q.f }; };
 export const readDraft = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return d && d.v === 1 ? d : null; } catch { return null; } }, keepDraft = d => { try { localStorage.setItem(KEY, JSON.stringify(d, (k, v) => typeof v === 'number' && v % 1 ? +v.toFixed(5) : v)); return true; } catch { return false; } }, dropDraft = () => { try { localStorage.removeItem(KEY); } catch { } };
 
 /* ================= the worker, as in trace.js ================= */

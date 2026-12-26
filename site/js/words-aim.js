@@ -1,5 +1,7 @@
 /* The words of measuring with the phone in the hand. [Greek, English] */
 export const words = {
+  am_checkNumber:['Έλεγξε τον αριθμό και τη μονάδα. Κρατήθηκε η προηγούμενη τιμή.','Check the number and units. The previous value was kept.'],
+  am_checkTape:['Η μέτρηση δεν ταιριάζει με τις γωνίες. Έλεγξε τον τοίχο και τη μονάδα ή ξαναστόχευσε.', 'The length conflicts with the corners. Check the wall and units or aim again.'],
   aim: ['Μέτρα με το κινητό', 'Measure with the phone'],
   /* the first page */
   am_h: ['Μέτρα το δωμάτιο με το κινητό', 'Measure the room with your phone'], am_sA: ['Δείχνεις τους τοίχους έναν έναν. Στο τέλος γράφεις έναν με τη μεζούρα.', 'Point at the walls one by one. At the end, type one of them from a tape measure.'], am_sB: ['Δείχνεις τις γωνίες μία μία. Στο τέλος γράφεις έναν τοίχο με τη μεζούρα.', 'Point at the corners one by one. At the end, type one wall from a tape measure.'],

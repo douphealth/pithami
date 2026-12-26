@@ -28,7 +28,7 @@ function fromDepth(A) {
 /** the photo and what the nets saw in it, for one lens and one way of holding the phone */
 function frame(p, B, f0) {
   const { R, fx, fy } = B, k = B.f / f0, W = B.A.map(q => ({ ...q, w: by(R, q.a.map(v => v * k)), m: by(R, q.n) })), low = W.filter(q => FLOOR[q.l] && Math.abs(q.m[2]) > 0.8).map(q => -q.w[2]), high = W.filter(q => CEIL[q.l] && Math.abs(q.m[2]) > 0.8).map(q => q.w[2]);
-  const eye = low.length > 25 ? med(low) : 0, h = eye > 40 && eye < 260 ? eye : 145, F = { R, fx, fy, p: [0, 0, h], lab: p.lab, W: p.W, H: p.H, dep: p.dep.map(v => v * k), dw: p.dw, dh: p.dh }; return { F, W, h, eye: eye > 40 && eye < 260 ? eye : 0, top0: high.length > 25 ? h + med(high) : 0 };
+  const eye = low.length > 25 ? med(low) : 0, h = eye > 40 && eye < 260 ? eye : 145, F = { R, fx, fy, p: [0, 0, h], rgb:p.rgb, lab: p.lab, W: p.W, H: p.H, dep: p.dep.map(v => v * k), dw: p.dw, dh: p.dh }; return { F, W, h, eye: eye > 40 && eye < 260 ? eye : 0, top0: high.length > 25 ? h + med(high) : 0 };
 }
 /** the walls out of floor lines, ceiling lines and distances */
 function free(p, B, f0, o) {

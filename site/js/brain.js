@@ -38,11 +38,11 @@ async function start(o = {}) {
   if (ready && only && only !== o.only) { await ready.catch(() => { }); ready = null; }                  // one net is there, now the other too
   if (o.progress) hear = o.progress;
   if (!ready) { only = o.only; const p = ready = (async () => {
-    const r = await ask('start', { only, threads: o.threads || (calm ? 1 : 0) }, null, 0);                // loading may take long: no clock
+    const r = await ask('start', { only, threads: o.threads || (calm ? 1 : 0) }, null, 120000);           // a stalled connection must offer the manual path
     if (only !== 'deep') await ask('names', { rgba: new Uint8ClampedArray(SIDE * SIDE * 4).fill(128), w: SIDE, h: SIDE }); if (only !== 'names') await ask('deep', { rgba: new Uint8ClampedArray(280 * 210 * 4).fill(128), w: 280, h: 210 }); brain.threads = r.threads;
   })(); p.catch(() => { if (ready === p) ready = null; }); }
   const off = () => { W?.postMessage({ op: 'halt' }); close(fail('stop')); }; o.signal?.addEventListener('abort', off, { once: true });
-  try { try { await ready; } catch (e) { if (e.why !== 'lost' || calm) throw e; calm = true; close(); await start({ ...o, signal: undefined }); } o.progress?.(1); } catch (e) { if (e.why === 'lost') e.why = 'broken'; throw e; } finally { o.signal?.removeEventListener('abort', off); if (hear === o.progress) hear = null; }
+  try { try { await ready; } catch (e) { if (e.why !== 'lost' || calm) throw e; calm = true; close(); await start({ ...o, signal: o.signal }); } o.progress?.(1); } catch (e) { if (e.why === 'lost') e.why = 'broken'; throw e; } finally { o.signal?.removeEventListener('abort', off); if (hear === o.progress) hear = null; }
 }
 
 const pen = {}; /** the picture in another size, as plain dots */

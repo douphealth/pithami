@@ -7,9 +7,9 @@ import { $, h, btn, tapeBox, say } from '../dom.js';
 import { unit, setUnit, squareFeet } from '../units.js';
 import { kept, units } from '../start-kit.js';
 
-const USUAL = [[300, 300], [400, 350], [500, 400]]; let L, D, base = null, A, quick = null; const boxes = {};
+const USUAL = [[300, 300], [400, 350], [500, 400]]; let invalid = false; let L, D, base = null, A, quick = null; const boxes = {};
 const dims = () => { const b = bounds(S.room.poly); return [b[2] - b[0], b[3] - b[1]]; }, settled = () => S.room.items.length || !S.room.guess.door, ft = () => unit() === 'ft';
-function set(w, d, guess = false) { const r = setSize(base || S.room, w, d); r.guess = { ...r.guess, size: guess }; A.use(r); A.changed(true); live(); }
+function set(w, d, guess = false) { invalid = false; const r = setSize(base || S.room, w, d); r.guess = { ...r.guess, size: guess }; A.use(r); A.changed(true); live(); }
 function live() { const [w, d] = dims(); L.set(w); D.set(d); head(); if (quick) for (const b of quick.children) { const on = +b.dataset.w === Math.round(w) && +b.dataset.d === Math.round(d) && S.room.poly.length === 4; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
 function head() { const g = S.room.guess.size, a = area(S.room.poly), n = ft() ? squareFeet(a) : one(a / 1e4), [w, d] = dims(); A.head({ word: t('h_size'), sub: S.room.poly.length !== 4 ? t('s_shape') : ft() ? t(g ? 'st_ftHow' : 'st_areaFt', { n }) : g && w === 420 && d === 340 ? t('s_example') : t(g ? 's_area_about' : settled() ? 's_area' : 's_areaGuest', { n }) }); }
 /* one undo step for a whole number, not for every digit */
@@ -21,9 +21,11 @@ function change(u) { setUnit(u); kept().unit = u; save(); following(); for (cons
 export default {
   mode: 'size', live, measure: () => { if (boxes.len) following(); },
   adopt(app, len, wid) {
-    A = app; units(); const [w, d] = dims(), box = (id, value, on, next) => { const i = $('#' + id), o = boxes[id] = { input: i, band: i.parentElement, unitEl: i.nextElementSibling, keep: true, metres: true, label: t(id === 'len' ? 'length' : 'width'), value, min: 100, max: 1500, on, start, end, next, go: next, wrong: small => say(t(small ? 'minRoom' : 'maxRoom')) }; return tapeBox(o); };
+    A = app; units(); const [w, d] = dims(), box = (id, value, on, next) => { const i = $('#' + id), o = boxes[id] = { input: i, band: i.parentElement, unitEl: i.nextElementSibling, keep: true, metres: true, label: t(id === 'len' ? 'length' : 'width'), value, min: 100, max: 1500, on: (v,how) => {
+        if (how === 'restore' && base) { A.use(base); A.changed(true); live(); } else on(v);
+      }, start, end, strict:true, invalid: () => { invalid = true; say(t('measureBad')); }, next, go: next, wrong: small => say(t(small ? 'minRoom' : 'maxRoom')) }; return tapeBox(o); };
     L = box('len', w, v => set(v, dims()[1]), () => D.inp.focus()); D = box('wid', d, v => set(dims()[0], v), byKey => { if (byKey) D.inp.blur(); }); following(); L.inp.addEventListener('keydown', e => { if (e.key === 'Enter' && ft()) D.inp.focus(); });
-    $('#b-next').onclick = () => { if (document.activeElement) document.activeElement.blur(); A.go(settled() ? 'answer' : 'door'); }; $('#b-notape').onclick = () => import('./tape.js').then(m => m.noTape(A)).catch(A.lost); $('#b-notrect').onclick = () => import('./shape.js').then(m => m.shapes(A)).catch(A.lost);
+    $('#b-next').onclick = () => { if (document.activeElement) document.activeElement.blur(); if (invalid) { invalid = false; say(t('measureBad')); return; } A.go(settled() ? 'answer' : 'door'); }; $('#b-notape').onclick = () => import('./tape.js').then(m => m.noTape(A)).catch(A.lost); $('#b-notrect').onclick = () => import('./shape.js').then(m => m.shapes(A)).catch(A.lost);
     const a = readSize(len, true), b = readSize(wid, true); if (S.first && (len !== '4.20' || wid !== '3.40') && a >= 100 && b >= 100 && a <= 1500 && b <= 1500) { start(); set(a, b); if (document.activeElement !== L.inp && document.activeElement !== D.inp) end(); }
   },
   draw() {

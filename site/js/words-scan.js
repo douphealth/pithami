@@ -4,6 +4,9 @@ export const words = {
   /* the first page */
   sc_h: ['Γύρνα και το μετράει μόνο του', 'Turn round and it is measured'], sc_s: ['Στάσου στη μέση του δωματίου. Κράτα το κινητό όρθιο, μπροστά στα μάτια σου, και γύρνα αργά γύρω γύρω.', 'Stand in the middle of the room. Hold the phone upright in front of your eyes and turn slowly all the way round.'],
   sc_pic: ['Κάποιος στέκεται στη μέση ενός δωματίου, κρατάει το κινητό μπροστά στα μάτια του και γυρνάει γύρω γύρω.', 'Somebody stands in the middle of a room, holds the phone in front of their eyes and turns all the way round.'],
+  sc_lens: ['Ύψος φακού από το δάπεδο', 'Lens height above floor'],
+  sc_lensS: ['Προαιρετικό για σάρωση χωρίς AR. Κράτησέ το σταθερό.', 'Optional without AR. Keep the lens at this height.'],
+  sc_lensBad: ['Δώσε 60 έως 240 εκ. ή άφησέ το κενό.', 'Enter 60 to 240 cm or leave blank.'],
   sc_go: ['Ξεκίνα', 'Start'], sc_private: ['Θα ανοίξει η κάμερα. Οι εικόνες μένουν στο κινητό σου.', 'The camera will open. The pictures stay on your phone.'],
   sc_load: ['Κατεβαίνει μία φορά: {a} από {b} MB', 'Downloading once: {a} of {b} MB'], sc_ask: ['Την πρώτη φορά κατεβαίνουν {b} MB.', 'The first time, {b} MB are downloaded.'],
   sc_qr: ['Κωδικός για το pithami.pages.dev/#scan', 'Code for pithami.pages.dev/#scan'], sc_aim: ['Σημάδεψε τις γωνίες', 'Aim at the corners'],

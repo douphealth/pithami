@@ -13,11 +13,12 @@
    Nothing is kept on the phone and nothing is sent: the pictures live in memory until the room is there. */
 import { lookOf, wrap } from './aim-geo.js';
 import { Floor } from './ar.js';
+import { sample } from './appearance.js';
 import { h } from './dom.js';
 
 const RAD = Math.PI / 180, TAU = 2 * Math.PI, hyp = Math.hypot, clock = () => performance.now(), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 /** the two rows of places, up and down; the circle on which a held phone moves round the body; usual height of the eyes less a hand (cm) */
-export const ROWS = [20 * RAD, -25 * RAD], ARM = 38, EYE = 150;
+export const ROWS = [20 * RAD, -25 * RAD], ARM = 34, EYE = 150;
 /** dots of a kept picture: enough for both nets, small enough for twenty of them */
 const DOTS = 480 * 640;
 
@@ -87,7 +88,8 @@ class Hold {
   /** focal length ÷ long side: the usual main camera (24 to 26 mm); a wide film cut out of the 4:3 sensor is a little longer. lens() finds the true one */
   get f() { const v = this.video, w = v.videoWidth || 3, hh = v.videoHeight || 4, long = Math.max(w, hh); return Math.min(w, hh) / long > 0.7 ? 0.74 : 0.79; }
   get view() { const v = this.video, w = v.videoWidth || 3, hh = v.videoHeight || 4, long = Math.max(w, hh); return { fx: this.f * long / w, fy: this.f * long / hh, w, h: hh }; }
-  place(R) { const y = yawOfR(R); return [ARM * Math.sin(y), ARM * Math.cos(y), EYE]; }
+  // The outline solver adds the arm once along the bearing. Supply the rotation centre here.
+  place() { return [0, 0, this.lensHeight || EYE]; }
   take() {
     const v = this.video, V = this.view; if (!v.videoWidth || v.readyState < 2) return null; const now = clock(), s = this.shot, at = s && now - s.seen < 250 ? s.at : now - 70, q = this.T.at(at, 50); if (!q) return null;
     const k = Math.min(1, Math.sqrt(DOTS / (V.w * V.h))), cv = sheet(Math.round(V.w * k), Math.round(V.h * k)), c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(v, 0, 0, cv.width, cv.height); return finish(cv, q, V.fx, V.fy, this.place(q.R));
@@ -206,19 +208,24 @@ export class Work {
   get todo() { return this.wait.length + (this.busy ? 1 : 0); }
   async run() {
     if (this.busy || !this.load.ready || this.over) return; const q = this.wait.shift(); if (!q) { if (this.rest) this.rest(); return; } const [f, img] = q; this.busy = true;
-    try { const r = await show(this.brain, img, f.fx); if (this.over) return; const s = Math.round(Math.sqrt(r.lab.length)); Object.assign(f, { lab: r.lab, W: s, H: s, dep: r.dep, dw: r.dw, dh: r.dh, fd: f.fx }); this.count++; img.width = 0; if (this.F.includes(f)) this.give(f); }
-    catch (e) { if (this.over) return; console.warn(e); if (e && (e.why === 'net' || e.why === 'old' || e.why === 'broken')) { this.wait.unshift(q); this.load.ready = false; this.load.why = e.why; this.opening = null; } else this.F = this.F.filter(x => x !== f); } // one bad picture does not end the round
+    try { f.rgb = sample(img); const fx = f.fx, r = await show(this.brain, img, fx); if (this.over) return;
+      if (r.dep && f.fx !== fx) for (let j=0; j<r.dep.length; j++) r.dep[j] *= (f.fx / fx) ** .9; const s = Math.round(Math.sqrt(r.lab.length)); Object.assign(f, { lab: r.lab, W: s, H: s, dep: r.dep, dw: r.dw, dh: r.dh, fd: f.fx }); this.count++; img.width = 0; if (this.F.includes(f)) this.give(f); }
+    catch (e) { if (this.over || !this.F.includes(f)) { this.busy=false; this.run(); return; } console.warn(e); if (e && (e.why === 'net' || e.why === 'old' || e.why === 'broken')) { this.wait.unshift(q); this.load.ready = false; this.load.why = e.why; this.opening = null; } else this.F = this.F.filter(x => x !== f); } // one bad picture does not end the round
     this.busy = false; this.say(); this.run();
   }
   /** the plan so far, away from the page */
-  give(f) { if (!this.W) { try { this.W = new Worker(new URL('./scan-live.js', import.meta.url), { type: 'module' }); this.W.onmessage = e => { if (this.over) return; if (e.data.op === 'room') { if (this.told) this.told(e.data); return; } this.thinking = false; this.plan = e.data; this.say(); if (this.more) this.think(); }; this.W.onerror = e => { console.warn(e.message); this.thinking = false; if (this.told) this.told({ draft: null, why: 'error' }); }; } catch (e) { console.warn(e); return; } } this.W.postMessage({ op: 'add', f: { id: f.id, R: f.R, fx: f.fx, fy: f.fy, p: f.p, turned: f.turned, lab: f.lab, W: f.W, H: f.H, dep: f.dep, dw: f.dw, dh: f.dh } }); this.think(); }
-  think() { if (!this.W) return; if (this.thinking) { this.more = true; return; } this.more = false; this.thinking = true; this.W.postMessage({ op: 'think', all: this.places || 0 }); }
+  give(f) { if (this.workerFailed) return; if (!this.W) { try { this.W = new Worker(new URL('./scan-live.js', import.meta.url), { type: 'module' }); this.W.onmessage = e => { if (this.over) return; if (e.data.op === 'room') { if (this.told) this.told(e.data); return; } this.thinking = false; this.plan = e.data; this.say(); if (this.more) this.think(); }; this.W.onerror = e => { console.warn(e.message); this.workerFailed = true; this.thinking = false; this.W?.terminate(); this.W = null; if (this.told) this.told({ draft: null, why: 'error' }); }; } catch (e) { console.warn(e); return; } } this.W.postMessage({ op: 'add', f: { id: f.id, rgb:f.rgb, R: f.R, fx: f.fx, fy: f.fy, p: f.p, turned: f.turned, lab: f.lab, W: f.W, H: f.H, dep: f.dep, dw: f.dw, dh: f.dh } }); this.think(); }
+  think() { if (!this.W) return; if (this.thinking) { this.more = true; return; } this.more = false; this.thinking = true; this.W.postMessage({ op: 'think', all: this.places || 0, arm:this.way==='ar'?0:ARM, metric:!!this.known }); }
   /** the finished room out of everything → { draft, why } */
-  room(o) { return new Promise(r => { if (!this.W) { r({ draft: null, why: 'few' }); return; } this.told = v => { this.told = null; r(v); }; this.W.postMessage({ op: 'room', o }); }); }
+  room(o) { return new Promise(r => { if (!this.W) { r({ draft: null, why: 'error worker unavailable' }); return; }
+    const timer = setTimeout(() => this.told?.({ draft:null, why:'error worker timeout' }), 20000);
+    this.told = v => { clearTimeout(timer); this.told = null; r(v); };
+    try { this.W.postMessage({ op: 'room', o }); } catch { this.told({ draft:null, why:'error worker closed' }); } }); }
   /** lens or floor known better, or the phone counted anew: every record is put right */
-  mend(f) { for (const q of this.F) { f(q); if (this.W && q.lab) this.W.postMessage({ op: 'mend', id: q.id, f: { R: q.R, fx: q.fx, fy: q.fy, p: q.p, turned: q.turned } }); } this.think(); }
+  mend(f) { for (const q of this.F) { const old = q.fx; f(q);
+    if (q.dep && old !== q.fx) for (let i=0; i<q.dep.length; i++) q.dep[i] *= (q.fx/old) ** .9; if (this.W && q.lab) this.W.postMessage({ op: 'mend', id: q.id, f: { R: q.R, fx: q.fx, fy: q.fy, p: q.p, turned: q.turned } }); } this.think(); }
   /** from the beginning, with the nets as they are */
-  clear() { this.F = []; for (const q of this.wait) q[1].width = 0; this.wait = []; this.plan = null; this.count = 0; this.last = false; if (this.W) this.W.terminate(); this.W = null; this.thinking = this.more = false; }
+  clear() { this.told?.({draft:null,why:'cancelled'}); this.known = false; this.workerFailed=false; this.F = []; for (const q of this.wait) q[1].width = 0; this.wait = []; this.plan = null; this.count = 0; this.last = false; if (this.W) this.W.terminate(); this.W = null; this.thinking = this.more = false; }
   /** all pictures looked at */
   all() { return new Promise(r => { this.rest = () => { if (!this.wait.length && !this.busy) { this.rest = null; r(); } }; if (this.load.ready) this.run(); }); }
   end() { this.over = true; this.clear(); }

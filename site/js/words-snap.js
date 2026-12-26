@@ -1,5 +1,22 @@
 /* The words of the screen that reads a room out of one photo. [Greek, English] */
 export const words = {
+  sn_enter:['Γράψε τη μέτρηση ή διάλεξε «Δεν το ξέρω».','Enter a measured value or choose “I do not know it”.'],
+  sn_multi:['Το περίγραμμα έχει εσοχές. Στο σχέδιο πάτα έναν τοίχο για να δώσεις τη μέτρησή του.','The outline includes recesses. Tap a wall on the plan to enter its measured length.'],
+  sn_blank:['Δεν διακρίνονται επιφάνειες. Φώτισε το δωμάτιο και δοκίμασε ξανά.', 'No surfaces are visible. Check the light and try again.'],
+  sn_weak:['Χαμηλή λεπτομέρεια. Έλεγξε τις γωνίες ή βγάλε πιο καθαρή φωτογραφία στο 1×.', 'Low detail. Check the corners or retake at 1× in better light.'],
+  sn_scaleNow:['Βάλε γνωστό μέτρο','Use a measurement'],
+  sn_fast:['Δες εκτίμηση','See estimate'],
+  sn_evidence:['Προσχέδιο με {n} αντικείμενα. Έλεγξε τις γραμμές και δώσε μια πραγματική μέτρηση για την κλίμακα.', 'Draft with {n} objects. Check the edges and add a real measurement to set the scale.'],
+  sn_range:['Έλεγξε την κλίμακα. Οι διαστάσεις ξεφεύγουν από τα όρια της εφαρμογής.', 'Check the scale. These dimensions fall outside the planner’s range.'],
+  sn_markBad:['Βάλε τα δύο σημεία πιο μακριά μεταξύ τους, στο ίδιο επίπεδο του δαπέδου ή του τοίχου.', 'Space both points farther apart on the same flat wall or floor.'],
+  sn_segment:['Γνωστό μήκος', 'Known length'],
+  sn_segmentH:['Δείξε τις δύο άκρες', 'Mark both ends'],
+  sn_segmentS:['Σύρε τα σημεία πάνω σε ένα μήκος που μέτρησες, π.χ. πλευρά πλακιδίου. Και τα δύο στον ίδιο τοίχο ή στο δάπεδο.', 'Drag the points to the ends of a measured span, such as a tile edge. Both must be on the same wall or floor.'],
+  sn_segmentL:['Μετρημένο μήκος (εκ.)', 'Measured length (cm)'],
+  sn_wallPick:['Απέναντι τοίχος','Front wall'],
+  sn_depthPick:['Πλαϊνός τοίχος','Side wall'],
+  sn_need:['Χρειάζονται γραμμές στο πάτωμα ή στο ταβάνι. Σύρε τουλάχιστον δύο σημεία ή βάλε διαστάσεις με το χέρι.', 'Align at least two points with the floor or ceiling, or enter dimensions manually.'],
+  sn_typeRoom:['Γράψε διαστάσεις','Enter dimensions'],
   snap: ['Φωτογράφισε το δωμάτιο', 'Take a photo of the room'],
   /* the photo */
   sn_h0: ['Μία φωτογραφία από το δωμάτιο', 'One photo of the room'], sn_s0: ['Ακούμπα την πλάτη σε μια γωνία. Να φαίνονται πάτωμα, ταβάνι και η απέναντι γωνία.', 'Stand with your back in a corner. Get floor, ceiling and the far corner in the picture.'],
@@ -27,6 +44,6 @@ export const words = {
   sn_a4H: ['Πού είναι το χαρτί;', 'Where is the sheet?'], sn_a4S: ['Σύρε τις δύο τελείες στις άκρες της μεγάλης πλευράς του, στο πάτωμα ή σε τοίχο.', 'Drag the two dots to the ends of its long side, on the floor or on a wall.'],
   sn_heightH: ['Πόσο ψηλό είναι το ταβάνι;', 'How high is the ceiling?'], sn_heightS: ['Τα περισσότερα είναι κοντά στα {v}.', 'Most are close to {v}.'], sn_heightL: ['Από το πάτωμα ως το ταβάνι', 'From floor to ceiling'],
   sn_oneH: ['Πόσο είναι ο κίτρινος τοίχος;', 'How long is the yellow wall?'], sn_oneS: ['Από γωνία σε γωνία. Πάτα άλλον τοίχο αν μέτρησες εκείνον.', 'Corner to corner. Tap another wall if you measured that one.'], sn_oneD: ['Από γωνία σε γωνία, μαζί με το κομμάτι πίσω σου.', 'Corner to corner, with the part behind you.'], sn_oneL: ['Μήκος', 'Length'],
-  sn_phoneH: ['Πόσο ψηλά κρατούσες το κινητό;', 'How high did you hold the phone?'], sn_phoneS: ['Από το πάτωμα. Συνήθως είναι γύρω στα {v}.', 'From the floor. It is usually around {v}.'], sn_phoneL: ['Ύψος του κινητού', 'Height of the phone'],
+  sn_phoneH: ['Πόσο ψηλά κρατούσες το κινητό;', 'How high did you hold the phone?'], sn_phoneS: ['Μέτρησε από το πάτωμα ως τον φακό, στο ύψος που τράβηξες τη φωτογραφία.', 'Measure from the floor to the camera lens at the height used for this photo.'], sn_phoneL: ['Ύψος του κινητού', 'Height of the phone'],
   sn_skip: ['Δεν το ξέρω', 'I do not know it'], sn_take: ['Εντάξει', 'All right'], sn_done: ['Δείξε μου το σχέδιο', 'Show me the plan'], sn_far: ['Αυτά που έβαλες δεν ταιριάζουν μεταξύ τους. Δες τα ξανά.', 'The values you gave do not agree with each other. Have another look.'], sn_has: ['{what}: {v}', '{what}: {v}']
 };

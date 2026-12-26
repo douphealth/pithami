@@ -176,6 +176,7 @@ function layer(D) {
   const first0 = () => { D.walls = ar && eye.finds && !D.plain; return D.walls ? 'wall' : 'corner'; };
   const longest = () => { const L = fit.len; return L.indexOf(Math.max(...L)); }, doubt = () => { const e = Math.max(...fit.err.filter((_, i) => !D.tape || i !== D.tape.i)); return small(ar || unit() === 'ft' ? Math.ceil(e) : Math.ceil(e / 5) * 5); };
   /* the tape: every key changes the plan at once */
+  let numberInvalid=false;
   const typed = v => { D.tape = { i: D.long, cm: v }; clearTimeout(slow); slow = setTimeout(() => { if (over || D.step !== 'tape') return; sums(); if (!fit) return; keep(D); show(true); }, 450); }, strange = () => !!D.tape && Math.abs(D.tape.cm / D.was - 1) > (ar ? 0.12 : 0.35);
 
   const STEP = {
@@ -221,8 +222,21 @@ function layer(D) {
   /* --- what stands on the screen. keepBox: somebody is typing, the number stays as it is --- */
   function show(keepBox) {
     const s = (STEP[D.step] || STEP.corner)(), aim = s.aim, word = s.say.startsWith('am_') ? t(s.say) : s.say, more2 = s.more2 || ''; root.dataset.step = D.step; root.classList.toggle('plain', !aim); root.classList.toggle('calm', !!s.calm); if (say.textContent !== word) say.textContent = word; no.textContent = warn || more2; no.classList.toggle('mild', !warn && !!more2); eye.ring = aim ? near || on ? 'g' : 'y' : ''; const r = root.querySelector('.am-ring'); if (r) r.style.display = aim ? '' : 'none'; if (!aim) cm.textContent = ''; const focus = root.contains(document.activeElement) && document.activeElement !== out && !box.contains(document.activeElement);
-    const click = f => () => { act(f); }, main = s.main ? b(t(s.main[0]), s.main[1] ? click(s.main[1]) : fire, 'main') : aim ? b(t('am_here'), fire, 'main') : null, u = hist.length ? b(t('am_undo'), undo, 'am-u') : null, side = (s.more || []).map(([w, f]) => b(w, click(f))), lone = !main && u && side.length === 1 ? side.pop() : null, sec = h('div', { cls: 'am-sec' }, side);
-    if (!keepBox) box.replaceChildren(...(s.num ? [h('div', { cls: 'am-num' }, tapeBox({ id: 'am-n', ...s.num, steps: true }).el)] : []));
+    const click = f => () => { if (s.num && numberInvalid && s.main?.[1]===f) return oops('am_checkNumber'); act(f); }, main = s.main ? b(t(s.main[0]), s.main[1] ? click(s.main[1]) : fire, 'main') : aim ? b(t('am_here'), fire, 'main') : null, u = hist.length ? b(t('am_undo'), undo, 'am-u') : null, side = (s.more || []).map(([w, f]) => b(w, click(f))), lone = !main && u && side.length === 1 ? side.pop() : null, sec = h('div', { cls: 'am-sec' }, side);
+    if (!keepBox) {
+      numberInvalid=false;
+      const previous={tape:D.tape,body:D.body,door:D.door};
+      box.replaceChildren(...(s.num ? [h('div',{cls:'am-num'},tapeBox({
+        id:'am-n',...s.num,steps:true,strict:true,
+        start:()=>Object.assign(previous,{tape:D.tape,body:D.body,door:D.door}),
+        on:(v,how)=>{
+          numberInvalid=how==='restore';
+          if(!numberInvalid) {s.num.on(v);return;}
+          Object.assign(D,previous); clearTimeout(slow); sums(); keep(D);
+          if(fit) show(true); oops('am_checkNumber');
+        }
+      }).el)] : []));
+    }
     bar.replaceChildren(...[sec, main || u ? h('div', { cls: 'am-main' }, u, main, lone) : null].filter(Boolean)); fits(); sig = ''; sketch(); if (focus && main) main.focus({ preventScroll: true });
   }
   const fits = () => { root.style.setProperty('--bar', bar.offsetHeight + 'px'); root.style.setProperty('--top', top.offsetHeight + 'px'); };
@@ -273,7 +287,7 @@ function layer(D) {
     c.font = `700 ${big}px ${NUM}`; c.textAlign = 'center'; c.textBaseline = 'middle'; const mid = [(at([x0, y0])[0] + at([x1, y1])[0]) / 2, (at([x0, y0])[1] + at([x1, y1])[1]) / 2]; const put = []; for (const i of Q.map((_, i) => i).filter(i => (D.closed || i < n - 1) && !open1(i) && Q[i] && Q[(i + 1) % n]).sort((p, q) => dist(Q[q], Q[(q + 1) % n]) - dist(Q[p], Q[(p + 1) % n]))) { const a = Q[i], z2 = Q[(i + 1) % n], A1 = at(a), B1 = at(z2), l = dist(A1, B1); if (l < 20) continue; const text = (D.tape && D.tape.i === i ? metresUnit(D.tape.cm) : size(dist(a, z2))).replace(/ (m|μ\.)$/, ''), w = c.measureText(text).width + 6; let nx = -(B1[1] - A1[1]) / l, ny = (B1[0] - A1[0]) / l, c0 = [(A1[0] + B1[0]) / 2, (A1[1] + B1[1]) / 2]; if ((c0[0] - mid[0]) * nx + (c0[1] - mid[1]) * ny < 0) { nx = -nx; ny = -ny; } const o = calm ? 8 : 0, x = Math.max(w / 2 + 1, Math.min(W - w / 2 - 1, c0[0] + nx * (w / 2 * Math.abs(nx) + (11 + o) * Math.abs(ny) + o * Math.abs(nx)))), y = Math.max(big * 0.65, Math.min(H - big * 0.65, c0[1] + ny * (13 + o))); if (put.some(q => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < big + 1)) continue; put.push([x, y, w]); c.fillStyle = paper; c.fillRect(x - w / 2, y - big * 0.57, w, big * 1.14); c.fillStyle = ink; c.fillText(text, x, y + 0.5); }
   }
   /* --- the end --- */
-  function finish() { const q = D.aims.find(a => a.k === 'b'), u = D.aims.find(a => a.k === 'd'), pairs = [...(q && u ? [{ kind: 'door', a: q, b: u, h: D.door }] : []), ...D.pairs], draft = toDraft(fit, pairs, { how: D.way, scale: D.tape ? 'wall' : ar ? 'ar' : anyDoor() ? 'door' : D.body ? 'height' : 'none', known: D.tape }); D.draft = draft; keep(D); close('done', draft); }
+  function finish() { if (!fit) return oops('am_checkTape'); const q = D.aims.find(a => a.k === 'b'), u = D.aims.find(a => a.k === 'd'), pairs = [...(q && u ? [{ kind: 'door', a: q, b: u, h: D.door }] : []), ...D.pairs], draft = toDraft(fit, pairs, { how: D.way, scale: D.tape ? 'wall' : ar ? 'ar' : anyDoor() ? 'door' : D.body ? 'height' : 'none', known: D.tape }); if (!draft) return oops('am_checkTape'); D.draft = draft; keep(D); close('done', draft); }
   function close(why, draft) { if (over) return; over = true; D.aims = D.aims.map(a => eye.bake(a)); if (D.n || D.draft) keep(D); clearTimeout(note); clearTimeout(slow); eye.end(); document.removeEventListener('visibilitychange', sleep); removeEventListener('pagehide', bye); removeEventListener('resize', turned); if (vv) vv.removeEventListener('resize', keys); root.remove(); if (app) app.inert = false; live = null; done({ why, draft, D }); }
   const sleep = () => { if (document.visibilityState === 'hidden') { if (D.n) keep(D); } else if (!ar) newRun(); }, bye = () => { if (D.n) keep(D); }, turned = () => { fits(); sig = ''; sketch(); }, vv = window.visualViewport, keys = () => { root.style.setProperty('--kb', Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) + 'px'); fits(); sig = ''; sketch(); }; // the keyboard of the phone lies over the page: the buttons move up above it
   document.addEventListener('visibilitychange', sleep); addEventListener('pagehide', bye); addEventListener('resize', turned); if (vv) vv.addEventListener('resize', keys); eye.gone = why => close(why); eye.jumped = () => { eye.floor = new Floor(); if (D.aims.length) D.run++; eye.again(); eye.Y = null; pend = []; since = clock(); D.walk = false; if (!REST.has(D.step)) { if (D.step !== 'look') { D.next = D.step === 'back' ? D.next : D.step; D.step = 'look'; } show(); } };

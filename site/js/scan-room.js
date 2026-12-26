@@ -2,6 +2,7 @@
 //   room(F, o) → { ok, draft, out }     F: pictures as in scan-geo.js, each may carry dep (metres), dw, dh
 //   o: { metric: the phone tracked itself, known: { door, top, wall }, body, factor of the depth net }
 // Plain sums, no page: runs in a worker and in tests.
+import { paintObserved } from './appearance.js';
 import { outline, see, FLOOR, CEIL, WALLISH, HANG } from './scan-geo.js';
 import { KINDS, make } from './catalog.js';
 import { walls as wallsOf, onWall, facing, inside } from './geom.js';
@@ -54,6 +55,8 @@ export function finish(F, out, o = {}) {
   function shown(i) { const w = out.walls[back(i)]; return (w.n || 0) > 3; }
   const hown = Math.max(1.5, H * 0.012 * 1.65) * m, up = v => v * m;
   const draft = { how: o.photo ? 'photo' : 'scan', scale: size.by, poly: P.map(p => p.map(v => Math.round(v * m * 10) / 10)), h: H * m, openings: holes.map(h => ({ kind: h.kind, wall: h.wall, at: up(h.at), w: up(h.w), h: up(h.h), sill: up(h.sill) })), items: tidy(things.map(t => dress(t, m)).filter(Boolean), P.map(p => p.map(v => v * m))), sides, herr: o.photo && !o.roof ? 25 : Math.hypot(hown, H * m * size.sd * 1.65), hown: o.photo && !o.roof ? 25 : hown }; if (o.photo && !o.roof) draft.h = Math.round(clamp(H * m, 240, 280));
+  paintObserved(draft.items,cams,net,m,GROUP);
+  draft.referenced = !!o.metric || size.by === 'lens' || !!o.unit;
   return { ok: true, draft, out, size, plan: { P, ws, H, T, cams, dbg, holes } };
 }
 /** the picture's axes with the sensor's fixed fault taken out (up/down). */
@@ -119,6 +122,7 @@ function scale(holes, H, cams, net, o) {
   if (o.unit) return { k: o.unit / cams[0].p[2], sd: 0.02, by: 'none', net };
   if (o.metric) return { k: 1, sd: o.metric === true ? 0.012 : o.metric, by: 'track', net };
   const L = [], K = o.known || {}, add = (v, sd, by) => L.push({ v: Math.log(v), sd, by }), D = holes.filter(h => h.kind === 'door' && h.sure && h.h < H - 12);
+  if (K.lens >= 60 && K.lens <= 240) return { k:K.lens/cams[0].p[2], sd:Math.hypot(2/K.lens, .015), by:'lens', net };
   if (K.top) return { k: K.top / H, sd: 0.012, by: 'height', net };
   if (K.door && D.length) return { k: K.door / med(D.map(d => d.h)), sd: 0.018, by: 'door', net };
   if (o.eye !== 0) add((o.photo ? 142 : o.body ? o.body * 0.936 + 1 : 150) / cams[0].p[2], o.photo ? 0.13 : o.body ? 0.045 : 0.075, 'phone'); if (!o.photo || o.roof) add(268 / H, 0.075, 'ceiling');
@@ -246,7 +250,9 @@ function blobs(S, k, least = 20, full = 0.5) { const { nx, nz, top } = S, id = n
 function dress(t, m) {
   const K = KINDS[t.kind]; if (!K) return null; const fit = (v, r) => Math.round(clamp(v * m, r[0], r[1])), w = fit(t.w, K.w), d = K.disc ? w : fit(t.d ?? K.d[2], K.d), h = fit(t.h, K.h), it = make(t.kind, { w, d, h }); if (t.up !== undefined) it.up = Math.round(t.up * m); if (t.inch) it.inch = Math.round(clamp(t.inch * m, 19, 100));
   if (t.wall) { it.r = facing(t.wall.n); const L = t.wall.len * m, [x, y] = onWall({ ...t.wall, a: t.wall.a.map(v => v * m), len: L }, clamp(t.s * m, Math.min(w / 2, L / 2), Math.max(L / 2, L - w / 2)), d / 2 + (t.thin ? 0 : 1)); it.x = x; it.y = y; } else { it.r = t.r || 0; it.x = t.x * m; it.y = t.y * m; }
-  it.score = t.score; return it;
+  // The model sees tables and seats separately. Catalogue defaults can add four phantom chairs.
+  if (K.role === 'table' || K.role === 'desk') it.seats = 0;
+  it.guess = true; it.score = t.score; return it;
 }
 
 const HUNG = { walltv: 1, wallshelf: 1, wallunit: 1, mirror: 1 }, FLAT = { rug: 1, roundrug: 1, curtain: 1, walltv: 1, wallunit: 1, wallshelf: 1, aircon: 1, mirror: 1, radiator: 1, lamp: 1, tv: 1 };

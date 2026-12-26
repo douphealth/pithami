@@ -1,6 +1,7 @@
 /* The two nets, one after the other, away from the page. Nothing leaves the device.
    names: every dot of the picture gets a name (PP-MobileSeg, 150 names of ADE20K); deep: every dot gets a distance (Depth Anything V2, small, indoors).
    The files are fetched once and kept in a store of our own (brain-pithami-1), part by part, so that a broken download goes on where it stopped. */
+import { intact } from './model-integrity.js';
 import * as ort from './vendor/ort/ort.js';
 import { ORT, NETS } from './brain-files.js';
 import { unpack, inflate, gone } from './brain-unpack.js';
@@ -11,11 +12,11 @@ const kept = async () => { try { return await caches.open(KEEP); } catch { retur
 /** one file, from the store or the net; told(n) after every piece */
 async function file([path, size], c, tell) {
   const name = new URL(path, SITE).href;
-  if (c) try { const r = await c.match(name); if (r) { const b = new Uint8Array(await r.arrayBuffer()); if (b.length === size) { tell(size); return b; } await c.delete(name); } } catch { /* unreadable: fetch again */ }
-  const r = await fetch(name, { signal: stop.signal }); if (!r.ok) throw new Error('net ' + r.status);
+  if (c) try { const r = await c.match(name); if (r) { const b = new Uint8Array(await r.arrayBuffer()); if (b.length === size && await intact(path,b)) { tell(size); return b; } await c.delete(name); } } catch { /* unreadable: fetch again */ }
+  const r = await fetch(name, { signal: stop.signal, cache:'no-store' }); if (!r.ok) throw new Error('net ' + r.status);
   const out = new Uint8Array(size); let n = 0;
   if (r.body && r.body.getReader) { const g = r.body.getReader(); for (; ;) { const { done, value } = await g.read(); if (done) break; if (n + value.length > size) throw new Error('net size'); out.set(value, n); n += value.length; tell(value.length); } } else { const b = new Uint8Array(await r.arrayBuffer()); n = b.length; if (n === size) out.set(b); tell(n); }
-  if (n !== size) throw new Error('net size');
+  if (n !== size || !await intact(path,out)) throw new Error('net integrity');
   if (c) try { await c.put(name, new Response(out, { headers: { 'content-type': 'application/octet-stream' } })); } catch { /* full: goes on without */ }
   return out;
 }

@@ -6,6 +6,8 @@ export const setLang = l => { L = l === 'el' ? 'el' : 'en'; };
 
 const W = {
   // key: [Greek, English]
+  measureBad: ['Μη έγκυρη διάσταση. Κρατήθηκε η προηγούμενη τιμή. Γράψε π.χ. 4,20 μ. ή 420 εκ.', 'Invalid dimension. Previous value restored. Try 4.20 m or 420 cm.'],
+  measurePosition: ['Ακριβής θέση και διαστάσεις', 'Position and dimensions'],
   brand: ['Πιθαμή', 'Pithami'],
   title: ['Πιθαμή: τι χωράει στο δωμάτιό σου και πού', 'Pithami: what fits in your room, and where'],
   back: ['Πίσω', 'Back'], undo: ['Πίσω ένα βήμα', 'Undo'], redo: ['Μπροστά ένα βήμα', 'Redo'], more: ['Περισσότερα', 'More'], close: ['Κλείσε', 'Close'], next: ['Συνέχεια', 'Next'], done: ['Έτοιμο', 'Done'],
@@ -157,14 +159,20 @@ export const sizeText = it => Math.round(it.w) + ' × ' + Math.round(it.d);
 export function readSize(text, room) {
   const ft = readFeet(text, room); if (ft !== null) return ft;
   let s = String(text || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[’'′]/g, '.'); if (!s) return NaN;
+  if (/[+-]/.test(s)) return NaN;
+  const mm = s.match(/^(\d+(?:[.,]\d+)?)\s*(?:mm|χιλ(?:ιοστά)?\.?)$/);
+  if (mm) return Number(mm[1].replace(',', '.')) / 10;
+  const mixed = s.match(/^(\d+)\s*[mμ]\.?\s*(\d{1,2})\s*(?:cm|εκ|ek)\.?$/);
+  if (mixed) return +mixed[1]*100 + +mixed[2];
+  if (!/^(?:\d+(?:[., ]\d{0,3})?|[.,]\d+)\s*(?:cm|εκ|ek|m|μ)?\.?$/.test(s) && !/^\d+\s*[mμ]\.?\s*\d{1,2}$/.test(s)) return NaN;
   const unitCm = /(εκ|cm|ek)/.test(s), unitM = !unitCm && /(μ|m)/.test(s);
   s = s.replace(/(εκ|cm|ek)\.?/g, ' ').replace(/([μm])\.?/g, ' ').trim().replace(/,/g, '.');
   let m = s.match(/^(\d+)[ .](\d{1,3})$/), v;
-  if (m && !(unitCm)) { const whole = +m[1], frac = m[2], spaced = /\s/.test(s); if (whole < 30) v = whole * 100 + (spaced && frac.length === 1 ? +frac * 10 : Math.round(+('0.' + frac) * 1000) / 10); else v = parseFloat(m[1] + '.' + frac); return v; }
+  if (m && !(unitCm)) { const whole = +m[1], frac = m[2], spaced = /\s/.test(s); if (unitM || whole < 30) v = whole * 100 + (spaced && frac.length === 1 ? +frac * 10 : Math.round(+('0.' + frac) * 1000) / 10); else v = parseFloat(m[1] + '.' + frac); return v; }
   m = s.match(/^\d*\.?\d+\.?$|^\d+\.$/); if (!m) { s = s.replace(/[^\d.]/g, ''); if (!s) return NaN; }
   v = parseFloat(s); if (!isFinite(v)) return NaN;
-  if (unitCm) return v; if (unitM) return v < 40 ? v * 100 : v;
+  if (unitCm) return v; if (unitM) return v * 100;
   if (/\.$/.test(s) && v < 40) return v * 100;
-  if (room) { if (v < 15) return v * 100; if (v < 100) return v * 10; return v; }
+  if (room) { if (v <= 15) return v * 100; if (v < 100) return v * 10; return v; }
   return v < 5 ? v * 100 : v;
 }

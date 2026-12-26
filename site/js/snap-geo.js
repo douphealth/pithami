@@ -105,27 +105,44 @@ export function doubt(S) {
   return inverse(fit(q, { pins, rows: rows.slice(0, 40).map(r => ({ ...r, w: 0.33 })), like: [lens, [q[1], 0.25], [q[2], 0.25], [q[3], 0.08], [q[4], 0.5], [q[5], 0.5], [q[6], 0.25], [q[7], 0.5]], steps: 1 }).N);
 }
 /* centimetres for one eye height by one known thing, null when it cannot be seen that way. j = small errors of the finger, g = what is behind */
+export function validSegment(q, p, r) {
+  if (!p || !r || ![...p,...r].every(Number.isFinite) || Math.hypot(p[0]-r[0],p[1]-r[1]) < .045) return false;
+  const w = hit(q,...p)[0];
+  return 'FLBR'.includes(w) && hit(q,...r)[0] === w;
+}
 const unitBy = (q, r, cm, j, g) => {
-  const B = box(q), T = turn(q); let m = null; if (r.kind === 'height') m = 1 + B.c; else if (r.kind === 'phone') m = 1; else if (r.kind === 'wall') { if (r.id === 'W') m = B.a + B.b; else { m = B.d; cm -= g; } } else if (r.kind === 'door') { const p = onSide(q, r.side, r.p[0] + j[0], r.p[1] + j[1], T); m = p && 1 + p[1]; }
-  else { const w = hit(q, (r.p[0] + r.r[0]) / 2, (r.p[1] + r.r[1]) / 2, T)[0], a = onSide(q, w, r.p[0] + j[0], r.p[1] + j[1], T), b = onSide(q, w, r.r[0] + j[2], r.r[1] + j[3], T); m = a && b && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); } return m > 0.02 && cm > 1 ? cm / m : null;
+  const B = box(q), T = turn(q); let m = null; if (r.kind === 'height') m = 1 + B.c; else if (r.kind === 'phone') m = 1; else if (r.kind === 'wall') { if (r.id === 'W') m = B.a + B.b; else { m = B.d; cm -= g; } } else if (r.kind === 'door') { if (!r.p || !r.p.every(Number.isFinite)) return null; const p = onSide(q, r.side, r.p[0] + j[0], r.p[1] + j[1], T); m = p && 1 + p[1]; }
+  else { if (!validSegment(q,r.p,r.r)) return null; const w = hit(q, (r.p[0] + r.r[0]) / 2, (r.p[1] + r.r[1]) / 2, T)[0], a = onSide(q, w, r.p[0] + j[0], r.p[1] + j[1], T), b = onSide(q, w, r.r[0] + j[2], r.r[1] + j[3], T); m = a && b && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); } return m > 0.02 && cm > 1 ? cm / m : null;
 };
 /* → { unit, a, b, d, W, D, H, Werr, Derr, Herr (the ± in cm), Wown, Down, Hown (what stays of it when the scale is exactly right), by: [{ kind, own, cm, unit, err, part }], far, see }.
-   The ± is meant to hold in nine of ten photos; TIMES makes it so (test/snap-honest.mjs). far = something the person knows does not agree with the rest */
+   These are model-based error estimates, not measured confidence intervals. far = something the person knows does not agree with the rest */
 export const TIMES = 2;
 export function sizes(S, n = 240) {
   const { q, back } = S, L = chol(doubt(S)), X = [], see = inView(q, S.hx, S.hy); let s = 9; const rnd = () => { s = Math.imul(s, 1664525) + 1013904223 | 0; return (s >>> 8) / 16777216; }, g = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2831853 * rnd()), zero = [0, 0, 0, 0], sd = f => { let a = 0, b = 0; for (const x of X) { const v = f(x); a += v; b += v * v; } a /= n; return Math.sqrt(Math.max(0, b / n - a * a)); };
   let R = S.refs.filter(r => (r.kind !== 'height' || see.C) && (r.kind !== 'wall' || r.id !== 'W' || see.L && see.R)).map(r => ({ ...r, u: unitBy(q, r, r.cm, zero, back.g) })).filter(r => r.u); if (!R.length) R = [{ kind: 'phone', cm: 145, err: 14, u: 145 }];
+  // Generic camera, ceiling and door heights are fallback assumptions, never competing measurements.
+  const rejected = S.refs.filter(r => r.own && !R.some(x => x.own && x.kind === r.kind));
+  if (R.some(r => r.own)) R = R.filter(r => r.own);
   for (let k = 0; k < n; k++) { const z = q.map(() => g()), p = q.map((v, i) => { let t = v; for (let j = 0; j <= i; j++) t += L[i][j] * z[j]; return t; }), G = Math.max(8, back.g + back.gerr * g()); X.push({ q: p, g: G, a: Math.max(12, back.a + back.aerr * g()), t: g(), u: R.map(r => { const v = unitBy(p, r, r.cm + r.err * g(), r.kind === 'a4' ? [g() * 0.0016, g() * 0.0016, g() * 0.0016, g() * 0.0016] : [g() * SIG, g() * SIG, 0, 0], G); return Math.log(v || r.u); }) }); }
-  R.forEach((r, i) => { r.v = sd(x => x.u[i]) ** 2 + 1e-6; r.on = true; r.l = Math.log(r.u); }); const mean = L => { let a = 0, b = 0; for (const r of L) { a += r.l / r.v; b += 1 / r.v; } return [a / b, 1 / b]; }; let far = false;
+  R.forEach((r, i) => { r.v = sd(x => x.u[i]) ** 2 + 1e-6; r.on = true; r.l = Math.log(r.u); }); const mean = L => { let a = 0, b = 0; for (const r of L) { a += r.l / r.v; b += 1 / r.v; } return [a / b, 1 / b]; }; let far = R.some(r => r.own && !(r.u >= 40 && r.u <= 300));
   /* a usual value that does not agree with the others is left out; one that the person knows never is */
   for (;;) { const on = R.filter(r => r.on); let bad = null; if (on.length > 1) for (const r of on) { const [m, v] = mean(on.filter(o => o !== r)), z = Math.abs(r.l - m) / Math.sqrt(v + r.v); if (z > 2.6 && (!bad || z > bad.z) && !(r.own && !on.some(o => o.own && o !== r))) { if (r.own) far = true; else bad = { r, z }; } } if (!bad) break; bad.r.on = false; }
+  const anchor = R.find(r => r.own && r.kind === 'wall') || R.find(r => r.own && r.kind === 'phone');
+  // An explicit wall/phone reading defines the metric gauge. Other measurements cross-check it.
+  if (anchor) for (const r of R) r.on = r === anchor;
   const on = R.map(r => r.on ? 1 / r.v : 0), sum = on.reduce((a, b) => a + b, 0), mix = u => { let a = 0; for (let i = 0; i < on.length; i++) a += u[i] * on[i]; return a / sum; }, tall = S.refs.find(r => r.kind === 'height'), dims = (q, k, bg, ba, t) => { const B = box(q), a = see.L ? B.a * k : ba, b = see.R ? B.b * k : ba; return { a, b, d: B.d * k, W: a + b, D: B.d * k + bg, H: see.C ? (1 + B.c) * k : (tall ? tall.cm + tall.err * t : 270 + 22 * t) }; };
   const unit = Math.exp(mix(R.map(r => r.l))), N = dims(q, unit, back.g, back.a, 0); for (const x of X) { x.k = mix(x.u); x.d = dims(x.q, Math.exp(x.k), x.g, x.a, x.t); } const up = v => Math.max(1, Math.ceil(v * TIMES)), err = k => up(sd(x => x.d[k])), apart = (a, b) => sd(x => Math.log(x.d[a] / x.d[b]));
-  return { unit, uerr: TIMES * sd(x => x.k), ...N, Werr: err('W'), Derr: err('D'), Herr: err('H'), Wown: up(N.W * apart('W', 'D')), Down: up(N.D * apart('D', 'W')), Hown: see.C ? up(N.H * Math.hypot(apart('H', 'W'), apart('H', 'D')) / 1.414) : err('H'), by: R.map((r, i) => ({ kind: r.kind, own: !!r.own, cm: r.cm, unit: r.u, err: TIMES * Math.sqrt(r.v), part: on[i] / sum })), far, see };
+  return { rejected, unit, uerr: TIMES * sd(x => x.k), ...N, Werr: err('W'), Derr: err('D'), Herr: err('H'), Wown: up(N.W * apart('W', 'D')), Down: up(N.D * apart('D', 'W')), Hown: see.C ? up(N.H * Math.hypot(apart('H', 'W'), apart('H', 'D')) / 1.414) : err('H'), by: R.map((r, i) => ({ kind: r.kind, own: !!r.own, cm: r.cm, unit: r.u, err: TIMES * Math.sqrt(r.v), part: on[i] / sum })), far, see };
 }
 /* what goes on to the plan. holes: [{ kind, side 'L' 'B' 'R', u0, u1, y0, y1 }] in eye heights along the wall (X in front, Z at the sides) and above the eye */
 export function draft(S, Z, photo, id = i => 's' + (i + 1)) {
   const W = Math.round(Z.W), D = Math.round(Z.D), H = Math.round(Z.H), k = Z.unit, len = { B: W, R: D, L: D }, openings = []; for (const o of S.holes || []) { if (o.off) continue; const w = Math.round((o.u1 - o.u0) * k), at = o.side === 'B' ? o.u0 * k + Z.a : o.side === 'R' ? o.u0 * k + Z.d : D - (o.u1 * k + Z.d), wall = { B: 0, R: 1, L: 3 }[o.side], sill = o.kind === 'window' ? Math.max(0, Math.round((o.y0 + 1) * k)) : 0, w1 = clamp(w, 30, len[o.side]), h = Math.round((o.y1 + 1) * k) - sill; openings.push({ id: id(openings.length), kind: o.kind, wall, at: clamp(Math.round(at), 0, len[o.side] - w1), w: w1, h: clamp(h, 30, H - sill), sill, hinge: 'a', swing: o.kind === 'door' ? 'in' : 'out' }); }
-  const see = { 0: true, 1: Z.see.R, 2: false, 3: Z.see.L }, side = (i, w) => ({ cm: w ? W : D, err: (w ? Z.Werr : Z.Derr), own: (w ? Z.Wown : Z.Down), seen: see[i] });
-  return { how: 'photo', poly: [[0, 0], [W, 0], [W, D], [0, D]], h: H, openings, items: [], sides: [side(0, 1), side(1), side(2, 1), side(3)], herr: Z.Herr, hown: Z.Hown, scale: S.scale || 'none', cam: photo ? camera(S.q, k, [Z.a, Z.d], photo.width, photo.height) : null, photo: photo || null };
+  const widthSeen = Z.see.L && Z.see.R;
+  // Seeing a side edge does not reveal the wall behind the lens.
+  const see = { 0:widthSeen, 1:false, 2:widthSeen, 3:false }, side = (i, w) => ({ cm: w ? W : D, err: (w ? Z.Werr : Z.Derr), own: (w ? Z.Wown : Z.Down), seen: see[i] });
+  const measured = S.refs.find(r => r.own && r.kind==='wall' && !Z.rejected?.includes(r));
+  const known = { walls: measured ? measured.id==='W' ? [0,2] : [1,3] : [], h:S.refs.some(r => r.kind==='height' && r.own) };
+  const sides = [side(0,1),side(1),side(2,1),side(3)];
+  for (const i of known.walls) sides[i].err = sides[i].own = 0;
+  return { how: 'photo', known, referenced:Z.by.some(r=>r.own), poly: [[0, 0], [W, 0], [W, D], [0, D]], h: known.h ? S.refs.find(r=>r.kind==='height' && r.own).cm : H, openings, items: [], sides, herr: known.h ? 0 : Z.Herr, hown: known.h ? 0 : Z.Hown, scale: S.scale || 'none', cam: photo ? camera(S.q, k, [Z.a, Z.d], photo.width, photo.height) : null, photo: photo || null };
 }

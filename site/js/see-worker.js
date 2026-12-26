@@ -2,14 +2,25 @@
    The net: RTMDet-Ins-tiny of OpenMMLab (Apache-2.0), 80 everyday things with their outlines, weights in 8 bits (see/net.bin, 6 MB; how it was made: test/see-make-net.mjs).
    The sums: the WebAssembly file of TensorFlow.js (Apache-2.0, see/engine.wasm, 0.4 MB) with XNNPACK, spoken to directly. No WebGL, no eval.
      answer('look', { data, w, h }) → [{ name, score, box: [x, y, w, h], low: [[x, y] ...] }]; data = dots of the picture (RGBA), low = the lower edge of the thing from left to right */
+import { intact } from './model-integrity.js';
 const HERE = new URL('../see/', import.meta.url), KEEP = 'see-pithami-1'; // the big files stay on the phone after the first time; the name must not begin with "pithami" (sw.js clears those)
 /* the names of COCO that stand in a home, by their number; every other number counts as "something else" */
 export const NAMES = { 13: 'bench', 56: 'chair', 57: 'couch', 58: 'plant', 59: 'bed', 60: 'table', 61: 'toilet', 62: 'tv', 63: 'laptop', 68: 'microwave', 69: 'oven', 71: 'sink', 72: 'fridge', 73: 'book', 75: 'vase' };
 
 /* one file: from the phone when it was fetched before, else from the site */
 async function file(name) {
-  let c = null; try { c = await caches.open(KEEP); const r = await c.match(name); if (r) return r; } catch { /* no store: private window */ }
-  const r = await fetch(new URL(name, HERE)); if (!r.ok) throw new Error(name + ' ' + r.status); if (c) try { for (const k of await caches.keys()) if (k.startsWith('see-pithami-') && k !== KEEP) await caches.delete(k); await c.put(name, r.clone()); } catch { /* full */ } return r;
+  const valid=async r=>r && r.ok && await intact('see/'+name,await r.clone().arrayBuffer());
+  let c=null;
+  try {
+    c=await caches.open(KEEP);
+    const cached=await c.match(name);
+    if(await valid(cached)) return cached;
+    if(cached) await c.delete(name);
+  } catch { /* private profile, broken response or disallowed storage */ }
+  const r=await fetch(new URL(name,HERE),{cache:'no-store'});
+  if(!await valid(r)) throw new Error(name+' integrity');
+  if(c) try { await c.put(name,r.clone()); } catch { /* full */ }
+  return r;
 }
 
 /* ---- the engine: memory, tensors, and the few kernels the net needs. A tensor is { id, p place in memory, h, w, c } ---- */

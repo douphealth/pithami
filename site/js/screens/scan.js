@@ -11,7 +11,8 @@ import { stage, unstage } from '../start-kit.js';
 import { css } from '../three/base.js';
 import { words as aimWords } from '../words-aim.js';
 import { words } from '../words-scan.js';
-import { able, Eye, Round, Work, again as same, lens } from '../scan.js';
+import { plausible } from '../measure.js';
+import { able, Eye, Round, Work, ARM, again as same, lens } from '../scan.js';
 
 addWords(words); addWords(aimWords);
 export const ADDRESS = 'https://pithami.pages.dev/#scan';
@@ -56,6 +57,12 @@ function progress() { // what still comes down, in megabytes, as long as somethi
   if (!bar || !work) return; const L = work.load, mb = L.mb || 0, on = mb >= 0.5 && !L.ready; bar.classList.toggle('on', on); if (!on) return; const all = Math.round(mb), part = L.part, text = L.on || part ? t('sc_load', { a: Math.round(mb * part), b: all }) : t('sc_ask', { b: all }); if (bar.firstChild.textContent !== text) bar.firstChild.textContent = text; bar.style.setProperty('--p', part);
 }
 const other = first => [btn(t('am_takePhoto'), () => A.go('snap'), first || 'soft', 'camera'), h('div', { cls: 'sc-ways' }, can && can.hold ? btn(t('sc_aim'), () => A.go('aim'), 'soft') : null, btn(t('am_type'), () => A.go('size'), 'soft'))];
+let lensHeight = 0;
+function heightField() {
+  if (!can.hold) return null;
+  const i = h('input', {id:'sc-height', inputmode:'decimal', type:'text', maxlength:'6', autocomplete:'off', value:lensHeight || '', placeholder:'—'});
+  return h('label', {cls:'sc-height'}, h('span',null,t('sc_lens'),h('small',null,t('sc_lensS'))), i, t('cm'));
+}
 function draw() {
   if (live) return; /* the phone was turned on its side: the layer goes on */ el.replaceChildren(); bar = null; if (busy) { moment(); return; } if (!can) { A.head({ word: t('sc_h'), sub: '\u00a0' }); show(); return; }
   const old = work && work.load.why === 'old', bad = why || (old ? 'old' : !can.hand ? 'desk' : !can.ar && !can.hold ? (can.cam ? 'noSensor' : 'noCamera') : '');
@@ -64,24 +71,33 @@ function draw() {
   }
   if (bad === 'net') { const mine = work && work.F.length; A.head({ word: t('sc_h_net'), sub: t(mine ? 'sc_s_net2' : 'sc_s_net') }); show(); add(el, btn(t('am_again'), () => { why = ''; work.open(); if (mine) after(); else draw(); }, 'main'), h('div', { cls: 'sc-ways' }, btn(t('am_type'), () => A.go('size'), 'soft'))); return; }
   fetchNets(); const again = bad === 'walls' ? ['sc_h_bad', 'sc_s_bad'] : bad === 'cut' ? ['sc_h_cut', 'sc_s_cut'] : null; A.head({ word: t(again ? again[0] : 'sc_h'), sub: t(again ? again[1] : 'sc_s') }); show(); bar = h('p', { cls: 'sc-load', role: 'status' }, h('span'), h('i', { 'aria-hidden': 'true' }));
-  add(el, h('p', { cls: 'am-hint sc-note' }, t('sc_private')), bar, btn(t('sc_go'), begin, 'main'), again ? h('div', { cls: 'sc-ways' }, btn(t('am_takePhoto'), () => A.go('snap'), 'soft', 'camera'), can.hold ? btn(t('sc_aim'), () => A.go('aim'), 'soft') : null) : null); progress();
+  add(el, h('p', { cls: 'am-hint sc-note' }, t('sc_private')), heightField(), bar, btn(t('sc_go'), begin, 'main'), again ? h('div', { cls: 'sc-ways' }, btn(t('am_takePhoto'), () => A.go('snap'), 'soft', 'camera'), can.hold ? btn(t('sc_aim'), () => A.go('aim'), 'soft') : null) : null); progress();
 }
 /* something changed in the work */
 function changed() { if (live) { live.fresh = true; return; } if (busy) moment(); else if (work && work.load.why === 'old' && S.screen === 'scan' && !why) draw(); else progress(); }
 
 /* ================= over the camera ================= */
 /* straight in the tap: nothing may be awaited before eye.start() */
-function begin() { why = ''; if (work) work.clear(); const way = can.ar ? 'ar' : 'hold'; open(way); fetchNets(true); }
+function begin() {
+  const field = $('#sc-height');
+  if (field) {
+    const raw = field.value.trim().replace(',','.');
+    if (raw && (!/^\d{2,3}(?:\.\d{1,2})?$/.test(raw) || +raw < 60 || +raw > 240)) {
+      field.setCustomValidity(t('sc_lensBad')); field.reportValidity(); field.oninput = () => field.setCustomValidity(''); return;
+    }
+    lensHeight = Number(raw);
+  }
+  why = ''; if (work) work.clear(); const way = can.ar ? 'ar' : 'hold'; open(way); fetchNets(true); }
 function open(way) {
   if (!work) work = new Work(way, changed); work.way = way; const l = live = layer(way); l.promise.then(r => {
-    if (live === l) live = null; if (S.screen !== 'scan') return; if (r.why === 'done') { after(); return; }
-    if (way === 'ar' && /^(failed|denied)$/.test(r.why) && can.hold && !work.F.length) { open('hold'); return; } // no pictures out of the real room: camera and sensor do it too
+    if (live !== l) return; live = null; if (S.screen !== 'scan') return; if (r.why === 'done') { after(); return; }
+    if (way === 'ar' && r.why === 'failed' && can.hold && !work.F.length) { open('hold'); return; } // no pictures out of the real room: camera and sensor do it too
     why = r.why === 'closed' ? '' : r.why; draw(); });
 }
 function layer(way) {
   const ar = way === 'ar', root = h('div', { cls: 'x-root sc', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('sc_title'), 'data-way': way, 'data-step': 'open' }), say = h('p', { cls: 'sc-say', role: 'status', 'aria-live': 'polite' }, t('sc_open')), b = (word, click, cls = '') => h('button', { type: 'button', cls: 'x-btn ' + cls, on: { click } }, word), stop = b(t('sc_pause'), () => pause(true), 'sc-pause'), ring = h('div', { cls: 'sc-ring', 'aria-hidden': 'true' }), arrow = h('div', { cls: 'sc-arrow', 'aria-hidden': 'true' }), sky = h('div', { cls: 'sc-sky', 'aria-hidden': 'true' }), map = h('canvas', { cls: 'sc-map', role: 'img', 'aria-label': t('sc_map') }), count = h('p', { cls: 'sc-n' }), enough = b(t('sc_enough'), () => close('done'), 'main sc-enough'), card = h('div', { cls: 'sc-card' }), pane = h('div', { cls: 'sc-pane' }, map, count); enough.hidden = true; card.hidden = true;
   root.append(sky, ring, arrow, h('div', { cls: 'sc-top' }, say), stop, pane, enough, card); document.body.append(root); const app = $('#app'); if (app) app.inert = true;
-  const eye = new Eye[way](root), asked = eye.start(); /* nothing was awaited up to here */
+  const eye = new Eye[way](root); eye.lensHeight = lensHeight; const asked = eye.start(); /* nothing was awaited up to here */
   let over = false, on = false, held = false, taking = false, round = null, inside = 0, quick = 0, dim = 0, lostAt = 0, link = null, line = { k: 'sc_open', t: 0 }, low = false, drawn = 0, W2 = null, ids = [], done, spin = 0, big = 0; const promise = new Promise(r => { done = r; }), dots = [];
   /* one sentence at a time; it stays long enough to be read */
   const tell = (k, now, must) => { if (line.k === k || !must && now - line.t < (line.min || 900)) return; line = { k, t: now, min: k === 'sc_low' || k === 'sc_found' ? 2600 : k === 'sc_dark' || k === 'sc_flat' ? 1600 : 900 }; say.textContent = t(k); };
@@ -160,7 +176,7 @@ function sizeOf(P) { if (!P || !P.ok || P.cover < 0.8) return ''; let best = nul
 async function after() {
   busy = true; const w = work; draw(); try {
     if (!w.load.ready && !w.load.on && !w.opening) w.open(); const fail = new Promise((_, no) => { w.trouble = no; }); await Promise.race([w.all(), fail]); w.trouble = null; if (work !== w || !busy) return; if (!w.F.length) throw Object.assign(new Error('walls'), { why: 'walls' });
-    w.last = true; moment(); await new Promise(r => setTimeout(r, 40)); const draft = await room(w); if (work !== w || !busy) return; busy = false; if (!draft) { why = 'walls'; draw(); return; } finish(); A.got(draft);
+    w.last = true; moment(); await new Promise(r => setTimeout(r, 40)); const draft = await room(w); if (work !== w || !busy) return; busy = false; if (!plausible(draft)) { why = 'walls'; draw(); return; } finish(); A.got(draft);
   } catch (e) { if (work !== w || !busy) return; busy = false; console.warn(e); why = e && e.why || 'walls'; draw(); }
 }
 function finish() { const w = work; work = null; if (!w) return; w.end(); if (w.brain && w.brain.stop) w.brain.stop(); }
@@ -174,9 +190,17 @@ function paintPlan() { const c = B.c, st = getComputedStyle(document.documentEle
 /* the finished room: scan-room.js in the worker; if that fails, the bare walls */
 async function room(w) {
   if (w.way === 'hold') { const k = glass = lens(w.F); if (k !== 1) { w.mend(q => { q.fx *= k; q.fy *= k; }); } }
-  const F = w.F, r0 = await w.room({ metric: !!w.known }); if (r0.draft || !/^error/.test(r0.why)) return r0.draft; console.warn(r0.why);
-  const { outline } = await import('../scan-geo.js'), r = outline(F); if (!r.ok) { console.warn('outline', r.why); return null; } const c = Math.cos(r.th), s = Math.sin(r.th), P = r.poly.map(p => [p[0] * c + p[1] * s, p[0] * s - p[1] * c]), known = !!w.known, scale = known ? 0.012 : 0.07; // turned so that the walls lie straight on the page; y down
-  const x = Math.min(...P.map(p => p[0])), y = Math.min(...P.map(p => p[1])), poly = P.map(p => [p[0] - x, p[1] - y]), n = poly.length; return { how: 'scan', scale: known ? 'ar' : 'none', poly, h: r.H, openings: [], items: [], sides: poly.map((p, i) => { const q = poly[(i + 1) % n], cm = hyp(q[0] - p[0], q[1] - p[1]), own = hyp(r.err[(i + n - 1) % n], r.err[(i + 1) % n]); return { cm, own, err: hyp(own, cm * scale), seen: r.walls[i].span > 0 && r.walls[i].seen > 0 }; }), herr: hyp(4, r.H * scale), hown: 4, cam: null, photo: null };
+  const F = w.F.filter(f => f.lab && f.dep), opts = {
+    metric: !!w.known, arm:w.way === 'ar' ? 0 : ARM, known: { lens:w.way === 'hold' ? lensHeight : 0 }
+  };
+  if (F.length < 5) return null;
+  const r0 = await w.room(opts); if (r0.draft || !/^error/.test(r0.why)) return r0.draft; console.warn(r0.why);
+  try {
+    const m = await import('../scan-room.js'), retry = m.room(F, opts);
+    if (retry.ok) return retry.draft;
+  } catch { /* still try just the geometry */ }
+  const { outline } = await import('../scan-geo.js'), r = outline(F, opts); if (!r.ok) { console.warn('outline', r.why); return null; } const c = Math.cos(r.th), s = Math.sin(r.th), P = r.poly.map(p => [p[0] * c + p[1] * s, p[0] * s - p[1] * c]), known = !!w.known, scale = known ? 0.012 : 0.07; // turned so that the walls lie straight on the page; y down
+  const x = Math.min(...P.map(p => p[0])), y = Math.min(...P.map(p => p[1])), poly = P.map(p => [p[0] - x, p[1] - y]), n = poly.length; return { how: 'scan', scale: known ? 'ar' : opts.known.lens ? 'lens' : 'none', referenced: known || !!opts.known.lens, scanIssue:true, poly, h: r.H, openings: [], items: [], sides: poly.map((p, i) => { const q = poly[(i + 1) % n], cm = hyp(q[0] - p[0], q[1] - p[1]), own = hyp(r.err[(i + n - 1) % n], r.err[(i + 1) % n]); return { cm, own, err: hyp(own, cm * scale), seen: r.walls[i].span > 0 && r.walls[i].seen > 0 }; }), herr: hyp(4, r.H * scale), hown: 4, cam: null, photo: null };
 }
 function stopAll() { busy = false; if (live) live.close('closed'); live = null; finish(); }
 

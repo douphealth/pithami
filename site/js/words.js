@@ -72,17 +72,17 @@ const W = {
   k_passAlone: ['πέρασμα {to} εκ.', '{to} cm to pass'],
   gain: ['Κερδίζεις', 'You gain'], lose: ['Χάνεις', 'You lose'], movesN: ['Μετακινείς {n} έπιπλα', 'You move {n} pieces'], moves1: ['Μετακινείς 1 έπιπλο', 'You move 1 piece'], nothing: ['Τίποτα', 'Nothing'],
   k_pass: ['πέρασμα {to} εκ. αντί για {from}', '{to} cm to pass instead of {from}'], k_passLess: ['πέρασμα {to} εκ. αντί για {from}', '{to} cm to pass instead of {from}'], k_warnings: ['{from} προβλήματα έγιναν {to}', '{from} problems became {to}'], k_light: ['πιο κοντά στο παράθυρο', 'closer to the window'], k_lightLess: ['λίγο φως', 'some light'], k_seats: ['{to} θέσεις αντί για {from}', '{to} seats instead of {from}'], k_seatsLess: ['{to} θέσεις αντί για {from}', '{to} seats instead of {from}'], k_free: ['πιο ελεύθερο πάτωμα', 'more free floor'], k_freeLess: ['λίγο ελεύθερο πάτωμα', 'some free floor'],
-  before: ['Πριν', 'Before'], after: ['Μετά', 'After'], keepIt: ['Κράτα αυτή', 'Keep this one'], keepMine: ['Μένω στη δική μου', 'Keep mine'], film: ['Φτιάξε βιντεάκι', 'Make a short film'], slider: ['Σύρε από πριν σε μετά', 'Slide from before to after'],
+  ideasShort: ['Ιδέες', 'Ideas'], before: ['Πριν', 'Before'], after: ['Μετά', 'After'], keepIt: ['Κράτα αυτή', 'Keep this one'], keepMine: ['Μένω στη δική μου', 'Keep mine'], film: ['Φτιάξε βιντεάκι', 'Make a short film'], slider: ['Σύρε από πριν σε μετά', 'Slide from before to after'],
 
   // menu
   wa_way: ['Μπαίνει στο σπίτι;', 'Will it come in?'], wa_shop: ['Κάρτα για το μαγαζί', 'Card for the shop'], wa_mat: ['Πόσα υλικά θέλω;', 'How much do I need?'], wa_seeWay: ['Δες πώς', 'See how'],
-  myRooms: ['Τα δωμάτιά μου', 'My rooms'], newRoom: ['Νέο δωμάτιο', 'New room'], sendPic: ['Στείλε εικόνα', 'Send picture'], sendRoom: ['Στείλε το δωμάτιο', 'Send the room'], print: ['Τύπωσέ το σε κλίμακα', 'Print to scale'], look: ['Χρώματα', 'Colours'], shape: ['Σχήμα δωματίου', 'Room shape'], size: ['Μέγεθος δωματίου', 'Room size'], doors: ['Πόρτα', 'Door'], windowsToo: ['Παράθυρα', 'Windows'], view3d: ['Δες το σε 3D', 'See it in 3D'], view2d: ['Σχέδιο', 'Plan'], inPhoto: ['Στη δική σου φωτογραφία', 'In your own photo'], language: ['Γλώσσα', 'Language'],
+  myRooms: ['Τα δωμάτιά μου', 'My rooms'], lineDraw: ['Γραμμικό σχέδιο', 'Line drawing'], newPhoto: ['Από φωτογραφία', 'From a photo'], newRoom: ['Νέο δωμάτιο', 'New room'], sendPic: ['Στείλε εικόνα', 'Send picture'], sendRoom: ['Στείλε το δωμάτιο', 'Send the room'], print: ['Τύπωσέ το σε κλίμακα', 'Print to scale'], look: ['Χρώματα', 'Colours'], shape: ['Σχήμα δωματίου', 'Room shape'], size: ['Μέγεθος δωματίου', 'Room size'], doors: ['Πόρτα', 'Door'], windowsToo: ['Παράθυρα', 'Windows'], view3d: ['Δες το σε 3D', 'See it in 3D'], view2d: ['Σχέδιο', 'Plan'], inPhoto: ['Στη δική σου φωτογραφία', 'In your own photo'], language: ['Γλώσσα', 'Language'],
   roomName: ['Όνομα', 'Name'], rename: ['Άλλαξε όνομα', 'Rename'], deleteRoom: ['Σβήσε το δωμάτιο', 'Delete the room'], deleted: ['Το «{name}» σβήστηκε', '“{name}” was deleted'], bringBack: ['Φέρ’ το πίσω', 'Bring it back'], aRoom: ['Δωμάτιο {n}', 'Room {n}'], openNow: ['Ανοιχτό τώρα', 'Open now'],
-  keptHere: ['Τα δωμάτιά σου μένουν μόνο σε αυτό το κινητό.', 'Your rooms stay on this phone only.'], keptApple: ['Το iPhone τα σβήνει αν δεν ανοίξεις την Πιθαμή για 7 μέρες. Στείλε το δωμάτιο στον εαυτό σου, ή βάλε την Πιθαμή στην αρχική οθόνη.', 'The iPhone may erase them after 7 days without a visit. Send the room to yourself, or add Pithami to the home screen.'], notKept: ['Αυτός ο browser δεν κρατάει το δωμάτιο όταν κλείσει. Στείλ’ το στον εαυτό σου.', 'This browser forgets the room when it closes. Send it to yourself.'], full: ['Δεν έχει χώρο για αποθήκευση. Στείλε το δωμάτιο στον εαυτό σου.', 'There is no space to save. Send the room to yourself.'],
+  keptHere: ['Τα δωμάτιά σου μένουν μόνο σε αυτή τη συσκευή.', 'Your rooms stay on this device only.'], keptApple: ['Το iPhone τα σβήνει αν δεν ανοίξεις την Πιθαμή για 7 μέρες. Στείλε το δωμάτιο στον εαυτό σου, ή βάλε την Πιθαμή στην αρχική οθόνη.', 'The iPhone may erase them after 7 days without a visit. Send the room to yourself, or add Pithami to the home screen.'], notKept: ['Αυτός ο browser δεν κρατάει το δωμάτιο όταν κλείσει. Στείλ’ το στον εαυτό σου.', 'This browser forgets the room when it closes. Send it to yourself.'], full: ['Δεν έχει χώρο για αποθήκευση. Στείλε το δωμάτιο στον εαυτό σου.', 'There is no space to save. Send the room to yourself.'],
   gotRoom: ['Σου έστειλαν ένα δωμάτιο', 'Someone sent you a room'], badLink: ['Ο σύνδεσμος δεν ανοίγει. Ζήτα να σου τον ξαναστείλουν.', 'This link does not open. Ask for it again.'],
 
   // share
-  copied: ['Ο σύνδεσμος αντιγράφηκε', 'Link copied'], copyThis: ['Αντίγραψε τον σύνδεσμο', 'Copy the link'], copy: ['Αντιγραφή', 'Copy'], holdPic: ['Κράτα πατημένη την εικόνα για να τη σώσεις.', 'Press and hold the picture to save it.'], savePic: ['Σώσε την εικόνα', 'Save the picture'], saveFilm: ['Σώσε το βίντεο', 'Save the film'], linkWhy: ['Όποιος τον ανοίξει βλέπει το δωμάτιο με τα έπιπλα. Δεν περνάει από δικό μας υπολογιστή.', 'Whoever opens it sees the room with its furniture. It never passes through a computer of ours.'], shareText: ['Το δωμάτιό μου', 'My room'], share: ['Στείλε', 'Send'],
+  copied: ['Ο σύνδεσμος αντιγράφηκε', 'Link copied'], copyThis: ['Αντίγραψε τον σύνδεσμο', 'Copy the link'], copy: ['Αντιγραφή', 'Copy'], holdPic: ['Κράτα πατημένη την εικόνα για να τη σώσεις.', 'Press and hold the picture to save it.'], savePic: ['Σώσε την εικόνα', 'Save the picture'], noName: ['Χωρίς το όνομα «Πιθαμή»', 'Without the name Pithami'], saveFilm: ['Σώσε το βίντεο', 'Save the film'], linkWhy: ['Όποιος τον ανοίξει βλέπει το δωμάτιο με τα έπιπλα. Δεν περνάει από δικό μας υπολογιστή.', 'Whoever opens it sees the room with its furniture. It never passes through a computer of ours.'], shareText: ['Το δωμάτιό μου', 'My room'], share: ['Στείλε', 'Send'],
 
   // no tape
   h_tape: ['Χωρίς μέτρο', 'Without a tape'], tiles: ['Μέτρα τα πλακάκια', 'Count the floor tiles'], tileSize: ['Πόσο είναι το ένα πλακάκι;', 'How big is one tile?'], tileCount: ['Πόσα πλακάκια έχει αυτός ο τοίχος;', 'How many tiles along this wall?'], tileUse: ['Βάλε {a} επί {b}', 'Use {a} by {b}'], tileHint: ['Ένα χαρτί Α4 έχει μήκος 29,7 εκ., σχεδόν ένα πλακάκι των 30.', 'A sheet of A4 is 29.7 cm long, almost one 30 cm tile.'],
@@ -109,7 +109,9 @@ const W = {
 export function t(key, v) {
   if (key === 'm' && unit() === 'ft') return ''; // the marks ′ and ″ already say it
   const e = W[key]; let s = e ? e[L === 'el' ? 0 : 1] : key;
-  if (v) s = s.replace(/\{(\w+)\}/g, (m, k) => v[k] === undefined ? '' : v[k]);
+  const feet = v && unit() === 'ft' && /\} (cm\b|εκ\.)/.test(s);
+  if (v) s = s.replace(/\{(\w+)\}/g, (m, k) => v[k] === undefined ? '' : feet && /^\d+(\.\d+)?$/.test(v[k]) ? inches(+v[k], k === 'need' || key === 'least' ? Math.ceil : k === 'have' || /^(largest|most|l_pass)$/.test(key) ? Math.floor : Math.round) : v[k]);
+  if (feet) s = s.replace(/″ εκ\.$/, '″.').replace(/″ (cm\b|εκ\.)/g, '″');
   return s;
 }
 export const has = key => !!W[key];
@@ -143,11 +145,11 @@ export function thing(kind, form = '') {
 
 /* numbers */
 const dec = s => L === 'el' ? s.replace('.', ',') : s;
-import { unit, feet, readFeet } from './units.js';
+import { unit, feet, inches, readFeet } from './units.js';
 export const metres = cm => unit() === 'ft' ? feet(cm) : dec((Math.round(cm) / 100).toFixed(2));
 export const metresUnit = cm => metres(cm) + ' ' + t('m');
 export const one = v => dec(v.toFixed(1));
-export const cmText = cm => Math.round(cm) + ' ' + t('cm');
+export const cmText = cm => unit() === 'ft' ? inches(cm) : Math.round(cm) + ' ' + t('cm');
 export const sizeText = it => Math.round(it.w) + ' × ' + Math.round(it.d);
 
 /* What a person means by "4,20", "4.2", "420", "4", "4 20", "4m20", "4,20 μ.", "228 εκ".

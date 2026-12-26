@@ -1,0 +1,24 @@
+/* "This is your room": three tapes with their ±, the small 3D picture, the furniture that was seen */
+.gt-in { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .gt-in.one { grid-template-columns: minmax(0, 1fr); } .gt-in .tb { min-width: 0; } .gt-in .tb label { font-size: .95rem; margin-bottom: 3px; }
+.gt-in .band { height: max(50px, 3rem); } .gt-in .mid { padding: 0 2px 7px; gap: 2px; } .gt-in .mid input { font-size: 1.5rem; } .gt-in .mid .u { font-size: .9rem; padding-top: .35rem; }
+.gt-in small { display: block; font: 500 .9rem/1.2 var(--txt); color: var(--quiet); margin: 4px 0 0 2px; min-height: 1.2em; } .gt-in small.far { color: var(--ink); font-weight: 700; }
+#gt-tip { margin: 6px 0 8px; }
+.gt-row { display: grid; grid-template-columns: minmax(0, 9.2rem) minmax(0, 1fr); gap: 12px; align-items: center; }
+.gt-3d { display: flex; flex-direction: column; align-items: stretch; border-radius: 9px; overflow: hidden; box-shadow: inset 0 0 0 2px var(--ink); background: var(--soft); min-height: 118px; } .gt-3d > #gt-tile { position: relative; display: grid; place-items: center; height: 88px; pointer-events: none; margin: 2px 2px 0; border-radius: 7px 7px 0 0; overflow: hidden; } .gt-lab { font: 600 1rem/1.1 var(--num); text-align: center; padding: 5px 4px 7px; } .gt-3d:active { background: var(--soft2); }
+@media (hover: hover) { .gt-3d:hover { background: var(--soft2); } }
+#gt-line { display: grid; gap: 8px; justify-items: start; min-height: 96px; align-content: center; font-size: 1rem; line-height: 1.3; } #gt-line b { font-weight: 600; } #gt-line .b { min-height: 48px; }
+[data-screen="got"] #over { flex-direction: row; } .gt-veil { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; } .gt-photo { display: block; border-radius: 4px; transition: opacity 1s ease; } .gt-photo.off { opacity: 0; }
+#sheet .gt-seeS .gt-see { flex: 1 1 0; min-height: 0; } #sheet .gt-seeS .sb { padding: 0; overflow: hidden; } #sheet .gt-seeS > header { position: absolute; right: 0; top: 0; z-index: 2; padding: 8px calc(var(--sider) - 8px) 0 0; } #sheet .gt-seeS > header h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#sheet .gt-see > .see { position: relative; inset: auto; display: grid; width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; border-radius: 0; box-shadow: none; transform: none; transition: none; overflow: hidden; }
+#sheet .gt-see .see-top { display: block; padding: 8px var(--sider) 6px var(--side); touch-action: auto; } #sheet .gt-see .see-line { padding-right: 52px; } #sheet .gt-see .see-word { font-size: 1.55rem; } @media (min-width: 900px), (min-width: 560px) and (orientation: landscape) { #sheet .gt-seeS { width: min(1240px, 100vw); } }
+@media (max-width: 345px) { #gt-lines { padding: 0 11px; } #gt-lines span { display: none; } .gt-in { gap: 5px; } .gt-in .mid input { font-size: 1.25rem; } .gt-in .mid .u { display: none; } .gt-in small { font-size: .875rem; } .gt-row { grid-template-columns: minmax(0, 7.4rem) minmax(0, 1fr); } }
+@media (max-height: 700px) and (max-width: 559px) { .gt-3d { min-height: 96px; } .gt-3d > #gt-tile { height: 66px; } #gt-line { min-height: 80px; font-size: .95rem; } #gt-tip { margin: 4px 0 6px; } }
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) { #gt-tip { display: none; } [data-screen="got"] #word { font-size: 1.6rem; } .gt-row { margin-top: 6px; } #gt-line { min-height: 0; font-size: .95rem; } .gt-row { grid-template-columns: minmax(0, 7.4rem) minmax(0, 1fr); } .gt-3d { min-height: 88px; } .gt-3d > #gt-tile { height: 58px; } .gt-in .mid input { font-size: 1.25rem; } .gt-in .mid .u { display: none; } }
+@media (min-width: 900px) and (min-height: 640px) { .gt-row { margin: 10px 0; grid-template-columns: minmax(0, 1fr); } .gt-3d > #gt-tile { height: clamp(170px, 33vh, 360px); } #gt-line { min-height: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; } #gt-line p:only-child { grid-column: 1 / -1; } }
+@media (max-width: 17rem) { .gt-in, .gt-row { grid-template-columns: minmax(0, 1fr); } }
+
+#gt-tip.ask{color:inherit;font-weight:600}
+
+.gt-turn { width: 100%; min-height: 46px; margin-top: 6px; padding: 4px 12px; font-size: 1.02rem; }
+/* small phones: the tip says it already, the plan needs the room */
+@media (max-height: 700px) and (max-width: 559px) { [data-screen="got"] #panel:has(.gt-turn) { max-height: 48vh; max-height: 48dvh; } .gt-in:has(+ #gt-tip .gt-turn) small.far { display: none; } .gt-turn { min-height: 44px; margin-top: 4px; } }

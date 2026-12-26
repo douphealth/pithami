@@ -1,4 +1,5 @@
 /* The room from straight above on a plain canvas. Used where 3D is missing or lost, and for the film on slow phones. */
+import { mark } from '../units.js';
 import { walls, onWall, bounds, chairs, kindOf, FLAT, RAD, clamp, FONT, TAPE, INK } from './base.js';
 import { styleOf, floorOf, wallColour } from './style.js';
 import { patches } from './sun.js';
@@ -25,7 +26,7 @@ export function drawFlat(c, room, o) {
   c.restore(); return { s, ox, oy };
 }
 export function flatTape(c, a, b, cm, wide, text) {
-  let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy); if (l < 2) return; let r = Math.atan2(dy, dx); if (r > 1.6 || r < -1.58) { r += Math.PI; [a, b] = [b, a]; } c.save(); c.translate(a[0], a[1]); c.rotate(r); c.fillStyle = TAPE; c.fillRect(0, -wide / 2, l, wide); c.fillStyle = INK; const t = text || String(Math.round(cm)); let f = wide * 0.82; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `600 ${f}px ${FONT}`; let m = c.measureText(t).width; if (m > l * 0.86) { f *= l * 0.86 / m; c.font = `600 ${f}px ${FONT}`; m = l * 0.86; }
+  let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy); if (l < 2) return; let r = Math.atan2(dy, dx); if (r > 1.6 || r < -1.58) { r += Math.PI; [a, b] = [b, a]; } c.save(); c.translate(a[0], a[1]); c.rotate(r); c.fillStyle = TAPE; c.fillRect(0, -wide / 2, l, wide); c.fillStyle = INK; const t = text || mark(cm); let f = wide * 0.82; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `600 ${f}px ${FONT}`; let m = c.measureText(t).width; if (m > l * 0.86) { f *= l * 0.86 / m; c.font = `600 ${f}px ${FONT}`; m = l * 0.86; }
   for (let i = 5; i < l; i += 5) if (Math.abs(i - l / 2) > m / 2 + wide * 0.2) c.fillRect(i - 0.35, -wide / 2, 0.7, wide * (i % 10 ? 0.22 : 0.4)); c.fillText(t, l / 2, wide * 0.05); c.restore();
 }
 export function drawPiece(c, it, st, hot) {

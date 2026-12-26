@@ -29,8 +29,10 @@ export function shapes(A) {
 }
 /* the whole room, with everything in it, a quarter turn */
 function spin(room, poly, D) { const b = bounds(room.poly), W0 = walls(room.poly), W1 = walls(poly), to = (x, y) => [D - (y - b[1]), x - b[0]], r = { ...room, poly }; r.openings = room.openings.map(o => { const w = W0[o.wall], c = to(w.a[0], w.a[1]), i = W1.findIndex(q => Math.hypot(q.a[0] - c[0], q.a[1] - c[1]) < 0.5); return { ...o, wall: i < 0 ? 0 : i }; }); r.items = room.items.map(i => { const c = to(i.x, i.y); return { ...i, x: c[0], y: c[1], r: (i.r + 90) % 360 }; }); return r; }
-/* type the length of one wall; what lies beyond it moves along */
+/* the outline with wall i as long as asked; what lies beyond it moves along. null when that is no room any more */
+export function stretch(room, i, len) { const w = walls(room.poly)[i], n = room.poly.length, dl = len - w.len, p = room.poly.map(q => q.slice()); for (let k = 0; k < n; k++) { const s = (room.poly[k][0] - w.b[0]) * w.t[0] + (room.poly[k][1] - w.b[1]) * w.t[1]; if (s > -1 || k === (i + 1) % n) { p[k][0] += w.t[0] * dl; p[k][1] += w.t[1] * dl; } } return !simple(p) || area(p) < 10000 ? null : p; }
+/* type the length of one wall */
 export function oneWall(A, i) {
-  const room = JSON.parse(JSON.stringify(S.room)), w = walls(room.poly)[i], n = room.poly.length; mark(); const set = len => { const dl = len - w.len, p = room.poly.map(q => q.slice()); for (let k = 0; k < n; k++) { const s = (room.poly[k][0] - w.b[0]) * w.t[0] + (room.poly[k][1] - w.b[1]) * w.t[1]; if (s > -1 || k === (i + 1) % n) { p[k][0] += w.t[0] * dl; p[k][1] += w.t[1] * dl; } } if (!simple(p) || area(p) < 10000) return; const r = reshape(room, p); r.guess.size = false; A.use(r); A.changed(true); if (A.sc.live) A.sc.live(A); };
+  const room = JSON.parse(JSON.stringify(S.room)), w = walls(room.poly)[i]; mark(); const set = len => { const p = stretch(room, i, len); if (!p) return; const r = reshape(room, p); r.guess.size = false; A.use(r); A.changed(true); if (A.sc.live) A.sc.live(A); };
   const box = tapeBox({ id: 'one', label: t('wallN'), value: w.len, metres: true, min: 15, max: 1500, steps: true, on: set }); sheet(t('wallN'), [box.el, h('div', { cls: 'foot' }, btn(t('done'), () => { box.settle(); shut(); }, 'main'))], { close() { unmark(); A.changed(); A.draw(); } }); box.inp.focus(); void setSize;
 }

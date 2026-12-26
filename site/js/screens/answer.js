@@ -1,6 +1,7 @@
 /* Screen 4: the answer in one word, as large as the screen allows, and what to do about it. */
 import { S, mark, unmark, meta } from '../store.js';
 import { t, thing, one } from '../words.js';
+import { unit, squareFeet } from '../units.js';
 import { KINDS, role, flat, seatsOf } from '../catalog.js';
 import { bounds, overlap, area, turn } from '../geom.js';
 import { blocked, gaps, pushIn, snap } from '../fit.js';
@@ -47,7 +48,7 @@ export function verdict(it) {
       const q = B[0], l = q.with === 'wall' ? t('w_outside', { A: thing(it.kind, 'A'), cm: Math.max(1, Math.round(q.cm)) }) : q.with === 'door' ? t('w_door', { sb: thing(it.kind, 's'), b: thing(it.kind, 'b') }) : t('w_overlap', { A: thing(it.kind, 'A'), b: thing(kindOf(q.with), 'b'), sb: thing(kindOf(q.with), 's'), cm: Math.max(1, Math.round(q.cm)) }); return { state: 'no', word: t('a_here'), sub: l, plain: l, here: true, f: F }; }
     const mine = W.filter(w => w.a === it.id || w.b === it.id || w.kind === 'pass'), tight = mine.length || F && !C && F.state === 'tight'; return { state: tight ? 'tight' : 'fits', word: t(tight ? 'a_tight' : 'a_fits'), sub: passLine, plain: t(tight ? 'a_tightLong' : 'a_fits') + '. ' + passLine, pass: true, f: F };
   }
-  if (!S.room.items.length) return { state: 'none', word: t('a_empty'), sub: t('s_area', { n: one(area(S.room.poly) / 1e4) }), plain: '' }; const bad = S.room.items.some(i => blocked(S.room, i).length); if (bad) return { state: 'no', word: t('a_allNo'), sub: '', plain: t('a_allNo') }; if (!C) return { state: 'none', word: t('a_wait'), sub: '', plain: '' };
+  if (!S.room.items.length) return { state: 'none', word: t('a_empty'), sub: unit() === 'ft' ? t('st_areaFt', { n: squareFeet(area(S.room.poly)) }) : t('s_area', { n: one(area(S.room.poly) / 1e4) }), plain: '' }; const bad = S.room.items.some(i => blocked(S.room, i).length); if (bad) return { state: 'no', word: t('a_allNo'), sub: '', plain: t('a_allNo') }; if (!C) return { state: 'none', word: t('a_wait'), sub: '', plain: '' };
   return { state: W.length ? 'tight' : 'fits', word: t(W.length ? 'a_allTight' : 'a_all'), sub: passLine, plain: passLine, pass: true };
 }
 
@@ -58,7 +59,7 @@ function grow(it, key, v) {
   const dx = X(it) - x0, dy = Y(it) - y0; if (at('w') && !at('e')) it.x += dx; else if (at('e') && !at('w')) it.x -= dx; if (at('n') && !at('s')) it.y += dy; else if (at('s') && !at('n')) it.y -= dy; pushIn(S.room, it);
 }
 function edit(A, f) { mark(); f(chosen()); buzz(8); A.changed(); A.draw(); think(A, { still: true }); }
-const turnIt = A => { const it = chosen(); if (!it) return; if (it.lock) { say(t('locked'), [t('unlock'), () => lockIt(A)]); return; } edit(A, q => { q.r = turn(Math.round(q.r / 90) * 90 + 90); pushIn(S.room, q); hand(q.id); }); }, lockIt = A => edit(A, q => { q.lock = !q.lock; }), takeOut = A => { const n = S.sel; mark(); A.use({ ...S.room, items: S.room.items.filter(i => i.id !== n) }); S.sel = null; facts.gap = null; A.changed(); A.draw(); think(A, { still: true }); };
+export const turnIt = A => { const it = chosen(); if (!it) return; if (it.lock) { say(t('locked'), [t('unlock'), () => lockIt(A)]); return; } edit(A, q => { q.r = turn(Math.round(q.r / 90) * 90 + 90); pushIn(S.room, q); hand(q.id); }); }, lockIt = A => edit(A, q => { q.lock = !q.lock; }), takeOut = A => { const n = S.sel; mark(); A.use({ ...S.room, items: S.room.items.filter(i => i.id !== n) }); S.sel = null; facts.gap = null; A.changed(); A.draw(); think(A, { still: true }); };
 /* from now on this piece stands where the person put it */
 const hand = id => { const m = meta(); m.auto = (m.auto || []).filter(i => i !== id); };
 function moveTo(A, p) { const it = chosen(); if (!it || !p) return; mark(); Object.assign(it, { x: p.x, y: p.y, r: p.r }); buzz(10); A.walkNow = true; A.changed(); A.draw(); think(A); }
@@ -94,6 +95,8 @@ function gapBox(A, el, it) {
   add(el, h('div', { cls: 'who' }, h('span', { cls: 'nm' }, thing(it.kind))), box.el, h('div', { cls: 'foot' }, btn(t('done'), () => { facts.gap = null; A.draw(); }, 'main'))); return true;
 }
 
+const DESK = matchMedia('(min-width: 1000px) and (min-height: 480px) and (orientation: landscape)'), MOUSE = matchMedia('(hover: hover) and (pointer: fine)'); // plan and 3D beside each other; keys and right click
+let slid = 0;
 export default {
   mode: 'room',
   draw(A, el) {
@@ -102,7 +105,7 @@ export default {
     if (it) {
       const W = sizeBox(A, it, 'w'), D = sizeBox(A, it, 'd'); add(el, h('div', { cls: 'who' }, h('button', { type: 'button', cls: 'nm', on: { click: () => details(A) } }, thing(it.kind)), btn(t('turn'), () => turnIt(A), 'ic', 'turn'), (() => { const b = btn(t('lock'), () => lockIt(A), 'ic' + (it.lock ? ' on' : ''), it.lock ? 'lock' : 'unlock'); b.setAttribute('aria-pressed', !!it.lock); return b; })(), btn(t('takeOut'), () => takeOut(A), 'ic', 'bin')), h('div', { cls: 'pair' }, W.el, D.el)); A.boxes = [W, D];
     } else { A.boxes = null; if (m) add(el, h('div', { cls: 'strip' }, S.room.items.map(i => tile(A, i.kind, () => { S.sel = i.id; A.draw(); think(A, { still: true }); }, 0, 58, 38)))); }
-    add(el, h('div', { id: 'more' }), h('div', { cls: 'row foot' }, m > 1 && !v.no ? btn(t('betterShort'), () => A.go('better'), 'soft') : null, btn(t(m ? 'addMore' : 'h_pick'), () => A.go('pick'), 'main'))); this.extra(A, v, it); this.over(A);
+    add(el, h('div', { id: 'more' }), h('div', { cls: 'row foot' }, v.no ? null : btn(t('ideasShort'), () => A.go('ideas'), 'soft'), btn(t(m ? 'addMore' : 'h_pick'), () => A.go('pick'), 'main'))); this.extra(A, v, it); this.over(A);
   },
   /* only the parts that change, so that a number box in use stays as it is */
   update(A) { if (A.openId) return; live(A); const it = chosen(); if (it && A.boxes) A.boxes.forEach((b, i) => { b.set(it[i ? 'd' : 'w']); const l = b.el.querySelector('label'), s = t(i ? 'depth' : 'width') + (it.guess ? ', ' + t('usual') : ''); if (l.textContent !== s) l.textContent = s; }); this.extra(A, A.verdict, it); this.over(A); },
@@ -110,20 +113,21 @@ export default {
     const m = document.getElementById('more'); if (!m) return; const out = []; if (v.no && v.f && v.f.largest && v.f.largest.w >= KINDS[it.kind].w[0]) { const cm = Math.floor(v.f.largest.w); out.push(h('div', { cls: 'warn' }, h('span', { cls: 'tx' }, t('largest', { cm })), btn(t('makeIt', { cm }), () => { mark(); const q = chosen(); grow(q, 'w', cm); const m = meta(); m.auto = (m.auto || []).concat(q.id); A.walkNow = true; A.changed(); A.draw(); think(A); }, 'soft'))); }
     if (v.here && v.f && v.f.place) out.push(h('div', { cls: 'warn' }, h('span', { cls: 'tx' }, t('l_elsewhere')), btn(t('moveThere'), () => moveTo(A, v.f.place), 'soft'))); const D = it && doorLine(it, v.f); if (D && D.bad) out.push(h('div', { cls: 'warn' }, icon('alert'), h('span', { cls: 'tx' }, D.text), btn(t('wa_seeWay'), () => A.go('way'), 'soft'))); if (!out.length) out.push(...warnings(A, it)); if (!out.length && it && it.guess) out.push(h('p', { cls: 'hint' }, facts.places().length ? [h('i', { cls: 'dot' }), ' ', t('green')] : t('sizeGuess'))); m.replaceChildren(...out.filter(Boolean));
   },
-  over(A) { if (S.room.items.length && !document.getElementById('b-look')) { const l = btn(t('look'), () => A.go('look'), 'soft', 'look'); l.id = 'b-look'; document.getElementById('over').append(l); } if (A.can3d && !document.getElementById('b-3d')) { const b = btn(t('view3dShort'), () => import('./extras.js').then(m => m.open3d(A)).catch(A.lost), 'soft', 'cube'); b.id = 'b-3d'; document.getElementById('b-back').after(b); } if (A.can3d === undefined && facts.check) { A.can3d = false; import('./extras.js').then(m => m.find(A)).catch(() => { }); } },
+  over(A) { if (S.room.items.length && !document.getElementById('b-look')) { const l = btn(t('look'), () => A.go('look'), 'soft', 'look'); l.id = 'b-look'; document.getElementById('over').append(l); } if (A.can3d && !document.getElementById('b-3d')) { const b = btn(t(document.documentElement.classList.contains('is3d') ? 'view2d' : 'view3dShort'), () => import('./extras.js').then(m => m.open3d(A)).catch(A.lost), 'soft', 'cube'); b.id = 'b-3d'; document.getElementById('b-back').after(b); } if (A.can3d === undefined && facts.check) { A.can3d = false; import('./extras.js').then(m => m.find(A)).catch(() => { }); } if (DESK.matches || document.getElementById('half')) import('../views.js').then(m => m.begin(A)).catch(() => { }); if (MOUSE.matches || DESK.matches) import('../desk.js').then(m => m.start(A)).catch(() => { }); },
   again(A) { facts.gap = null; facts.fit = null; think(A, { still: true }); },
   leave() { facts.gap = null; },
-  facts: () => facts.forPlan(),
+  facts: A => ({ ...facts.forPlan(), open: A.openId }),
   on: {
-    grab(A, id) { mark(); A.base = JSON.parse(JSON.stringify(S.room)); if (id && id !== S.sel) { S.sel = id; facts.fit = null; facts.gap = null; A.plan.set({ sel: id, glow: null, places: [] }); A.fresh = true; } A.openId = null; A.undoButtons(); if (id) fit(S.room, chosen()).then(f => { if (f && chosen() && chosen().id === id) { facts.fit = { id, f }; A.plan.set({ glow: facts.glow = { map: f.map, item: { ...chosen() } }, places: [] }); } }).catch(() => { }); },
+    grab(A, id) { mark(); A.base = JSON.parse(JSON.stringify(S.room)); if (id && id !== S.sel) { S.sel = id; facts.fit = null; facts.gap = null; A.plan.set({ sel: id, glow: null, places: [] }); A.fresh = true; } if (id) A.openId = null; A.undoButtons(); if (id) fit(S.room, chosen()).then(f => { if (f && chosen() && chosen().id === id) { facts.fit = { id, f }; A.plan.set({ glow: facts.glow = { map: f.map, item: { ...chosen() } }, places: [] }); } }).catch(() => { }); },
     live(A, it) { saveLater(A); const v = verdict(it); if (v.word !== A.liveWord || v.state !== A.liveState) { A.liveWord = v.word; A.liveState = v.state; A.head({ word: v.word, big: true, state: v.state, sub: v.here || v.no ? v.sub : ' ' }); } },
     drop(A, hit) { A.liveWord = null; if (hit.k === 'item') hand(hit.id); unmark(); A.changed(); A.draw(); think(A, { still: true }); }, pick(A, id) { facts.gap = null; const was = S.sel; if (id === was && !A.openId) { A.plan.ask(); return; } A.openId = null; S.sel = id; A.changed(true); A.draw(); think(A, { still: true }); },
+    slide(A, r) { A.use(r); A.changed(true); const n = performance.now(); if (n - slid > 90) { slid = n; A.draw(); } }, // a door or a window along its wall: the numbers below follow
     open(A, id) { A.openId = id; S.sel = null; A.draw(); }, place(A, i) { moveTo(A, facts.places()[i]); }, gap(A, side) { facts.gap = side; A.draw(); const i = document.getElementById('p-gap'); if (i) i.focus(); }, wall(A, i) { A.go('size'); if (S.room.poly.length !== 4) A.sc.on.wall(A, i); },
     locked(A) { say(t('locked'), [t('unlock'), () => { const id = A.plan.press; if (id) S.sel = id; lockIt(A); }]); }
   },
   key(A, e) {
     const it = chosen(), D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (e.key === 'Tab' || !it && !D) return; if (!it) { S.sel = S.room.items[0] && S.room.items[0].id; A.draw(); return; }
-    if (D && !it.lock) { e.preventDefault(); mark(); const n = snap(S.room, it.id, it.x + D[0] * (e.shiftKey ? 10 : 1), it.y + D[1] * (e.shiftKey ? 10 : 1), 0); it.x = n.x; it.y = n.y; hand(it.id); A.changed(true); live(A); think(A, { still: true }); } else if (/^r$/i.test(e.key)) turnIt(A); else if (e.key === 'Delete' || e.key === 'Backspace') takeOut(A);
+    if (D && !it.lock) { e.preventDefault(); mark(); const n = snap(S.room, it.id, it.x + D[0] * (e.shiftKey ? 10 : 1), it.y + D[1] * (e.shiftKey ? 10 : 1), 0); it.x = n.x; it.y = n.y; hand(it.id); A.changed(true); live(A); think(A, { still: true }); } else if ((/^r$/i.test(e.key) || e.code === 'KeyR') && !e.ctrlKey && !e.metaKey) turnIt(A); else if (e.key === 'Delete' || e.key === 'Backspace') takeOut(A);
   }
 };
 const saveLater = A => A.changed(true); void flat; void seatsOf; void bounds;

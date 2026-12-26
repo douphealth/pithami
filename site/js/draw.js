@@ -209,9 +209,9 @@ export function person(ctx, x, y, face, step, side, px, dpr, pal, al = 1) {
 /* rugs first, then by the height of their upper edge, and last what hangs over everything */
 const layer = it => { const k = KINDS[it.kind] || {}; return k.sky ? 2 : k.flat || it.kind === 'mat' ? 0 : 1; }, top = it => (it.h || 0) + ((KINDS[it.kind] || {}).up ? it.up === undefined ? KINDS[it.kind].up : it.up : 0);
 export const order = items => items.slice().sort((a, b) => layer(a) - layer(b) || top(a) - top(b));
-/* a whole room on any canvas: for pictures, paper and small previews. view = {s, x, y}: screen = cm * s + x */
+/* a whole room on any canvas: for pictures, paper and small previews. view = {s, x, y}: screen = cm * s + x. o.part: only 1 the walls, 2 the floor, 3 the rest, for rooms that touch */
 export function scene(ctx, room, view, o = {}) {
-  const pal = palette(room.style, o.dark), dpr = o.dpr || 1, ws = walls(room.poly), s = view.s, fl = o.plain ? 'none' : room.floor, soft = o.soft !== false; ctx.save(); ctx.translate(view.x, view.y); ctx.scale(s, s); shell(ctx, room.poly, s, dpr, pal, soft); floor(ctx, room.poly, fl, s, pal); if (!o.plain) paint(ctx, room.poly, s, dpr, pal);
+  const pal = palette(room.style, o.dark), dpr = o.dpr || 1, ws = walls(room.poly), s = view.s, fl = o.plain ? 'none' : room.floor, soft = o.soft !== false, part = o.part || 0; ctx.save(); ctx.translate(view.x, view.y); ctx.scale(s, s); if (part < 2) shell(ctx, room.poly, s, dpr, pal, soft); if (part % 2 === 0) { floor(ctx, room.poly, fl, s, pal); if (!o.plain) paint(ctx, room.poly, s, dpr, pal); } if (part && part < 3) { ctx.restore(); return; }
   for (const q of room.openings) if (ws[q.wall]) opening(ctx, ws[q.wall], q, s, pal, { floor: fl });
   for (const it of order(room.items)) if (o.skip !== it.id) placed(ctx, it, () => { if (soft) shadow(ctx, it, s, dpr, pal); piece(ctx, tuck(room, it), s, pal); }); ctx.restore();
 }

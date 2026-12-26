@@ -9,6 +9,8 @@ export const feet = cm => { const n = Math.round(cm / 2.54); return Math.floor(n
 /* 136 becomes 4′ 5″ and 20 becomes 8″. The free way is rounded down and what is missing is rounded up, so that no number promises more than there is */
 export const inches = (cm, way = Math.round) => { const n = Math.max(0, way(cm / 2.54 + (way === Math.floor ? 1e-6 : way === Math.ceil ? -1e-6 : 0))); return n < 12 ? n + '″' : Math.floor(n / 12) + '′ ' + n % 12 + '″'; };
 /* cm² as square feet */
+/* the short number on a tape: 156, or 5′ 1″ */
+export const mark = (cm, way) => U === 'ft' ? inches(cm, way) : String((way || Math.round)(cm));
 export const squareFeet = a => Math.round(a / 929.0304);
 
 /* What a person means by 13'9", 13 ft 9 in, 13 9, 13.9, 139, 13.75, 84 in. Returns centimetres, or null when the text is not about feet or inches.

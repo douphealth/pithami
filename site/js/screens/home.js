@@ -6,7 +6,7 @@ import { unpack } from '../share-code.js';
 import { scene, tape, person, palette, T } from '../draw.js';
 import { $, h, add, btn } from '../dom.js';
 import { HOME } from '../demo-home.js';
-import { stage, unstage, put, roads, typeName, len } from '../start-kit.js';
+import { stage, unstage, put, roads, shot, typeName, len } from '../start-kit.js';
 
 /* the part of the home that is shown, in cm: x, y, width, height. The picture in index.html that stands there before the script has the same */
 const BOX = [-30, -86, 974, 1030], CORRIDOR = 499, SPEED = 235;
@@ -46,7 +46,7 @@ function start(A, el) {
   A.head({ word: t('st_h'), sub: t('st_s') }); const B = stage('st-first', () => { still(A, B); frame(A, B, performance.now()); });
   add(B.over, HOME.map(q => { const n = t(q.type === 'bath' || q.type === 'kids' ? 'st_t_' + q.type : 'st_n_' + q.type), b = h('button', { type: 'button', cls: 'st-rm', 'data-type': q.type, 'aria-label': t('st_see', { room: typeName(q.type) }), on: { pointerdown: ahead, click: () => { b.classList.add('busy'); A.readyFor = { home: q.type }; A.go('ready'); } } }, h('span', null, n)); return b; }));
   if (!tour) { tour = makeTour(); tour.born = performance.now(); } still(A, B); frame(A, B, performance.now()); run(A, B);
-  const fit = h('button', { type: 'button', cls: 'b main st-fit', id: 'b-fit', on: { click: () => { A.go('size'); $('#len').focus(); } } }, h('span', null, t('st_fit')), h('small', null, t('st_fitMore'))); add(el, fit, roads(A));
+  const fit = h('button', { type: 'button', cls: 'b main st-fit', id: 'b-fit', on: { click: () => { A.go('size'); $('#len').focus(); } } }, h('span', null, t('st_fit')), h('small', null, t('st_fitMore'))); add(el, h('div', { cls: 'st-two' }, shot(A), fit), roads(A));
 }
 /* the finger is on a room: its files are asked for before it lifts */
 let asked = false; const ahead = () => { if (!asked) { asked = true; import('./ready.js').then(m => m.warm()).catch(() => { asked = false; }); } };
@@ -56,10 +56,10 @@ export default {
   draw(A, el) {
     const first = $('#start'); if (first) first.remove(); cancelAnimationFrame(raf); if (!S.rooms.some(touched)) { if (board) board.shown = false; start(A, el); return; }
     if (!touched(S.room)) openRoom(S.rooms.find(touched).id); /* the buttons are there at once and stay; the drawing and the small buttons follow with their file */
-    const four = h('div', { cls: 'st-acts' }); add(el, btn(t('goOn', { name: nameOf(S.room) }), () => A.go(S.room.items.length || !S.room.guess.door ? 'answer' : 'size'), 'main'), four, roads(A)); if (board) { board.shown = true; board.draw(A, four); return; }
-    A.head({ word: t('st_home'), sub: '\u00a0' }); const turn = A.turn; fetchBoard().then(() => { if (S.screen === 'home' && four.isConnected && turn === A.turn) { board.shown = true; board.draw(A, four); } }).catch(e => { own = null; A.lost(e); });
+    const four = h('div', { cls: 'st-acts' }); add(el, btn(t('goOn', { name: nameOf(S.room) }), () => A.go(S.room.items.length || !S.room.guess.door ? 'answer' : 'size'), 'main'), four, shot(A, true), roads(A)); if (board) { board.shown = true; board.draw(A, four); return; }
+    A.head({ word: t(A.asked ? 'myRooms' : 'st_home'), sub: '\u00a0' }); const turn = A.turn; fetchBoard().then(() => { if (S.screen === 'home' && four.isConnected && turn === A.turn) { board.shown = true; board.draw(A, four); } }).catch(e => { own = null; A.lost(e); });
   },
-  leave(A) { cancelAnimationFrame(raf); if (board && board.shown) { board.leave(A); board.shown = false; } unstage(); if (tour) tour.last = 0; },
+  leave(A) { cancelAnimationFrame(raf); A.asked = false; if (board && board.shown) { board.leave(A); board.shown = false; } unstage(); if (tour) tour.last = 0; },
   facts: () => ({ glow: null, places: [], hot: new Set(), pass: null, quiet: true }),
   on: { grab() { }, pick() { }, open() { }, wall() { }, live() { }, drop() { }, slide() { }, place() { }, gap() { } }
 };

@@ -1,8 +1,10 @@
 /* The drawing on the screen and the fingers on it.
    What is touched is decided once, when the finger goes down; from 6 px on the thing moves one to one with the finger. */
+import { mark } from './units.js';
 import { walls, onWall, bounds, corners, toLocal, dist, clamp, nearest, turn } from './geom.js';
 import { parts, flat, KINDS, make } from './catalog.js';
 import { leaves, gaps, snap, blocked, pushIn, addOpening, moveOpening } from './fit.js';
+import { pushWall } from './push.js';
 import { tint } from './look-plan.js';
 import { palette, shell, floor, paint, opening, piece, tuck, shadow, placed, outline, trace, tape, tapeCase, wallTapes, person, order, T } from './draw.js';
 import { metres, t } from './words.js';
@@ -31,7 +33,7 @@ export class Plan {
     this.o = { room: null, mode: 'room', sel: null, glow: null, places: [], hot: new Set(), pass: null, dark: false, calm: false, dim: true };
     this.pose = new Map(); this.poly = null; this.v = null; this.goal = null; this.z = { k: 1, x: 0, y: 0 }; this.P = new Map(); this.g = null; this.t = {}; this.kA = this.kB = ''; this.labels = []; this.born = now(); this.speed = [];
     const ev = { pointerdown: 'down', pointermove: 'move', pointerup: 'up', pointercancel: 'cancel', wheel: 'wheel' }; for (const k in ev) cv.addEventListener(k, e => { try { this[ev[k]](e); } catch (x) { this.g = null; this.P.clear(); on.trouble(x); } }, k === 'wheel' ? { passive: false } : undefined);
-    for (const k of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu']) cv.addEventListener(k, e => { if (e.cancelable && k !== 'touchstart') e.preventDefault(); }, { passive: false });
+    for (const k of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'contextmenu']) cv.addEventListener(k, e => { if (e.cancelable && k !== 'touchstart') e.preventDefault(); }, { passive: false });
     cv.addEventListener('mousedown', e => { e.preventDefault(); }); // or the browser takes the cursor out of the box that a tap has just opened
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.fit()).observe(cv.parentElement); addEventListener('resize', () => this.fit()); this.fit();
   }
@@ -98,14 +100,14 @@ export class Plan {
     const p = this.P.get(g.id); if (!p) return; g.x = p.x; g.y = p.y; if (!g.live) { if (Math.hypot(g.x - g.x0, g.y - g.y0) < START && g.hit.k !== 'spot') return; if (!this.begin()) return; } const dx = (g.x - g.x0) / this.v.s, dy = (g.y - g.y0) / this.v.s, R = this.o.room;
     if (g.hit.k === 'item') {
       const it = R.items.find(i => i.id === g.hit.id); if (!it) return; const up = g.lift ? g.lift * clamp((now() - g.t1) / 140, 0, 1) / this.v.s : 0; if (up && now() - g.t1 < 150) this.moved = true; const b = bounds(R.poly), n = snap(R, it.id, clamp(g.ox + dx, b[0], b[2]), clamp(g.oy + dy - up, b[1], b[3]), Math.min(12, 12 / this.v.s)), key = n.to.join(); if (key !== g.to && n.to.length && key.length > (g.to || '').length) buzz(6); g.to = key; it.x = n.x; it.y = n.y; it.r = n.r; this.after(it);
-    } else if (g.hit.k === 'wall') { const w = g.w, k = Math.round(dx * w.n[0] + dy * w.n[1]), P = g.poly.map(p => p.slice()), n = P.length; for (const j of [w.i, (w.i + 1) % n]) { P[j][0] += w.n[0] * k; P[j][1] += w.n[1] * k; } this.on.pull(P, w.i); }
+    } else if (g.hit.k === 'wall') { const w = g.w; this.on.pull(pushWall(g.poly, w.i, Math.round(dx * w.n[0] + dy * w.n[1])), w.i); }
     else if (g.hit.k === 'open') { const [x, y] = this.cm(g.x, g.y), was = R.openings.find(o => o.id === g.hit.id), r = moveOpening(g.room, g.hit.id, x, y), o = r.openings.find(q => q.id === g.hit.id); if (o && was && o.wall !== was.wall) buzz(8); this.on.slide(r); }
     else if (g.hit.k === 'spot') this.ghost(g.x, g.y);
     else if (g.hit.k === 'floor' || g.hit.k === 'place' || g.hit.k === 'dim') { if (this.z.k > 1) { this.z.x = g.zx + g.x - g.x0; this.z.y = g.zy + g.y - g.y0; this.goal = this.v = this.fitted(bounds(R.poly)); } }
   }
   begin() {
     const g = this.g, h = g.hit, R = this.o.room; if (h.k === 'item') { const it = R.items.find(i => i.id === h.id); if (!it) return false; if (it.lock) { this.on.locked(it.id); g.hit = { k: 'none' }; return false; } this.on.grab(it.id); g.ox = it.x; g.oy = it.y; const half = Math.min(it.w, it.d) * this.v.s / 2; g.lift = g.touch && half < 30 ? 58 - half : 0; g.t1 = now(); this.touched = it.id; g.hold = true; }
-    else if (h.k === 'wall') { this.on.grab(null); g.w = walls(R.poly)[h.i]; g.poly = R.poly.map(p => p.slice()); g.hold = true; } else if (h.k === 'open') { if (this.o.mode === 'room' && this.o.sel !== h.id) { g.hit = { k: 'floor' }; g.zx = this.z.x; g.zy = this.z.y; g.live = true; return true; } this.on.grab(null); g.room = JSON.parse(JSON.stringify(R)); g.hold = true; } else if (h.k === 'none') return false; g.zx = this.z.x; g.zy = this.z.y; g.live = true; buzz(4); return true;
+    else if (h.k === 'wall') { this.on.grab(null); g.w = walls(R.poly)[h.i]; g.poly = R.poly.map(p => p.slice()); g.hold = true; } else if (h.k === 'open') { if (this.o.mode === 'room' && this.o.open !== h.id) { g.hit = { k: 'floor' }; g.zx = this.z.x; g.zy = this.z.y; g.live = true; return true; } this.on.grab(null); g.room = JSON.parse(JSON.stringify(R)); g.hold = true; } else if (h.k === 'none') return false; g.zx = this.z.x; g.zy = this.z.y; g.live = true; buzz(4); return true;
   }
   after(it) { this.touched = it.id; const b = blocked(this.o.room, it); this.o.hot = new Set(b.length ? [it.id, ...b.map(q => q.door || q.with)] : []); this.on.live(it, b); }
   up(e) {
@@ -182,13 +184,13 @@ export class Plan {
   cue(c, ws, n, pal) { const u = 1; c.save(); c.lineCap = 'round'; c.strokeStyle = this.o.dark ? '#17332F' : '#FFFFFF'; c.lineWidth = 2.4 * u; c.setLineDash([1, 9]); c.lineDashOffset = this.calm ? 0 : -(n / 45) % 10; c.globalAlpha = 0.85; const R = this.o.room; for (const w of ws) { let at = 0; const free = R.openings.filter(o => o.wall === w.i).sort((a, b) => a.at - b.at); for (const o of [...free, { at: w.len, w: 0 }]) { if (o.at - at > 16) { const a = this.px(onWall(w, at + 7, -T / 2)), b = this.px(onWall(w, o.at - 7, -T / 2)); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } at = o.at + o.w; } } c.restore(); if (!this.calm) this.ask(); }
   /* four live distances around the chosen piece */
   around(c, it, g) {
-    const G = gaps(this.o.room, it.id); this.labels = []; if (!G) return; const f = g && g.live && g.touch && g.hit.k === 'item' ? [g.x, g.y] : null; for (const k of ['n', 'e', 's', 'w']) { const q = G[k]; if (!q || q.cm < 1) continue; const a = this.px(q.a), b = this.px(q.b), txt = String(Math.round(q.cm)), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], under = f && dist(mid, f) < 44; const R = tape(c, a, b, under ? '' : txt, { thick: 18, size: 16, px: this.v.s, dpr: this.dpr, stop: true, away: k === 'e' || k === 's' ? -1 : 1 }); if (under) { const y = Math.max(16, f[1] - 74), x = clamp(f[0], 30, this.W - 30); tape(c, [x - 24, y], [x + 24, y], txt, { thick: 24, size: 20, px: 0.5, dpr: this.dpr, stop: true }); } else if (R) this.labels.push({ ...R, side: k, cm: q.cm }); }
+    const G = gaps(this.o.room, it.id); this.labels = []; if (!G) return; const f = g && g.live && g.touch && g.hit.k === 'item' ? [g.x, g.y] : null; for (const k of ['n', 'e', 's', 'w']) { const q = G[k]; if (!q || q.cm < 1) continue; const a = this.px(q.a), b = this.px(q.b), txt = mark(q.cm), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], under = f && dist(mid, f) < 44; const R = tape(c, a, b, under ? '' : txt, { thick: 18, size: 16, px: this.v.s, dpr: this.dpr, stop: true, away: k === 'e' || k === 's' ? -1 : 1 }); if (under) { const y = Math.max(16, f[1] - 74), x = clamp(f[0], 30, this.W - 30); tape(c, [x - 24, y], [x + 24, y], txt, { thick: 24, size: 20, px: 0.5, dpr: this.dpr, stop: true }); } else if (R) this.labels.push({ ...R, side: k, cm: q.cm }); }
   }
   stroll(c, n, pal) {
     const p = this.stride(n), w = this.w, s = this.v.s; c.save(); this.room(c); c.fillStyle = pal.ink; for (let d = 16, k = 0; d < p.s - 14; d += 27, k++) { const i = w.L.findIndex(v => v >= d); if (i < 1) continue; const a = w.p[i - 1], b = w.p[i], an = Math.atan2(b[1] - a[1], b[0] - a[0]), e = k % 2 ? 6 : -6; c.globalAlpha = 0.17; c.beginPath(); c.ellipse(a[0] - Math.sin(an) * e, a[1] + Math.cos(an) * e, 7.5, 3.2, an, 0, 7); c.fill(); } c.restore();
     c.save(); this.room(c); person(c, p.x, p.y, p.face, p.rest ? 0 : p.step, p.side, s, this.dpr, pal); c.restore(); if (!p.rest) this.ask();
     const said = this.o.pass && this.o.pass.ab.map(q => this.px(q)), near = said && this.labels.some(l => dist([l.x, l.y], [(said[0][0] + said[1][0]) / 2, (said[0][1] + said[1][1]) / 2]) < 52 || Math.abs(l.cm - this.o.pass.cm) < 2); // never two tapes on top of each other
-    if (said && !near && (w.said || p.rest || this.calm)) { const [a, b] = this.o.pass.ab, cm = this.o.pass.cm; tape(c, this.px(a), this.px(b), this.o.pass.say || String(Math.floor(cm + 0.05)), { thick: 20, size: 18, px: s, dpr: this.dpr, stop: true, plate: cm < 60 ? '#C9301A' : cm < 75 ? '#B25C00' : null }); }
+    if (said && !near && (w.said || p.rest || this.calm)) { const [a, b] = this.o.pass.ab, cm = this.o.pass.cm; tape(c, this.px(a), this.px(b), this.o.pass.say || mark(cm + 0.05, Math.floor), { thick: 20, size: 18, px: s, dpr: this.dpr, stop: true, plate: cm < 60 ? '#C9301A' : cm < 75 ? '#B25C00' : null }); }
   }
   /* first screen: the person stands in the middle, so that the size means something */
   greet(c, n, pal) {

@@ -1,5 +1,6 @@
 /* The room itself: floor, walls with real holes for doors and windows, frames, curtains, radiators, a picture over the sofa or bed,
-   and a little of the hall behind each door. Walls fade away when they stand between you and the room; a low edge stays so the plan can still be read. */
+   and a little of the hall behind each door. Walls fade away when they stand between you and the room; a low edge stays so the plan can still be read.
+   room.low: walls cut at room.h, doors and windows are open at the cut (the whole home from above). */
 import { Mesh, S } from './mesh.js';
 import { lampsOf } from './light.js';
 import { walls, onWall, facing, triangulate, clamp, isWindow, parts, toLocal, overlap, FLAT, roleOf, topOf, RAD } from './base.js';
@@ -17,7 +18,7 @@ export function roomMeshes(room, deco) {
   const O = ws.map((w, i) => { const a = ws[(i + n - 1) % n], d = 1 + a.n[0] * w.n[0] + a.n[1] * w.n[1]; return Math.abs(d) < 0.05 ? onWall(w, 0, -T) : [w.a[0] - (a.n[0] + w.n[0]) * T / d, w.a[1] - (a.n[1] + w.n[1]) * T / d]; });
   const base = new Mesh(), hall = new Mesh(); // the slab under it all; what one sees through the doors
   ws.forEach((w, i) => {
-    const op = room.openings.filter(o => o.wall === i).map(o => ({ o, a: o.at, b: o.at + o.w, lo: o.sill, hi: Math.min(H - 2, o.sill + o.h) })).sort((p, q) => p.a - q.a), N = [w.n[0], 0, w.n[1]], B = [-w.n[0], 0, -w.n[1]], tp = [w.t[0], 0, w.t[1]], tm = [-w.t[0], 0, -w.t[1]];
+    const op = room.openings.filter(o => o.wall === i).map(o => ({ o, a: o.at, b: o.at + o.w, lo: o.sill, hi: Math.min(room.low ? H : H - 2, o.sill + o.h) })).sort((p, q) => p.a - q.a), N = [w.n[0], 0, w.n[1]], B = [-w.n[0], 0, -w.n[1]], tp = [w.t[0], 0, w.t[1]], tm = [-w.t[0], 0, -w.t[1]];
     const P = (s, y, k = 0) => { const q = onWall(w, s, -k); return [q[0], y, q[1]]; }, R = (s, y, k = 0) => { const q = k && s < 0.05 ? O[i] : k && s > w.len - 0.05 ? O[(i + 1) % n] : onWall(w, s, -k); return [q[0], y, q[1]]; };
     const piece = (m, a, b, y0, y1, top = y1 >= H - 0.1, Q = P) => { if (b - a < 0.05 || y1 - y0 < 0.05) return; m.quad(Q(a, y0), Q(b, y0), Q(b, y1), Q(a, y1), N, S.wall); m.quad(Q(b, y0, T), Q(a, y0, T), Q(a, y1, T), Q(b, y1, T), B, S.trim); if (top) m.quad(Q(a, y1), Q(b, y1), Q(b, y1, T), Q(a, y1, T), [0, 1, 0], S.cut); };
     const m = new Mesh(), rim = new Mesh(), post = new Mesh(); let s = 0; for (const k of op) { k.a = Math.max(k.a, s); piece(m, s, k.a, 0, H); piece(m, k.a, k.b, 0, k.lo); piece(m, k.a, k.b, k.hi, H); s = k.b; } piece(m, s, w.len, 0, H);
@@ -28,7 +29,7 @@ export function roomMeshes(room, deco) {
     base.quad(R(0, 0, T), R(w.len, 0, T), R(w.len, -9, T), R(0, -9, T), B, S.cut); for (const k of op) if (k.lo < 8) base.quad(P(k.a, 0), P(k.b, 0), P(k.b, 0, T), P(k.a, 0, T), [0, 1, 0], S.trim);
     const gl = new Mesh(); for (const { o, a, b, lo, hi } of op) {
       m.quad(P(a, lo), P(a, lo, T), P(a, hi, T), P(a, hi), tp, S.trim); m.quad(P(b, lo), P(b, hi), P(b, hi, T), P(b, lo, T), tm, S.trim); m.quad(P(b, hi), P(a, hi), P(a, hi, T), P(b, hi, T), [0, -1, 0], S.trim); if (lo > 0) m.quad(P(a, lo), P(b, lo), P(b, lo, T), P(a, lo, T), [0, 1, 0], S.trim);
-      if (isWindow(o)) pane(m, gl, w, a, b, lo, hi, o); else { doorway(m, w, a, b, hi, o); behind(hall, w, a - 60, b + 60, H, [N, tp, tm]); }
+      if (isWindow(o)) pane(m, gl, w, a, b, lo, hi, o); else { doorway(m, w, a, b, hi, o, room.low); if (!room.low) behind(hall, w, a - 60, b + 60, H, [N, tp, tm]); }
     }
     for (const f of room.fixed || []) if (f.wall === i && f.kind === 'radiator') radiator(m, w, f);
     if (deco) hang(m, w, i, deco, H); out.walls.push({ n: w.n, len: w.len, mesh: m.done(), edge: rim.done(), post: post.s.length ? post.done() : null, glass: gl.s.length ? gl.done() : null });
@@ -46,10 +47,10 @@ function pane(m, gl, w, a, b, lo, hi, o) {
   for (let i = 1; i < n; i++) { const x = a + (b - a) * i / n; bar(m, w, x - 4, x + 4, lo, hi, z - 2.5, z + 2.5, S.trim, { r: 0.7 }); } const hx = n > 1 ? a + (b - a) / n : b - 2.5, hy = lo + (o.kind === 'window' ? (hi - lo) * 0.5 : Math.min(105, (hi - lo) * 0.5)); bar(m, w, hx - 1.2, hx + 1.2, hy - 3, hy + 3, z + 2, z + 4, S.steel, { r: 0.6 }); bar(m, w, hx - 0.9, hx + 0.9, hy - 11, hy + 1, z + 4, z + 6, S.steel, { r: 0.8 });
   if (o.kind === 'window') bar(m, w, a - 5, b + 5, lo - 2.6, lo + 0.4, -2, 8, S.trim, { r: 0.9 }); bar(gl, w, a + f, b - f, lo + f, hi - f, z - 0.4, z + 0.4, S.glass, { r: 0 });
 }
-function doorway(m, w, a, b, hi, o) {
-  for (const [x0, x1, y0, y1] of [[a - 6, a, 0, hi + 6], [b, b + 6, 0, hi + 6], [a, b, hi, hi + 6]]) bar(m, w, x0, x1, y0, y1, 0, 1.8, S.trim); if (o.kind === 'opening') return;
+function doorway(m, w, a, b, hi, o, low) {
+  if (!low) for (const [x0, x1, y0, y1] of [[a - 6, a, 0, hi + 6], [b, b + 6, 0, hi + 6], [a, b, hi, hi + 6]]) bar(m, w, x0, x1, y0, y1, 0, 1.8, S.trim); if (o.kind === 'opening') return;
   const W = b - a, s = o.hinge === 'b' ? -1 : 1, inn = o.swing !== 'out';
-  along(m, w, s > 0 ? a : b, 0.6, inn ? 0 : -T, () => { m.box(s * W / 2, 0, inn ? -2 : 2, W - 0.6, hi - 1, 4, S.door, { r: 0.4 }); for (const [y, h] of [[12, (hi - 40) * 0.42], [24 + (hi - 40) * 0.42, (hi - 40) * 0.52]]) for (const f of [2.1, -2.1]) m.box(s * W / 2, y, (inn ? -2 : 2) + f, W - 26, h, 0.8, S.door, { r: 0.3 }); for (const f of [1, -1]) { m.box(s * (W - 9), 98, (inn ? -2 : 2) + f * 4, 2, 2, 5, S.metal, { r: 0.7 }); m.box(s * (W - 14), 98, (inn ? -2 : 2) + f * 6, 12, 1.8, 1.8, S.metal, { r: 0.8 }); } }, (inn ? -72 : 72) * s);
+  along(m, w, s > 0 ? a : b, 0.6, inn ? 0 : -T, () => { m.box(s * W / 2, 0, inn ? -2 : 2, W - 0.6, hi - 1, 4, S.door, { r: 0.4 }); for (const [y, h] of [[12, (hi - 40) * 0.42], [24 + (hi - 40) * 0.42, (hi - 40) * 0.52]]) for (const f of [2.1, -2.1]) m.box(s * W / 2, y, (inn ? -2 : 2) + f, W - 26, h, 0.8, S.door, { r: 0.3 }); if (hi > 110) for (const f of [1, -1]) { m.box(s * (W - 9), 98, (inn ? -2 : 2) + f * 4, 2, 2, 5, S.metal, { r: 0.7 }); m.box(s * (W - 14), 98, (inn ? -2 : 2) + f * 6, 12, 1.8, 1.8, S.metal, { r: 0.8 }); } }, (inn ? -72 : 72) * s);
 }
 /* cloth in folds: closed, a few millimetres thick */
 function curtain(m, w, a, b, y0, y1, k) {

@@ -5,7 +5,11 @@
   "scripts": {
     "stamp": "node test/stamp.mjs",
     "test": "node test/stamp.mjs --check && node test/reliability.mjs",
-    "test:browser": "node test/reliability-browser.cjs"
+    "test:browser": "node test/reliability-browser.cjs",
+    "test:routes": "node test/routes-browser.cjs",
+    "test:upgrade": "node test/upgrade-production.cjs"
   },
-  "devDependencies": { "playwright": "^1.55.1" }
+  "devDependencies": {
+    "playwright": "^1.55.1"
+  }
 }

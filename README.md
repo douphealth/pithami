@@ -17,12 +17,16 @@ npm ci
 npx playwright install chromium
 npm test
 npm run test:browser
+npm run test:routes
+npm run test:upgrade
 node test/serve.mjs
 ```
 
 Open [the English planner](http://127.0.0.1:8886/en/) or [the Greek planner](http://127.0.0.1:8886/el/). After changing the app, run `npm run stamp` before testing. Edit `test/site-pages.mjs` and `test/shell.html` to change generated pages. Commit the generated HTML, sitemap and service worker together. The stamp tool also verifies the hashes of all eleven on-demand payloads.
 
 The browser suite uses its own loopback server and generated image fixtures. It tests a phone-sized touch viewport, desktop, screen-reader status text, room editing, cartons, photo recognition failure, consent, real model loading, PDF pagination, offline WebGL and a corrupt update followed by a valid one. It does not evaluate physical sensor accuracy or a screen reader's speech output.
+
+The routes test follows the keyboard-accessible link on every Greek and English guide at mobile and desktop widths. It checks the destination, headings, language, announcements, duplicate identifiers and page width. The upgrade test starts with all 197 verified assets from commit `d1ef4a1`, saves a room in the old app and activates the candidate through the old update prompt. It then verifies the saved room and door in a fresh offline tab. Run it from a full clone or point `PITHAMI_BASE` at the backup's `site/` directory. A mismatched backup stops the test before any script is served.
 
 Additional geometry checks run from the project root.
 

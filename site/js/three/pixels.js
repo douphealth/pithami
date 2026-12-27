@@ -13,10 +13,16 @@ export function exif(buf) {
   } catch (x) { /* short file */ } if (!(o.f35 > 8 && o.f35 < 400)) o.f35 = 0; return o;
 }
 
+/* a photo of many dots is made small beside the page: 50 million dots in one go hold everything up for two seconds. null: the browser cannot, or turns it another way than the picture itself → the plain way */
+async function ahead(file, img, max, x) {
+  if (typeof createImageBitmap !== 'function') return null; const w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k); if (x.turn > 1 && !CSS.supports('image-orientation', 'from-image')) return null; let b = null;
+  try { b = await createImageBitmap(file, { imageOrientation: 'from-image', resizeWidth: W, resizeHeight: H, resizeQuality: 'high' }); if (b.width !== W || b.height !== H || x.turn >= 5 && x.w && x.w !== x.h && !(w === x.h && h === x.w)) return null; const c = el('canvas', '', { width: W, height: H }); c.getContext('2d', { willReadFrequently: true }).drawImage(b, 0, 0); return { canvas: c, f35: x.f35, full: [w, h] }; } catch { return null; } finally { if (b) b.close(); }
+}
+
 /* a file → { canvas (at most max dots long, upright), f35 } */
 export async function load(file, max = 2000) {
   const x = exif(await file.slice(0, 262144).arrayBuffer()), url = URL.createObjectURL(file), img = new Image(); try {
-    img.src = url; await img.decode(); let w = img.naturalWidth, h = img.naturalHeight; if (!w || !h) throw new Error('empty'); const swap = x.turn >= 5, self = CSS.supports('image-orientation', 'from-image'), done = swap && x.w && x.w !== x.h ? w === x.h && h === x.w : self, turn = done ? 1 : x.turn; if (turn >= 5) [w, h] = [h, w];
+    img.src = url; await img.decode(); const big = img.naturalWidth * img.naturalHeight > 5e6 && await ahead(file, img, max, x); if (big) return big; let w = img.naturalWidth, h = img.naturalHeight; if (!w || !h) throw new Error('empty'); const swap = x.turn >= 5, self = CSS.supports('image-orientation', 'from-image'), done = swap && x.w && x.w !== x.h ? w === x.h && h === x.w : self, turn = done ? 1 : x.turn; if (turn >= 5) [w, h] = [h, w];
     const k = Math.min(1, max / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k), c = el('canvas', '', { width: W, height: H }), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; const T = { 2: [-1, 0, 0, 1, W, 0], 3: [-1, 0, 0, -1, W, H], 4: [1, 0, 0, -1, 0, H], 5: [0, 1, 1, 0, 0, 0], 6: [0, 1, -1, 0, W, 0], 7: [0, -1, -1, 0, W, H], 8: [0, -1, 1, 0, 0, H] }[turn]; if (T) g.setTransform(...T); g.drawImage(img, 0, 0, turn >= 5 ? H : W, turn >= 5 ? W : H); g.setTransform(1, 0, 0, 1, 0, 0); return { canvas: c, f35: x.f35, full: [w, h] };
   } finally { URL.revokeObjectURL(url); }
 }

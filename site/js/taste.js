@@ -62,6 +62,8 @@ export function squeeze(sc, items, it) {
 }
 /* the free strips beside a bed */
 export const strips = (b, u = 60) => [1, -1].map(s => { const y0 = Math.min(b.d / 2 - 20, 50 - b.d / 2), c = toWorld(b, s * (b.w / 2 + u / 2), (y0 + b.d / 2) / 2); return { x: c[0], y: c[1], w: u, d: b.d / 2 - y0, r: b.r }; });
+/* what must be free on each side of a bed, as a choice of places: a wide bed along its whole side; into a narrow one one gets anywhere along it, 90 cm are enough */
+export const beside = b => b.w >= 120 ? strips(b).map(z => [z]) : [1, -1].map(s => [-1, 0, 1].map(k => { const c = toWorld(b, s * (b.w / 2 + 30), k * (b.d / 2 - 45)); return { x: c[0], y: c[1], w: 60, d: 90, r: b.r }; }));
 
 /* places worth trying for a piece, given what already stands */
 export function spots(sc, items, it) {

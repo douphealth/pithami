@@ -1,6 +1,6 @@
 /* The screen "look": how the room will look and feel. Four parts: colours, light through the day, standing inside, the picture.
    Loaded when somebody opens it. The 3D stays while one goes from part to part; every change can be undone like all others. */
-import { S, mark, nameOf } from '../store.js';
+import { S, mark, nameOf, plain } from '../store.js';
 import { t, thing, metres, one, lang, addWords } from '../words.js';
 import { $, h, add, btn, icon, say, sheet, shut } from '../dom.js';
 import { cleanLook, colour } from '../look-room.js';
@@ -166,10 +166,10 @@ const oldest = () => { const b = base(), now = JSON.stringify([colours(S.room), 
 function sheetOf(form, small) {
   const b = bounds(S.room.poly), l = S.room.look || {}, r = S.room, st = styleOf(r), it = big().filter(i => i.c && !isRug(i))[0], L = [];
   const is = (a, b) => a + ': ' + low(b); L.push(l.w ? { c: l.w, n: is(t('walls'), nameIn(l.w, PAINTS, 'cw_')) } : { c: st.accent, n: is(t('lo_set'), setName()) }, { c: floorOf(r)[0], n: is(t('floor'), floorName(r.floor)) }); if (it) L.push({ c: it.c, n: is(thing(it.kind), nameIn(it.c, soft(it) ? CLOTHS : WOODS, soft(it) ? 'cf_' : 'cv_')) }); const bx = metres(b[2] - b[0]) + ' × ' + metres(b[3] - b[1]) + ' ' + t('m');
-  return { form, title: nameOf(r), left: bx, small: t('m') ? one(areaOf(r)) + ' ' + (lang() === 'el' ? 'τ.μ.' : 'm²') : '', mark: t('brand'), samples: L, words: [t('before'), t('after')], before: form === 'pair' ? oldest() : null, flat: !V || V.flat, ...(small ? { w: form === 'wide' ? 600 : 420, passes: 8, limit: 1500, canvas: true } : {}) };
+  return { form, title: nameOf(r), left: bx, small: t('m') ? one(areaOf(r)) + ' ' + (lang() === 'el' ? 'τ.μ.' : 'm²') : '', mark: plain() ? '' : t('brand'), samples: L, words: [t('before'), t('after')], before: form === 'pair' ? oldest() : null, flat: !V || V.flat, ...(small ? { w: form === 'wide' ? 600 : 420, passes: 8, limit: 1500, canvas: true } : {}) };
 }
 async function make(form) {
-  if (form === 'pair' && !oldest()) { say(t('lo_noChange'), null, 6000); return; } say(t('making'), null, 30000); await new Promise(r => setTimeout(r, 60)); try { const o = sheetOf(form); if (!best && V && !V.flat && form !== 'pair') o.stage = V; const b = await shot(S.room, o); say(t('making'), null, 1); send(b, `pithami-${form}.jpg`, 'sendPic'); } catch (e) { A.lost(e); }
+  if (form === 'pair' && !oldest()) { say(t('lo_noChange'), null, 6000); return; } say(t('making'), null, 30000); await new Promise(r => setTimeout(r, 60)); try { const o = sheetOf(form); if (!best && V && !V.flat && form !== 'pair') o.stage = V; const b = await shot(S.room, o); say(t('making'), null, 1); send(b, `pithami-${form}.jpg`, 'sendPic', () => make(form)); } catch (e) { A.lost(e); }
 }
 async function tour() { say(t('making'), null, 30000); try { const m = await import('../film.js'), s = h('div', { cls: 'lo-film' }); say('', null, 1); const w = sheet(t('lo_film'), s, { cls: 'tall' }), ctl = new AbortController(), o = sheetOf('tall'); let b = null; const root = $('#sheet'), gone = new MutationObserver(() => { if (!s.isConnected) ctl.abort(); }); gone.observe(root, { childList: true, subtree: true }); try { b = await m.tour(S.room, { el: s, calm: A.calm, signal: ctl.signal, title: o.title, left: o.left, mark: o.mark, where: place(), month, making: t('lo_making') }); } finally { gone.disconnect(); } if (!b) return; w.shut(); send(b, /^video\/mp4/.test(b.type) ? 'pithami.mp4' : /^video/.test(b.type) ? 'pithami.webm' : 'pithami.jpg', 'filmShort'); } catch (e) { if (e && e.name === 'AbortError') return; A.lost(e); } }
 function picturePart(el) {

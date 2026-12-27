@@ -1,0 +1,19 @@
+/* The screen "a better arrangement" (js/screens/plans.js), and its button on the page after a photo. Colours come from app.css */
+[data-screen="plans"] #panel { max-height: min(56vh, 56dvh); }
+.pl-ba { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
+.pl-seg { display: grid; grid-auto-flow: column; padding: 3px; border-radius: 11px; background: var(--soft); }
+.pl-seg button { min-height: 44px; min-width: 60px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 600 1.05rem/1.1 var(--num); justify-content: center; text-align: center; cursor: pointer; }
+.pl-seg button[aria-pressed="true"] { background: var(--ink); color: var(--on); } .pl-seg button:focus-visible { outline-offset: -3px; }
+.pl-ba input { -webkit-appearance: none; appearance: none; width: 100%; height: 48px; margin: 0; background: linear-gradient(var(--tape), var(--tape)) 50%/100% 12px no-repeat; touch-action: none; cursor: pointer; }
+.pl-ba input::-webkit-slider-thumb { -webkit-appearance: none; width: 44px; height: 44px; border-radius: 13px; border: 9px solid #17332F; background: #FFCE1F; box-shadow: 0 2px 8px rgba(18, 30, 28, .45); } .pl-ba input::-moz-range-thumb { width: 28px; height: 28px; border-radius: 13px; border: 9px solid #17332F; background: #FFCE1F; }
+@media (prefers-color-scheme: dark) { .pl-ba input::-webkit-slider-thumb { border-color: #E8F2EE; } .pl-ba input::-moz-range-thumb { border-color: #E8F2EE; } }
+.pl-num { display: flex; align-items: center; gap: 10px; margin: 8px 0 6px; } .pl-num .plate { flex: none; font-size: 1.6rem; white-space: nowrap; } .pl-num > span:last-child { min-width: 0; font: 600 1.05rem/1.2 var(--num); } .pl-num small { display: block; font: 500 .95rem/1.25 var(--txt); color: var(--quiet); }
+.pl-why { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; } .pl-why li { position: relative; padding-left: 18px; line-height: 1.32; } .pl-why li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 8px; height: 8px; border-radius: 2px; background: var(--tape); box-shadow: 0 0 0 1px var(--quiet); }
+.pl-but { margin: 6px 0 0; line-height: 1.32; font-weight: 600; } .pl-order { margin: 8px 0 0; line-height: 1.35; color: var(--quiet); } [data-screen="plans"] .hint { margin: 6px 0 0; }
+.pl-wait { display: flex; align-items: center; gap: 10px; margin: 16px 0; min-height: 44px; font-weight: 500; } .pl-wait i { width: 44px; height: 10px; flex: none; background: repeating-linear-gradient(90deg, var(--tick) 0 1.5px, transparent 1.5px 8px), var(--tape); animation: pl-run .8s linear infinite; } @keyframes pl-run { to { background-position: 8px 0, 0 0; } }
+@media (max-height: 700px) and (max-width: 559px) { [data-screen="plans"] #panel { max-height: 50vh; max-height: 50dvh; } [data-screen="plans"] #word { font-size: 1.35rem; } }
+@media (hover: hover) { .pl-seg button[aria-pressed="false"]:hover { background: var(--soft2); } }
+@media (max-width: 345px) { .pl-seg button { min-width: 50px; padding: 0 9px; font-size: 1rem; } .pl-num .plate { font-size: 1.35rem; } }
+@media (min-width: 560px) and (orientation: landscape), (min-width: 900px) { [data-screen="plans"] #panel { max-height: none; } }
+@media (prefers-reduced-motion: reduce) { .pl-wait i { animation: none; } }
+[data-screen="plans"] .foot { box-shadow: 0 14px 0 var(--g); }

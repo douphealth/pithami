@@ -1,3 +1,4 @@
+import {validModel} from './model-integrity.js';
 /* Finds furniture in a photo, on the device, in a worker of its own. Started by see.js only when there is a photo; nothing leaves the device.
    The net: RTMDet-Ins-tiny of OpenMMLab (Apache-2.0), 80 everyday things with their outlines, weights in 8 bits (see/net.bin, 6 MB; how it was made: test/see-make-net.mjs).
    The sums: the WebAssembly file of TensorFlow.js (Apache-2.0, see/engine.wasm, 0.4 MB) with XNNPACK, spoken to directly. No WebGL, no eval.
@@ -7,9 +8,24 @@ const HERE = new URL('../see/', import.meta.url), KEEP = 'see-pithami-1'; // the
 export const NAMES = { 13: 'bench', 56: 'chair', 57: 'couch', 58: 'plant', 59: 'bed', 60: 'table', 61: 'toilet', 62: 'tv', 63: 'laptop', 68: 'microwave', 69: 'oven', 71: 'sink', 72: 'fridge', 73: 'book', 75: 'vase' };
 
 /* one file: from the phone when it was fetched before, else from the site */
-async function file(name) {
-  let c = null; try { c = await caches.open(KEEP); const r = await c.match(name); if (r) return r; } catch { /* no store: private window */ }
-  const r = await fetch(new URL(name, HERE)); if (!r.ok) throw new Error(name + ' ' + r.status); if (c) try { for (const k of await caches.keys()) if (k.startsWith('see-pithami-') && k !== KEEP) await caches.delete(k); await c.put(name, r.clone()); } catch { /* full */ } return r;
+async function file(name, consent) {
+  const url = new URL(name,HERE).href;
+  const valid = async r => r?.ok && await validModel('see/'+name,await r.clone().arrayBuffer());
+  let cache;
+  try {
+    cache = await caches.open(KEEP);
+    // Migrate old worker-relative keys only after verifying the bytes.
+    const stored = await cache.match(url) || await cache.match(name);
+    if (await valid(stored)) {
+      if (!await cache.match(url)) await cache.put(url,stored.clone()).catch(()=>{});
+      return stored;
+    }
+  } catch {}
+  if (!consent) throw Error('net permission');
+  const response = await fetch(url);
+  if (!await valid(response)) throw Error('net integrity');
+  if (cache) await cache.put(url,response.clone()).catch(()=>{});
+  return response;
 }
 
 /* ---- the engine: memory, tensors, and the few kernels the net needs. A tensor is { id, p place in memory, h, w, c } ---- */
@@ -28,7 +44,7 @@ export async function engine(wasm) {
 
 /* ---- the net ---- */
 export async function net(files = {}) {
-  const [J, raw, wasm] = await Promise.all([files.json || file('net.json').then(r => r.json()), files.bin || file('net.bin').then(r => r.arrayBuffer()), files.wasm || file('engine.wasm').then(r => r.arrayBuffer())]);
+  const [J, raw, wasm] = await Promise.all([files.json || file('net.json',files.consent === true).then(r => r.json()), files.bin || file('net.bin',files.consent === true).then(r => r.arrayBuffer()), files.wasm || file('engine.wasm',files.consent === true).then(r => r.arrayBuffer())]);
   const E = await engine(wasm), { X } = E, q = new Int8Array(raw, 0, J.bytes), fl = new Float32Array(raw, J.floats), L = new Map(), last = new Map(), keep = new Set([...J.cls, ...J.reg, ...J.ker, J.feat]);
   J.steps.forEach((s, i) => { for (const x of s[0] === '|' ? s[1] : s[0] === '+' ? [s[1], s[2]] : [s[1]]) last.set(x, i); });
   /* the weights of one layer, made ready the first time; the engine packs its own copy, so ours is given back after the first use */
@@ -90,6 +106,6 @@ export function all(N, P, o = {}) {
 }
 
 /* ---- talking to the page ---- */
-let N = null, waits = null; const ready = () => N ? Promise.resolve(N) : (waits = waits || net().then(n => (N = n), e => { waits = null; throw e; }));
-export async function answer(name, a) { if (name === 'warm') { await ready(); return true; } if (name === 'look') { const n = await ready(), t = performance.now(), r = all(n, { data: a.data, w: a.w, h: a.h }, a); return { found: r, ms: Math.round(performance.now() - t), memory: n.bytes() }; } throw new Error(name); }
+let N = null, waits = null; const ready = consent => N ? Promise.resolve(N) : (waits = waits || net({consent}).then(n => (N = n), e => { waits = null; throw e; }));
+export async function answer(name, a) { if (name === 'warm') { await ready(a?.consent); return true; } if (name === 'look') { const n = await ready(a?.consent), t = performance.now(), r = all(n, { data: a.data, w: a.w, h: a.h }, a); return { found: r, ms: Math.round(performance.now() - t), memory: n.bytes() }; } throw new Error(name); }
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) { self.onmessage = async e => { const { id, name, args } = e.data; try { self.postMessage({ id, out: await answer(name, args) }); } catch (x) { self.postMessage({ id, error: String(x && x.message || x) }); } }; self.postMessage({ up: true }); }

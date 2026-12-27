@@ -25,7 +25,7 @@ export const A = {
     if (name === 'scan' && matchMedia('(pointer: coarse)').matches && !/[?&]dots\b/.test(location.search)) name = 'snap'; /* one way to measure with a phone, the short one; a computer still shows the code for the phone */
     const turn = A.turn = (A.turn || 0) + 1; if (!SC[name] && LATER[name]) { import(`./screens/${LATER[name]}.js`).then(m => Promise.resolve(m.ready).then(() => { SC[name] = m[name] || m.default; if (turn === A.turn) A.go(name, how); })).catch(e => { if (turn !== A.turn) return; A.lost(e); if (how === 'pop' || S.screen === 'home') A.go('home', 'same'); }); return; } // screens that are fetched when somebody goes there
     if (!SC[name]) name = 'size'; const was = SC[S.screen]; if (A.sc && was && was.leave && S.screen !== name) was.leave(A); hush(); if (sheetOpen()) shut(true); S.screen = name; A.openId = null; A.sc = SC[name];
-    const n = (history.state && history.state.n) || 0; try { if (how === 'push') history.pushState({ s: name, n: n + 1 }, ''); else history.replaceState({ ...history.state, s: name, n }, ''); } catch { } save(); A.draw(); const p = $('#panel'); p.scrollTop = 0; $('#live').textContent = $('#word').textContent; A.tell();
+    const n = (history.state && history.state.n) || 0; try { if (how === 'push') history.pushState({ s: name, n: n + 1 }, ''); else history.replaceState({ ...history.state, s: name, n }, ''); } catch { } save(); A.draw(); const p = $('#panel'); p.scrollTop = 0; A.tell();
   },
   back() { if (history.state && history.state.n > 0) { history.back(); return; } A.go(S.screen === 'home' ? 'home' : SC[S.screen].up || ORDER[Math.max(0, ORDER.indexOf(S.screen) - 1)], 'same'); },
   /* draw the current screen from the facts */
@@ -39,15 +39,19 @@ export const A = {
   tell() { if (A.told || S.screen !== 'answer' || !S.room.items.length || S.kept && !S.full) return; A.told = true; say(t(S.kept ? 'full' : 'notKept'), [t('sendRoom'), () => A.share('link')], 12000); },
   use(r) { const i = S.rooms.findIndex(q => q.id === r.id); if (i >= 0) S.rooms[i] = r; else S.rooms.push(r); S.room = r; },
   /* the words above the drawing. state colours the whole screen */
-  head({ word, sub = '', big = false, state = 'none' }) {
-    const w = $('#word'), s = $('#sub'); document.documentElement.dataset.state = state; $('#app').classList.toggle('big', big); if (w.textContent !== word || w.firstElementChild) w.textContent = word; s.replaceChildren(...[].concat(sub).filter(Boolean)); A.big = big; A.fitHead(); const m = document.querySelectorAll('meta[name=theme-color]'), c = getComputedStyle(document.documentElement).getPropertyValue('--g').trim(); m.forEach(q => { if (q.content !== c) q.content = c; });
+  head({ word, sub = '', big = false, state = 'none', detail = '' }) {
+    const w = $('#word'), s = $('#sub'); document.documentElement.dataset.state = state; $('#app').classList.toggle('big', big); if (w.textContent !== word || w.firstElementChild) w.textContent = word; s.replaceChildren(...[].concat(sub).filter(Boolean)); const note = [w.textContent, s.textContent, detail].filter(Boolean).join('. ').replace(/([?!;])\./g, '$1');
+    if ($('#live').textContent !== note) $('#live').textContent = note;
+    A.big = big; A.fitHead(); const m = document.querySelectorAll('meta[name=theme-color]'), c = getComputedStyle(document.documentElement).getPropertyValue('--g').trim(); m.forEach(q => { if (q.content !== c) q.content = c; });
   },
   fitHead() { const w = $('#word'); w.style.lineHeight = ''; if (A.big) { const H = innerHeight; fitWord(w, A.wide ? Math.min(84, H * 0.16) : Math.min(88, Math.max(40, H * (H < 700 ? 0.096 : 0.108)))); const s = $('#sub'); s.style.fontSize = ''; const W = s.clientWidth; for (let f = 16; f > 13 && s.scrollWidth > W + 1; f -= 0.5) s.style.fontSize = f / 16 + 'rem'; s.classList.toggle('two', s.scrollWidth > W + 1); } else { const H = innerHeight; $('#sub').style.fontSize = ''; if (H > 740 && !A.wide) { w.style.fontSize = Math.round(Math.min(46, innerWidth * 0.113, H * 0.054)) + 'px'; } else w.style.fontSize = ''; } },
   top() { const first = S.screen === 'home' && !A.sc.past; $('#brand').hidden = !first; $('#b-back').hidden = first; $('#b-more').hidden = BARE.has(S.screen) && !first || (first || S.screen === 'size') && !touched(S.room); $('#b-lang').hidden = !(first || S.screen === 'size'); $('#b-undo').hidden = $('#b-redo').hidden = first; A.undoButtons(); const b = $('#b-3d'); if (b) b.hidden = S.screen !== 'answer' && !(A.sc && A.sc.in3d); },
   undoButtons() { const u = $('#b-undo'), r = $('#b-redo'), q = A.sc && A.sc.past ? A.sc.past() : S; u.disabled = !q.back.length; r.disabled = !q.fwd.length; }, // a screen may keep its own steps: past() and step(redo)
   label() { const b = bounds(S.room.poly); $('#plan').setAttribute('aria-label', t('r_plan', { w: metres(b[2] - b[0]), d: metres(b[3] - b[1]), n: S.room.items.length === 1 ? t('one_thing') : t('n_things', { n: S.room.items.length }) }) + (S.screen === 'answer' ? ' ' + t('r_keys') : '')); },
   step(f) { if (A.sc.step) { A.sc.step(f === redo); return; } hush(); if (!f()) { A.undoButtons(); return; } const s = SC[S.screen]; if (s.again) s.again(A); A.draw(); },
-  language(l) { setLang(l); if (!S.kept) try { const q = new URLSearchParams(location.search); q.set('lang', l); history.replaceState(history.state, '', location.pathname + '?' + q + location.hash); } catch { } units(); if (size.measure) size.measure(); document.documentElement.lang = lang(); document.title = t('title'); chrome(); save(); A.draw(); },
+  language(l) { setLang(l);
+    const q = new URLSearchParams(location.search); q.delete('lang');
+    try { history.replaceState(history.state,'','/'+l+'/'+(q.size?'?'+q:'')+location.hash); } catch { } units(); if (size.measure) size.measure(); document.documentElement.lang = lang(); document.title = t('title'); chrome(); save(); A.draw(); },
   menu() { import('./screens/menu.js').then(m => m.menu(A)).catch(A.lost); },
   share(what) { import('./screens/menu.js').then(m => m.share(A, what)).catch(A.lost); },
   /* a room from a photo or from the phone in the hand: the common next step (screens/got.js) */
@@ -67,14 +71,22 @@ const common = {
 /* the fixed buttons on top, and the words that stand in the page itself */
 function chrome() {
   for (const [id, ic, w] of [['b-back', 'back', 'back'], ['b-undo', 'undo', 'undo'], ['b-redo', 'redo', 'redo'], ['b-more', 'more', 'more']]) { const b = $('#' + id); b.replaceChildren(icon(ic)); b.setAttribute('aria-label', t(w)); b.title = t(w); }
+  const el = lang() === 'el', canonical = 'https://pithami.pages.dev/' + lang() + '/';
+  const desc = el ? 'Έλεγξε διαστάσεις επίπλων, ύψος οροφής και πόρτες. Σχεδίασε το δωμάτιό σου σε 2D και 3D.' : 'Check furniture dimensions, ceiling height and door clearance. Plan your room in 2D and 3D.';
+  $('link[rel=canonical]').href = canonical;
+  for (const [prop,val] of [['url',canonical],['title',document.title],['description',desc],['locale',el?'el_GR':'en_US'],['locale:alternate',el?'en_US':'el_GR']]) $('meta[property="og:'+prop+'"]').content = val;
+  $('meta[name=description]').content=desc;
+  $('#brand span').textContent = t('brand');
+  for (const [id,label] of [['len','length'],['wid','width']]) $('label[for='+id+']').textContent = t(label);
+  $('#b-next').textContent = t('next'); $('#b-notape').textContent = t('noTape'); $('#b-notrect').textContent = t('notRect');
   $('#b-lang').replaceChildren(h('span', { lang: lang() === 'el' ? 'en' : 'el' }, t('otherLang')));
 }
 function measure() { const v = window.visualViewport, H = Math.round(v && v.scale < 1.02 ? v.height : innerHeight), a = $('#app'); a.style.setProperty('--h', H + 'px'); document.documentElement.classList.toggle('low', H < 470 && innerWidth < 560); $('#sheet').style.setProperty('--hs', Math.round(H * 0.9) + 'px'); a.style.top = v && v.scale < 1.02 ? Math.round(v.offsetTop) + 'px' : '0px'; if (window.scrollY && v && v.scale < 1.02 && !v.offsetTop) window.scrollTo(0, 0); if (A.plan) { A.plan.fit(); A.fitHead(); } }
 
 function start() {
-  const ROAD = /^#(aim|scan|snap|photo)$/, called = ROAD.exec(location.hash), got = load(), early = boot.early.slice(), len = $('#len').value, wid = $('#wid').value; document.documentElement.lang = lang(); document.title = t('title'); chrome(); measure(); A.plan = new Plan($('#plan'), on);
+  const ROAD = /^#(aim|scan|snap|photo|way|materials|size|trace|kinds)$/, called = ROAD.exec(location.hash), got = load(), early = boot.early.slice(), len = $('#len').value, wid = $('#wid').value; document.documentElement.lang = lang(); document.title = t('title'); chrome(); measure(); $('#start')?.remove(); A.plan = new Plan($('#plan'), on);
   $('#b-back').onclick = () => A.back(); $('#b-undo').onclick = () => A.step(undo); $('#b-redo').onclick = () => A.step(redo); $('#b-more').onclick = () => A.menu(); $('#b-lang').onclick = () => A.language(lang() === 'el' ? 'en' : 'el');
-  size.adopt(A, len, wid); const to = history.state && /^(trace|snap)$/.test(history.state.s) && !got.got && !got.bad ? history.state.s : S.first || !(got.got || got.bad || got.again) ? 'home' : S.screen; A.go(LATER[to] ? 'home' : to, 'same'); if (LATER[to]) A.go(to, 'same'); const follow = q => { if (!q) return; if (location.hash) try { history.replaceState(history.state, '', location.pathname + location.search); } catch { } A.go(q[1] === 'aim' || q[1] === 'scan' ? q[1] : 'snap'); }; follow(called); addEventListener('hashchange', () => follow(ROAD.exec(location.hash)));
+  size.adopt(A, len, wid); const to = history.state && /^(trace|snap)$/.test(history.state.s) && !got.got && !got.bad ? history.state.s : S.first || !(got.got || got.bad || got.again) ? 'home' : S.screen; A.go(LATER[to] ? 'home' : to, 'same'); if (LATER[to]) A.go(to, 'same'); const follow = q => { if (!q) return; if (location.hash) try { history.replaceState(history.state, '', location.pathname + location.search); } catch { } A.go(q[1] === 'photo' ? 'snap' : q[1]); }; follow(called); addEventListener('hashchange', () => follow(ROAD.exec(location.hash)));
   addEventListener('popstate', e => { const s = e.state && e.state.s; if (sheetOpen()) { shut(); try { history.pushState({ s: S.screen, n: (e.state && e.state.n || 0) + 1 }, ''); } catch { } return; } if (A.sc && A.sc.pop && s !== S.screen && A.sc.pop()) { try { history.pushState({ s: S.screen, n: (e.state && e.state.n || 0) + 1 }, ''); } catch { } return; } A.go(s && (SC[s] || LATER[s]) ? s : 'home', 'pop'); });
   const v = window.visualViewport; if (v) { v.addEventListener('resize', measure); v.addEventListener('scroll', measure); } addEventListener('resize', measure); addEventListener('orientationchange', () => setTimeout(measure, 250));
   for (const q of [darkQ, calmQ, wide]) { const f = () => { A.draw(); A.fitHead(); }; if (q.addEventListener) q.addEventListener('change', f); else q.addListener(f); }
@@ -90,7 +102,7 @@ function start() {
 function sweep() { try { if (!localStorage.getItem('pithami.sweep')) return; localStorage.removeItem('pithami.sweep'); } catch { return; } import('./real-room.js').then(async m => { for (const id of await m.list()) if (!S.rooms.some(r => r.id === id)) await m.drop(id); }).catch(() => { }); }
 /* the files stay on the phone, always one complete set (see sw.js) */
 function keepFiles() {
-  if (!navigator.serviceWorker || !/^https?:$/.test(location.protocol)) return; navigator.serviceWorker.register('sw.js?2').then(r => { const tell = w => { if (navigator.serviceWorker.controller) say(t('newer'), [t('update'), () => { flush(); w.postMessage('go'); }], 12000); }; const watch = w => { if (w) w.addEventListener('statechange', () => { if (w.state === 'installed') tell(w); }); }; if (r.waiting) tell(r.waiting); watch(r.installing); r.addEventListener('updatefound', () => watch(r.installing)); }).catch(() => { });
+  if (!navigator.serviceWorker || !/^https?:$/.test(location.protocol)) return; navigator.serviceWorker.register('/sw.js?2').then(r => { const tell = w => { if (navigator.serviceWorker.controller) say(t('newer'), [t('update'), () => { flush(); w.postMessage('go'); }], 12000); }; const watch = w => { if (w) w.addEventListener('statechange', () => { if (w.state === 'installed') tell(w); }); }; if (r.waiting) tell(r.waiting); watch(r.installing); r.addEventListener('updatefound', () => watch(r.installing)); }).catch(() => { });
   let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { flush(); location.reload(); } had = true; });
 }
 if (!boot) { // the page of the first Pithami with the script of the second: clean up and come back

@@ -98,3 +98,9 @@ h1, h2, h3 { font-family: var(--num); font-weight: 700; font-stretch: 88%; line-
 @media (prefers-reduced-motion: reduce) { *, *::before { transition-duration: .01ms !important; animation: none !important; } }
 @media print { #app, #sheet, #toast, #trouble { display: none !important; } html, body { background: #fff; height: auto; overflow: visible; } }
 #paper { display: none; } @media print { #paper { display: block; } #paper img { display: block; width: 210mm; height: 297mm; break-after: page; page-break-after: always; } #paper img:last-child { break-after: auto; page-break-after: auto; } } @page { size: A4 portrait; margin: 0; }
+
+.accuracy {font-size:.9rem;font-weight:700;line-height:1.35;margin:.45rem 0;text-align:center;overflow-wrap:anywhere}
+#ceiling-edit {display:flex;align-items:center;gap:12px;margin:10px 0}
+#ceiling-edit > label {flex:1;font-size:.88rem;line-height:1.28;cursor:pointer}
+#ceiling-edit input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
+#ceiling-edit .tb{min-width:0;flex:1}

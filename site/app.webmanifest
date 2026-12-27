@@ -1,7 +1,7 @@
 {
   "name": "Pithami · Πιθαμή",
   "short_name": "Pithami",
-  "description": "Photograph your room and get its plan, in 3D and with sizes. Then move anything and see what fits. Free, no account, nothing leaves your device.",
+  "description": "Check room fit, ceiling height and delivery clearances. Use photos for assisted estimates.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
@@ -41,8 +41,8 @@
   ],
   "shortcuts": [
     {
-      "name": "Photograph the room · Φωτογράφισε το δωμάτιο",
-      "short_name": "Photo · Φωτογραφία",
+      "name": "Photo estimate (beta)",
+      "short_name": "Photo (beta)",
       "url": "./#snap",
       "icons": [
         {

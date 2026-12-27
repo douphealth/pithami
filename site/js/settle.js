@@ -10,7 +10,7 @@ import { flat, parts } from './catalog.js';
 const FAR = 45, area = i => i.w * i.d, sure = i => i.sure ?? 0.5;
 /* how much of a's floor lies in b */
 export function shared(a, b) { let n = 0, k = 0; const A = corners(a), B = parts(b).map(corners); for (let i = 0.5; i < 8; i++) for (let j = 0.5; j < 8; j++) { const u = i / 8, v = j / 8, x = A[0][0] + (A[1][0] - A[0][0]) * u + (A[3][0] - A[0][0]) * v, y = A[0][1] + (A[1][1] - A[0][1]) * u + (A[3][1] - A[0][1]) * v; n++; if (B.some(Q => inside(Q, x, y))) k++; } return k / n; }
-const pair = (room, it) => { let m = null; for (const q of blocked(room, it)) if (q.with !== 'wall' && q.with !== 'door' && (!m || q.cm > m.cm)) m = q; return m; };
+const pair = (room, it) => { let m = null; for (const q of blocked(room, it)) if (q.with !== 'ceiling' && q.with !== 'wall' && q.with !== 'door' && (!m || q.cm > m.cm)) m = q; return m; };
 const sum = (room, it) => blocked(room, it).reduce((s, q) => s + (q.with === 'door' ? 0.3 : 1) * q.cm, 0);
 
 export function settle(room0, doubt = {}) {

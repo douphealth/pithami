@@ -1,0 +1,11 @@
+{
+  "name": "pithami",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "stamp": "node test/stamp.mjs",
+    "test": "node test/stamp.mjs --check && node test/reliability.mjs",
+    "test:browser": "node test/reliability-browser.cjs"
+  },
+  "devDependencies": { "playwright": "^1.55.1" }
+}

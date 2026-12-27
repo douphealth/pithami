@@ -1,3 +1,4 @@
+import { headroom } from './clearance.js';
 /* Quick answers for the finger: plain functions, no DOM, under 2 ms. No function changes the room it gets; each returns a new one. */
 import { walls, onWall, bounds, clamp, facing, front, toLocal, toWorld, corners, overlap, outside, swingHit, reach, through, nearest, dist, turn, angleDiff, square, inside, cs, EPS } from './geom.js';
 import { KINDS, PICK, OPEN, make, newId, parts, role, flat, mayShare } from './catalog.js';
@@ -5,7 +6,7 @@ export { KINDS, PICK, OPEN, make };
 
 export const rectRoom = (w, d) => [[0, 0], [w, 0], [w, d], [0, d]];
 /* the room a new visitor sees: 4.20 x 3.40, a guessed door, no window */
-export const firstRoom = (w = 420, d = 340) => ({ v: 2, id: newId('m'), name: '', type: 'living', poly: rectRoom(w, d), h: 270, guess: { size: true, door: true, window: true }, openings: [{ id: 'd1', kind: 'door', wall: 2, at: 8, ...OPEN.door, hinge: 'b', swing: 'in' }], items: [], fixed: [], style: '', floor: '' });
+export const firstRoom = (w = 420, d = 340) => ({ v: 2, id: newId('m'), name: '', type: 'living', poly: rectRoom(w, d), h: 270, guess: { size: true, height: true, door: true, window: true }, openings: [{ id: 'd1', kind: 'door', wall: 2, at: 8, ...OPEN.door, hinge: 'b', swing: 'in' }], items: [], fixed: [], style: '', floor: '' });
 const copy = r => ({ ...r, guess: { ...(r.guess || {}) }, openings: (r.openings || []).map(o => ({ ...o })), items: (r.items || []).map(i => ({ ...i })) });
 
 /* ---------- doors ---------- */
@@ -22,6 +23,8 @@ export function doorHit(room, o, q, ws) { const L = leaves(room, o, ws); if (L.l
 /* what a piece really runs into: [{ with: id | 'wall' | 'door', cm, door: id }], deepest first */
 export function blocked(room, item) {
   const ws = walls(room.poly), P = parts(item), out = [], add = (k, cm, o) => { if (cm > EPS) out.push({ with: k, cm: Math.round(cm * 10) / 10, ...o }); };
+  const height = headroom(room, item);
+  if (height.state === 'no') out.push({ with: 'ceiling', cm: -height.gap });
   add('wall', Math.max(...P.map(q => outside(room.poly, ws, q)))); if (flat(item)) return out;
   for (const o of room.openings) if (isDoor(o)) add('door', Math.max(...P.map(q => doorHit(room, o, q, ws))), { door: o.id });
   for (const b of room.items) if (b.id !== item.id && !mayShare(item, b)) { let m = 0; for (const p of P) for (const q of parts(b)) m = Math.max(m, overlap(p, q)); add(b.id, m); }
@@ -99,7 +102,7 @@ function slot(room, w, wide, at, skip) {
 }
 function sit(room, o, x, y, skip) { // put opening o on the wall nearest to the point
   const near = walls(room.poly).map(w => ({ w, p: nearest(w.a, w.b, x, y) })).map(q => ({ ...q, m: dist(q.p, [x, y]) })).sort((a, b) => a.m - b.m);
-  for (const wide of [o.w, 70, 50]) if (wide <= o.w) for (const { w, p } of near) { const at = slot(room, w, wide, dist(w.a, p) - wide / 2, skip); if (at === null) continue; o.wall = w.i; o.w = wide; o.at = [at < 6 ? 0 : w.len - at - wide < 6 ? w.len - wide : Math.round(at), at].find(v => Math.abs(slot(room, w, wide, v, skip) - v) < 1e-6); return true; } return false;
+  for (const wide of skip ? [o.w] : [o.w, 70, 50]) if (wide <= o.w) for (const { w, p } of near) { const at = slot(room, w, wide, dist(w.a, p) - wide / 2, skip); if (at === null) continue; o.wall = w.i; o.w = wide; o.at = [at < 6 ? 0 : w.len - at - wide < 6 ? w.len - wide : Math.round(at), at].find(v => Math.abs(slot(room, w, wide, v, skip) - v) < 1e-6); return true; } return false;
 }
 /* a door, window, balcony door or opening where the finger tapped. The first real one takes the place of the guessed one. */
 export function addOpening(room, kind, x, y) {

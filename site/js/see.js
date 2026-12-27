@@ -1,3 +1,4 @@
+import {furnitureAllowed} from './model-access.js';
 /* The furniture that stands in the photo of a room. Loaded only when there is such a photo. The photo never leaves the device.
      able() → can this device look by itself (WebAssembly with SIMD; no graphics chip needed)
      find(canvas) → Promise<[{ kind, score, box: [x, y, w, h], low, name }]>, box in dots of that canvas; [] when nothing was found or it cannot look (find.why: '' | 'old' | 'net' | 'slow')
@@ -28,7 +29,7 @@ let W = null, serial = 0, sleep = 0; const open = new Map();
 const close = why => { clearTimeout(sleep); if (W) W.terminate(); W = null; for (const q of open.values()) q.no(new Error(why || 'closed')); open.clear(); };
 function ask(name, args, give) {
   clearTimeout(sleep); if (!W) { const w = W = new Worker(new URL('./see-worker.js', import.meta.url), { type: 'module' }); w.onmessage = e => { const m = e.data, q = open.get(m.id); if (!q) return; open.delete(m.id); if (m.error) q.no(new Error(m.error)); else q.yes(m.out); if (!open.size) sleep = setTimeout(close, REST); }; w.onerror = e => { if (e.preventDefault) e.preventDefault(); close('worker'); }; }
-  return new Promise((yes, no) => { const id = ++serial, late = setTimeout(() => close('slow'), LONG), end = f => v => { clearTimeout(late); f(v); }; open.set(id, { yes: end(yes), no: end(no) }); W.postMessage({ id, name, args }, give || []); });
+  return new Promise((yes, no) => { const id = ++serial, late = setTimeout(() => close('slow'), LONG), end = f => v => { clearTimeout(late); f(v); }; open.set(id, { yes: end(yes), no: end(no) }); W.postMessage({ id, name, args:{...args,consent:furnitureAllowed()} }, give || []); });
 }
 export async function find(canvas) {
   find.why = ''; if (!canvas || !canvas.width || !able()) { find.why = 'old'; return []; } const k = Math.min(1, 1280 / Math.max(canvas.width, canvas.height)), w = Math.max(1, Math.round(canvas.width * k)), h = Math.max(1, Math.round(canvas.height * k)), c = el('canvas', '', { width: w, height: h }), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(canvas, 0, 0, w, h); const data = g.getImageData(0, 0, w, h).data; c.width = 0;

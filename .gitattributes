@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.bin binary
+*.png binary
+*.jpg binary
+# The recovered production tree contains LF and CRLF sources. Preserve exact bytes.
+site/** -text

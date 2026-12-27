@@ -46,3 +46,14 @@
 @media (max-width: 17rem) { .st-roads, .st-acts, .st-in, .st-count .st-with { grid-template-columns: 1fr; } .st-row { grid-auto-flow: row; } .st-usual { display: none; } .st-fit small { display: none; } .st-kinds .st-over { overflow-y: auto; grid-template: none / repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 900px) and (min-height: 640px) { .st-roads { grid-template-columns: 1fr; } .st-roads .b { min-height: 56px; font-size: 1.1rem; } .st-kd { font-size: 1.2rem; gap: 9px; } #start, [data-screen="home"] #scr, [data-screen="ready"] #scr { gap: 12px; } }
 @media (min-width: 560px) and (max-height: 480px) and (orientation: landscape) { .st-usual { display: none; } .st-facts { min-height: 0; } }
+
+.st-options {min-width:0}
+.st-options summary {text-align:center;cursor:pointer;padding:13px;font-weight:650;min-height:44px}
+.st-options[open] {display:grid;gap:8px}
+.st-options .st-shot {background:transparent;color:inherit;box-shadow:none;border:1px solid currentColor;width:100%;margin:7px 0}
+.st-options strong,.st-options a {display:block;text-align:center;margin:10px auto;font-size:.95rem;color:inherit}
+.st-options a {padding:10px}
+#b-fit {width:100%;padding:12px}
+#b-fit small {font-size:.93rem;line-height:1.2}
+#start a {color:inherit;text-decoration:underline}
+#start a.main {color:var(--g);text-decoration:none}

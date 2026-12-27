@@ -1,3 +1,4 @@
+import { allowModels, modelsAllowed } from '../model-access.js';
 /* Turn round once and the room measures itself: the page before the camera, the layer over the camera, and the moment after it.
    The eyes, the round of places and the work on the pictures are in js/scan.js; the outline in js/scan-geo.js; the finished room in js/scan-room.js. Ends with A.got(draft).
    Pictures are taken by themselves: when the phone looks near an open place and is calm. */
@@ -51,7 +52,7 @@ async function code() { // the address for the phone
   cancelAnimationFrame(raf); const B = stage('am-code sc-code', () => { }), cv = h('canvas', { cls: 'qr', role: 'img', 'aria-label': t('sc_qr') }); try { const { drawQr } = await import('../qr.js'); drawQr(cv, ADDRESS, { px: 560 }); } catch (e) { console.warn(e); return; } if (B.el.isConnected && B.el.classList.contains('sc-code')) B.over.replaceChildren(cv, h('p', null, ADDRESS.slice(8)));
 }
 /* the nets are fetched while somebody reads; on a connection that is counted only after the tap */
-const counted = () => { const c = navigator.connection; return !!c && (c.saveData || c.type === 'cellular'); };
+const counted = () => !modelsAllowed();
 function fetchNets(tap) { if (!work) work = new Work(can.ar ? 'ar' : 'hold', changed); if (tap || !counted()) work.open(); else if (work.load.mb === null && !work.asked) { work.asked = true; import('../brain.js').then(m => (m.brain || m.default).size()).then(mb => { if (work) { work.load.mb = mb; changed(); } }).catch(() => { }); } }
 function progress() { // what still comes down, in megabytes, as long as something does
   if (!bar || !work) return; const L = work.load, mb = L.mb || 0, on = mb >= 0.5 && !L.ready; bar.classList.toggle('on', on); if (!on) return; const all = Math.round(mb), part = L.part, text = L.on || part ? t('sc_load', { a: Math.round(mb * part), b: all }) : t('sc_ask', { b: all }); if (bar.firstChild.textContent !== text) bar.firstChild.textContent = text; bar.style.setProperty('--p', part);
@@ -65,14 +66,19 @@ function draw() {
   }
   if (bad === 'net') { const mine = work && work.F.length; A.head({ word: t('sc_h_net'), sub: t(mine ? 'sc_s_net2' : 'sc_s_net') }); show(); add(el, btn(t('am_again'), () => { why = ''; work.open(); if (mine) after(); else draw(); }, 'main'), h('div', { cls: 'sc-ways' }, btn(t('am_type'), () => A.go('size'), 'soft'))); return; }
   fetchNets(); const again = bad === 'walls' ? ['sc_h_bad', 'sc_s_bad'] : bad === 'cut' ? ['sc_h_cut', 'sc_s_cut'] : null; A.head({ word: t(again ? again[0] : 'sc_h'), sub: t(again ? again[1] : 'sc_s') }); show(); bar = h('p', { cls: 'sc-load', role: 'status' }, h('span'), h('i', { 'aria-hidden': 'true' }));
-  add(el, h('p', { cls: 'am-hint sc-note' }, t('sc_private')), bar, btn(t('sc_go'), begin, 'main'), again ? h('div', { cls: 'sc-ways' }, btn(t('am_takePhoto'), () => A.go('snap'), 'soft', 'camera'), can.hold ? btn(t('sc_aim'), () => A.go('aim'), 'soft') : null) : null); progress();
+  add(el, h('p', { cls: 'am-hint sc-note' }, t('sc_private')), bar, btn(t('sc_go'), begin, 'main'), btn(t('manualSize'),()=>A.go('size'),'soft'), again ? h('div', { cls: 'sc-ways' }, btn(t('am_takePhoto'), () => A.go('snap'), 'soft', 'camera'), can.hold ? btn(t('sc_aim'), () => A.go('aim'), 'soft') : null) : null); progress();
 }
 /* something changed in the work */
 function changed() { if (live) { live.fresh = true; return; } if (busy) moment(); else if (work && work.load.why === 'old' && S.screen === 'scan' && !why) draw(); else progress(); }
 
 /* ================= over the camera ================= */
 /* straight in the tap: nothing may be awaited before eye.start() */
-function begin() { why = ''; if (work) work.clear(); const way = can.ar ? 'ar' : 'hold'; open(way); fetchNets(true); }
+function begin() {
+  if (!modelsAllowed() && work?.load.mb !== 0) {
+    if (!confirm(t('allowNets'))) { A.go('size'); return; }
+    allowModels();
+  }
+  why = ''; if (work) work.clear(); const way = can.ar ? 'ar' : 'hold'; open(way); fetchNets(true); }
 function open(way) {
   if (!work) work = new Work(way, changed); work.way = way; const l = live = layer(way); l.promise.then(r => {
     if (live === l) live = null; if (S.screen !== 'scan') return; if (r.why === 'done') { after(); return; }

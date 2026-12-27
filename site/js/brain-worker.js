@@ -1,3 +1,5 @@
+import {validModel} from './model-integrity.js';
+let allowFetch = false;
 /* The three nets, one after the other, away from the page. Nothing leaves the device.
    names: every dot of the picture gets a name (PP-MobileSeg, 150 names of ADE20K); deep: every dot gets a distance (Depth Anything V2, small, indoors);
    boxes: every thing gets a frame and a name (D-FINE, small, 366 names of Objects365). Without the third the first two go on alone.
@@ -12,11 +14,12 @@ const kept = async () => { try { return await caches.open(KEEP); } catch { retur
 /** one file, from the store or the net; told(n) after every piece */
 async function file([path, size], c, tell) {
   const name = new URL(path, SITE).href;
-  if (c) try { const r = await c.match(name); if (r) { const b = new Uint8Array(await r.arrayBuffer()); if (b.length === size) { tell(size); return b; } await c.delete(name); } } catch { /* unreadable: fetch again */ }
+  if (c) try { const r = await c.match(name); if (r) { const b = new Uint8Array(await r.arrayBuffer()); if (b.length === size && await validModel(path,b)) { tell(size); return b; } await c.delete(name); } } catch { /* unreadable: fetch again */ }
+  if (!allowFetch) throw new Error('net permission');
   const r = await fetch(name, { signal: stop.signal }); if (!r.ok) throw new Error('net ' + r.status);
   const out = new Uint8Array(size); let n = 0;
   if (r.body && r.body.getReader) { const g = r.body.getReader(); for (; ;) { const { done, value } = await g.read(); if (done) break; if (n + value.length > size) throw new Error('net size'); out.set(value, n); n += value.length; tell(value.length); } } else { const b = new Uint8Array(await r.arrayBuffer()); n = b.length; if (n === size) out.set(b); tell(n); }
-  if (n !== size) throw new Error('net size');
+  if (n !== size || !await validModel(path,out)) throw new Error('net integrity');
   if (c) try { await c.put(name, new Response(out, { headers: { 'content-type': 'application/octet-stream' } })); } catch { /* full: goes on without */ }
   return out;
 }
@@ -36,7 +39,8 @@ async function make(k, parts, gpu) {
 const fetchAll = async (k, c, tell) => { const L = []; for (const p of NETS[k].parts) L.push(await file(p, c, tell)); return L; };
 const done = {}; // nets that have passed the check
 const OP = {
-  async start({ only, skip, threads: want, gpu }) {
+  async start({ only, skip, threads: want, gpu, consent }) {
+    allowFetch = consent === true;
     stop = new AbortController(); const need = ['names', 'deep', 'boxes'].filter(k => only ? only === k : k !== skip), c = await kept(); if (!OP.on) { chip = gpu ? await find() : null; OP.f = chip || typeof WebAssembly.Suspending === 'function' && await has(c, ORT_GPU) && !await has(c, ORT) ? ORT_GPU : ORT; /* the engine for the chip can do without it too: no second one is loaded */ }
     const all = [OP.f, ...need.flatMap(k => NETS[k].parts)], sum = all.reduce((s, f) => s + f[1], 0); let got = 0, last = 0;
     const tell = n => { got += n; const v = got / sum; if (v - last > 0.004 || v === 1) { last = v; postMessage({ progress: v }); } };

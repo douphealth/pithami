@@ -1,3 +1,9 @@
+import { allowModels, modelsAllowed } from '../model-access.js';
+import { fourCorners } from '../calibration.js';
+let pending = null;
+const reviewed = () => D?.checked === JSON.stringify(D.q);
+function review() { busy = ''; WORK = []; note = null; to('box'); }
+
 /* From one photo to the room, by itself: photo, a few seconds of work, result (A.got(draft), screens/got.js). Nothing is asked on the way, also when something is doubtful: the
    result says so. The questions (corners, doors and windows, what was behind the person, size) are for whoever comes back from the result to put it right by hand (A.byHand).
    Everything is kept on the phone after every touch, so a phone that falls asleep in the middle loses nothing.
@@ -54,7 +60,7 @@ function show() {
   if (busy) { A.head({ word: note && note.word || t(busy), sub: note ? note.sub : WORK.length ? t('sn_workS') : '' }); if (note) add(el, ...note.parts()); else if (WORK.length) add(el, steps()); const r = box.querySelector('.tr-run').style, on = !!B.pic; r.left = (on ? B.x : 16) + 'px'; r.top = (on ? B.y : B.H * 0.25) + 'px'; r.width = (on ? B.w * B.s : B.W - 32) + 'px'; r.height = (on ? B.h * B.s : B.H / 2) + 'px'; } else VIEW[step()](); A.undoButtons(); if (B.z.k > 1.02) B.on.zoom(true); B.ask();
 }
 /* to another step: one entry for the back button each */
-function to(s) { hush(); held = -1; D.sel = -1; D.ref = ''; D.step = s; try { history.pushState({ s: 'snap', n: n() + 1, d: D.run }, ''); } catch { } D.hist[n()] = s; keep(true); show(); $('#panel').scrollTop = 0; $('#live').textContent = $('#word').textContent; }
+function to(s) { hush(); held = -1; D.sel = -1; D.ref = ''; D.step = s; try { history.pushState({ s: 'snap', n: n() + 1, d: D.run }, ''); } catch { } D.hist[n()] = s; keep(true); show(); $('#panel').scrollTop = 0;  }
 /* the photo, or before there is one, how to stand in the room: a plan of 420 × 330 cm */
 function picture() { const p = P ? P.canvas : null, w = P ? P.w : 470, hh = P ? P.h : 380; if (B.pic === p && B.w === w && B.h === hh) return; B.pad = !P ? [8, 20, 8, 20] : A.wide ? [10, 12, 10, 12] : [4, 0, 8, 0]; /* on a phone the photo gets the whole width */ B.bare = !p; B.show(p, w, hh); }
 
@@ -68,7 +74,7 @@ async function open(src, how = 'file') {
   } catch (e) { if (my !== job) return; console.warn('photo', e); busy = ''; WORK = []; show(); if (/import|module/i.test(e && e.message || '')) A.lost(e); /* the app is missing a part, the photo is fine */ else say(t('sn_noPic'), null, 10000); }
 }
 /* No room is made out of what is none: the reason stands above the photo, with another photo as the way on, and with "go on all the same" for whoever knows better (D.sure2) */
-function refuse(why) { D.no = why; D.q = null; busy = ''; WORK = []; keep(true); show(); $('#live').textContent = $('#word').textContent; }
+function refuse(why) { D.no = why; D.q = null; busy = ''; WORK = []; keep(true); show();  }
 /* what the nets see instead of a room. In 201 photos of rooms at hand at most 2 % is sky, trees, ground, water, and at most 29 % a person */
 const OUTSIDE = new Set([1, 2, 4, 6, 9, 11, 13, 16, 20, 21, 25, 26, 29, 32, 34, 46, 48, 52, 54, 60, 61, 68, 72, 76, 80, 84, 87, 91, 94, 102, 104, 109, 113, 128, 140]);
 function other4(lab) { let a = 0, b = 0, up = 0, low = 0, sky = 0; for (const l of lab) { if (l === 2) sky++; if (OUTSIDE.has(l)) a++; else if (l === 12) b++; else if (l === 5) up++; else if (l === 3 || l === 28) low++; } const n = lab.length; return sky > 0.9 * n ? '' /* nothing but one pale surface: that may be a bare wall */ : a > 0.35 * n ? 'out' : b > 0.45 * n ? 'face' : up > 0.6 * n && low < 0.01 * n ? 'little' : ''; }
@@ -78,13 +84,14 @@ function wild(d) { const b = bounds(d.poly), w = Math.min(b[2] - b[0], b[3] - b[
 const steps = () => h('ul', { cls: 'sn-steps', role: 'status' }, WORK.map(([k, v]) => h('li', { cls: v > 1 ? 'did' : v ? 'now' : '' }, h('i', null, v > 1 ? icon('check') : null), t('sn_w_' + k)))), work = (k, v) => { const q = WORK.find(w => w[0] === k); if (!q || q[1] === v) return; q[1] = v; const u = el && el.querySelector('.sn-steps'); if (u && !note) u.replaceWith(steps()); };
 /* Everything by itself. First what the nets saw together with the lines; without the nets the lines alone; without any lines a usual room. Always ends on the result page */
 async function look(my) {
+  pending = null; delete D.checked;
   E = made = null; note = null; only = ''; busy = 'sn_work'; if (!WORK.length) WORK = [['open', 1], ['lines', 0], ['see', 0], ['size', 0]]; show(); work('open', 2); work('lines', 1); const lines = N.read(P).then(r => { if (my === job) work('lines', 2); return r; }).catch(e => { console.warn('read', e); return null; }); if (!D.example) work('see', 1); else { WORK = WORK.filter(w => w[0] !== 'see'); show(); }
   const w = D.example ? null : await seeing(my), a4 = w ? lines.then(q => sheet(w, q)) : null, r = await lines; if (my !== job) return; const no = w && !D.sure2 ? other4(w.lab) : ''; if (no) { refuse(no); return; } if (w) work('see', 2); else if (!D.example) { WORK = WORK.filter(q => q[0] !== 'see'); show(); } work('size', 1);
   if (w) { let z = null; try { const s = await a4; if (my !== job) return; z = await N.more(P, 'room', { ...w, ...(s ? { sheet: s, /* a sheet that lies on the floor also shows which way is up */ ...(s.up && !w.up ? { up: s.up, uperr: Math.max(0.3, s.uperr || 0) } : {}) } : {}) }); } catch (e) { console.warn('room', e); } if (my !== job) return; if (z && z.ok && !D.sure2 && (z.scale && z.scale.by) !== 'typed' && (z.close && D.fault === 'blur' || wild(z.draft))) { refuse(D.fault === 'blur' ? 'blur' : 'little'); return; } E = w; if (z && z.ok) {
     const b = bounds(z.draft.poly), rel = doubt(z.draft.sides); Object.assign(D, { q: z.q, rows: z.rows, sup: {}, sure: z.bad < 0.1 ? 0.9 : 0, ways: [z.q, ...(r && r.q ? [r.q] : [])], way: 0, pins: [], lost: false, H: doors(z), hq: z.q, unit: z.unit, uerr: rel, by: source(z.scale && z.scale.by), /* what lies behind the lens, as the sums took it */ back: { kind: 'more', g: Math.max(20, Math.round(b[3] - z.at[1])), a: 0 } });
     const v = view(); if (!v.L || !v.R) D.back.a = Math.max(BEHIND[0], Math.round(!v.L ? z.at[0] : b[2] - z.at[0])); done({ ...z.draft, cam: G.camera(z.q, z.unit, z.at, P.w, P.h), looked: true }, z.view || viewFrom({ q: z.q, unit: z.unit, at: z.at, poly: z.draft.poly, top: z.draft.h, w: P.w, h: P.h, rel }, w), D.fault === 'dark' || D.fault === 'blur' ? D.fault : z.close ? 'close' : z.bad >= 0.1 ? 'bad' : z.scale && z.scale.odd ? 'odd' : ''); return;
   } }
-  /* only the lines */ if (r && r.q) Object.assign(D, { q: r.q, rows: r.rows, sup: r.sup, sure: r.sure, ways: [r.q, ...r.more], lost: false }); else { const f = P.f || G.F0, tall = P.h > P.w; Object.assign(D, { q: [Math.log(f), tall ? 0.5 : 0, -0.07, 0, Math.log(1.3), Math.log(tall ? 1.5 : 1.3), Math.log(0.86), Math.log(tall ? 2.3 : 3.5 * f)], rows: [], sup: {}, sure: 0, ways: [], lost: true }); } D.pins = []; D.way = 0; D.unit = 0; D.by = 'guess'; D.H = D.lost ? [] : null; D.hq = D.q; D.back = { kind: '', g: 150, a: 0 }; await build(my);
+  /* only the lines */ if (r && r.q) Object.assign(D, { q: r.q, rows: r.rows, sup: r.sup, sure: r.sure, ways: [r.q, ...r.more], lost: false }); else { const f = P.f || G.F0, tall = P.h > P.w; Object.assign(D, { q: [Math.log(f), tall ? 0.5 : 0, -0.07, 0, Math.log(1.3), Math.log(tall ? 1.5 : 1.3), Math.log(0.86), Math.log(tall ? 2.3 : 3.5 * f)], rows: [], sup: {}, sure: 0, ways: [], lost: true }); } D.pins = []; D.way = 0; D.unit = 0; D.by = 'guess'; D.H = D.lost ? [] : null; D.hq = D.q; D.back = { kind: '', g: 150, a: 0 }; review();
 }
 /* what the scale alone leaves in doubt, in parts: the whole doubt of the longest wall less its own */
 const doubt = L => { const s = L.filter(s => s.err > 0).sort((a, b) => b.cm - a.cm)[0]; return s ? Math.max(0.004, Math.sqrt(Math.max(0, s.err ** 2 - s.own ** 2)) / s.cm) : 0.004; };
@@ -95,9 +102,9 @@ function small(pic, most = 400) { const k = Math.min(1, most / Math.max(pic.widt
 /* → { lab, dep, … } or null. The first time the nets have to be loaded: with mobile data only after a yes, and it also works without them, only less well */
 async function seeing(my, quiet) {
   const way = halt = new AbortController(), here = () => my === job && !way.signal.aborted; try {
-    const b = await N.nets(); if (!b.able()) return null; const mb = await b.size(), n = Math.max(1, Math.round(mb)), net = navigator.connection; if (!here() || quiet && mb > 1) return null;
+    const b = await N.nets(); if (!b.able()) return null; const mb = await b.size(), n = Math.max(1, Math.round(mb)); if (!here() || quiet && mb > 1) return null;
     if (mb > 1) {
-      if (net && (net.saveData || net.type === 'cellular') && !await new Promise(r => { way.signal.addEventListener('abort', () => r(false)); note = { word: t('sn_getH', { n }), sub: t('sn_getS'), parts: () => [foot(btn(t('sn_hand'), () => r(false), 'soft'), btn(t('sn_load'), () => r(true), 'main'))] }; show(); })) { note = null; only = 'hand'; return null; } if (!here()) return null;
+      if (!modelsAllowed() && !await new Promise(r => { way.signal.addEventListener('abort', () => r(false)); note = { word: t('sn_getH', { n }), sub: t('sn_getS'), parts: () => [foot(btn(t('sn_hand'), () => r(false), 'soft'), btn(t('sn_load'), () => { allowModels(); r(true); }, 'main'))] }; show(); })) { note = null; only = 'hand'; return null; } if (!here()) return null;
       const bar = h('progress', { cls: 'sn-bar', max: '1', value: '0', 'aria-label': t('sn_get', { n }) }); note = { word: t('sn_get', { n }), sub: t('sn_getS'), parts: () => [bar, h('div', { cls: 'links' }, btn(t('sn_hand'), () => way.abort(), 'text'))] }; show(); let last = performance.now(), still = false; const t0 = last, eye = setInterval(() => { if (performance.now() - last > (window.STILL || 25000)) { still = true; way.abort(); } }, 500);
       try { await b.start({ signal: way.signal, progress: v => { last = performance.now(); bar.value = v; const s = (last - t0) / 1000, left = v > 0.02 && s > 4 ? s / v * (1 - v) : 0; if (left > 8 && note && S.screen === 'snap') { const e = $('#sub'), w = t('sn_left', { t: left > 90 ? t('sn_min', { n: Math.round(left / 60) }) : t('sn_sec', { n: Math.ceil(left / 10) * 10 }) }); if (e && e.textContent !== w) e.textContent = w; } } }); } catch (e) { if (still) throw Object.assign(new Error('stands still'), { why: 'net' }); throw e; } finally { clearInterval(eye); } if (!here()) return null;
     }
@@ -110,7 +117,10 @@ function doors(z) {
   return b.openings.filter(o => o.wall !== 2).map(o => { const side = { 0: 'B', 1: 'R', 3: 'L' }[o.wall], u0 = side === 'B' ? (o.at - z.at[0]) / k : side === 'R' ? (o.at - z.at[1]) / k : (dep - o.at - o.w - z.at[1]) / k; return { side, kind: o.kind, u0, u1: u0 + o.w / k, y0: o.sill / k - 1, y1: (o.sill + o.h) / k - 1, on: true }; });
 }
 /* the room goes to the result page. made: the box it was made of, so that nobody who only had a look at the corners loses what was changed there since */
-function done(d, v, doubt) { D.done = true; D.last = ''; busy = ''; WORK = []; made = { q: D.q }; keep(true); A.got({ ...d, photo: P.canvas, view: v, doubt, shot: D.shot, trust: { by: Object.values(D.refs).some(r => r && r.cm) ? 'typed' : D.by, err: D.uerr } }); }
+function done(d, v, doubt) {
+  if (!reviewed()) { pending = {key:JSON.stringify(D.q), id:D.id, d,v,doubt}; review(); return; }
+  pending = null;
+  D.done = true; D.last = ''; busy = ''; WORK = []; made = { q: D.q }; keep(true); A.got({ ...d, photo: P.canvas, view: v, doubt, shot: D.shot, trust: { by: Object.values(D.refs).some(r => r && r.cm) ? 'typed' : D.by, err: D.uerr } }); }
 /* the room out of the box as it stands now: after a hand has put the corners right, and when only lines were found */
 async function build(my, hand) {
   if (!D.H) { try { const r = await N.more(P, 'holes', { q: D.q }); if (my !== job) return; list(r); } catch (e) { console.warn('holes', e); D.H = []; D.hq = D.q; } if (my !== job) return; } else if (hand && D.hq && !same(D.hq, D.q)) carry();
@@ -118,9 +128,9 @@ async function build(my, hand) {
   const [o, z] = measure(); o.scale = z.by.slice().sort((a, b) => b.part - a.part)[0].kind; const d = G.draft(o, z, P.canvas), w0 = view(); let net = E;
   /* a wall that goes on outside the photo is a guess, as long as the person has not said what was behind */ if (!D.back.own) d.sides.forEach((s, i) => { if (i % 2 === 0 && w0.L && w0.R) return; s.seen = false; s.own = Math.max(s.own, 0.28 * s.cm); s.err = Math.hypot(s.own, s.cm * z.uerr); });
   /* the furniture, on the walls as they are now */ if (!D.example && !D.lost) try { net = E = E || (hand ? await seeing(my, true) : null); if (my !== job) return; const r = E && await N.more(P, 'room', { ...E, box: D.q, unit: z.unit, behind: Math.max(0.2, (z.D - z.d) / z.unit) }); if (r && r.ok) { const x = d.cam.eye[0] - r.at[0], y = d.cam.eye[2] - r.at[1]; d.items = r.draft.items.map(i => ({ ...i, x: i.x + x, y: i.y + y })); d.looked = true; } } catch (e) { console.warn('things', e); } if (my !== job) return;
-  D.unit = z.unit; D.uerr = z.uerr; if (D.lost) d.looked = true; done(d, viewFrom({ q: D.q, unit: z.unit, at: [z.a, z.d], poly: d.poly, top: d.h, w: P.w, h: P.h, rel: z.uerr }, net), hand ? '' : D.lost ? 'lost' : only ? only : D.example || D.sure >= 0.45 ? '' : 'bad');
+  D.unit = z.unit; D.uerr = z.uerr; if (D.lost) d.looked = true; done(d, viewFrom({ q: D.q, unit: z.unit, at: [z.a, z.d], poly: d.poly, top: d.h, w: P.w, h: P.h, rel: z.uerr }, net), D.lost ? 'lost' : hand ? '' : only ? only : D.example || D.sure >= 0.45 ? '' : 'bad');
 }
-const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-4), byHand = () => { const my = ++job; WORK = [['size', 1]]; busy = 'sn_work'; show(); build(my, true); };
+const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-4), byHand = () => { if (!reviewed()) { review(); return; } const my = ++job; WORK = [['size', 1]]; busy = 'sn_work'; show(); build(my, true); };
 /* after a sleep: the kept photo comes back */
 async function wake() {
   const my = ++job, s = step(); busy = 'sn_opening'; show();
@@ -143,19 +153,19 @@ function forget() { const d = D, p = P; D = P = null; N.dropDraft(); show(); say
 
 /* ---------- the box ---------- */
 /* moves to another box in a quarter of a second */
-function glide(q) { cancelAnimationFrame(ease); const a = D.q, t0 = performance.now(); D.q = q; if (A.calm || a.every((v, i) => Math.abs(v - q[i]) < 0.003)) { live = null; B.ask(); return; } const go = () => { const k = clamp((performance.now() - t0) / 240, 0, 1), e = k * (2 - k); live = k < 1 ? a.map((v, i) => v + (q[i] - v) * e) : null; if (B) B.ask(); if (live) ease = requestAnimationFrame(go); }; go(); }
+function glide(q) { delete D.checked; cancelAnimationFrame(ease); const a = D.q, t0 = performance.now(); D.q = q; if (A.calm || a.every((v, i) => Math.abs(v - q[i]) < 0.003)) { live = null; B.ask(); return; } const go = () => { const k = clamp((performance.now() - t0) / 240, 0, 1), e = k * (2 - k); live = k < 1 ? a.map((v, i) => v + (q[i] - v) * e) : null; if (B) B.ask(); if (live) ease = requestAnimationFrame(go); }; go(); }
 /* what the person put right stays; everything else is looked for anew around it */
 async function again() {
-  const my = ++tick, q = D.q, pins = D.pins.map(({ e, k, p }) => ({ e, k, p })); let r = null; try { r = await N.more(P, 'again', { q, pins }); } catch (e) { console.warn('again', e); } if (my !== tick || !r || !D || step() !== 'box' || B.held) return; const T = G.turn(r.q), off = pins.some(k => { if (k.e) { const l = G.line(r.q, k.e, T); return Math.abs(l[0] * k.p[0] + l[1] * k.p[1] + l[2]) > 0.008; } const c = G.corner(r.q, k.k[0], k.k[1], T); return !c || Math.hypot(c[0] - k.p[0], c[1] - k.p[1]) > 0.01; }); if (off || r.q.some(v => !isFinite(v))) return; D.rows = r.rows; D.sup = r.sup; glide(r.q); keep();
+  const my = ++tick, q = D.q, pins = D.pins.map(({ e, k, p }) => ({ e, k, p })); let r = null; try { r = await N.more(P, 'again', { q, pins }); } catch (e) { console.warn('again', e); } if (my !== tick || !r || !D || step() !== 'box' || B.held) return; const T = G.turn(r.q), off = pins.some(k => { if (k.e) { const l = G.line(r.q, k.e, T); return Math.abs(l[0] * k.p[0] + l[1] * k.p[1] + l[2]) > 0.008; } const c = G.corner(r.q, k.k[0], k.k[1], T); return !c || Math.hypot(c[0] - k.p[0], c[1] - k.p[1]) > 0.01; }); if (off || r.q.some(v => !isFinite(v))) return; D.rows = r.rows; D.sup = r.sup; glide(r.q); keep(); show();
 }
-async function other() { mark(); D.way = (D.way + 1) % D.ways.length; D.pins = []; D.sup = {}; glide(D.ways[D.way]); keep(); show(); const my = ++tick; try { const r = await N.more(P, 'near', { q: D.q }); if (my !== tick || !D || step() !== 'box' || B.held) return; D.rows = r.rows; D.sup = r.sup; glide(r.q); keep(); } catch (e) { console.warn('near', e); } }
+async function other() { mark(); D.way = (D.way + 1) % D.ways.length; D.pins = []; D.sup = {}; glide(D.ways[D.way]); keep(); show(); const my = ++tick; try { const r = await N.more(P, 'near', { q: D.q }); if (my !== tick || !D || step() !== 'box' || B.held) return; D.rows = r.rows; D.sup = r.sup; glide(r.q); keep(); show(); } catch (e) { console.warn('near', e); } }
 
 /* ---------- doors and windows ---------- */
 const flat = (side, u, y, q = D.q) => { const b = G.box(q); return side === 'B' ? [u, y, -b.d] : [side === 'L' ? -b.a : b.b, y, u]; }, spot = (o, u, y) => { const p = G.see(D.q, ...flat(o.side, u, y)); return p && xy(p); }, along = (side, x, y) => { const p = G.onSide(D.q, side, ...uv(x, y)); return p && [side === 'B' ? p[0] : p[2], p[1]]; }, ends = side => { const b = G.box(D.q); return side === 'B' ? [-b.a, b.b] : [-b.d, 0.6]; };
 const floorBound = o => o.kind !== 'window', pane = o => [[o.u0, o.y1], [o.u1, o.y1], [o.u1, o.y0], [o.u0, o.y0]].map(p => spot(o, ...p));
 /* the rectangles that the lines allow, as doors and windows */
 function list(r) { D.H = r ? r.list.map(o => ({ side: o.side, kind: !o.door ? 'window' : o.u1 - o.u0 > 0.82 ? 'balcony' : 'door', u0: o.u0, u1: o.u1, y0: o.y0, y1: o.y1, on: o.sure > 0.5 })) : []; D.lines = r ? r.lines : {}; D.hq = D.q; }
-async function seek() { const my = ++job; busy = 'sn_lookH'; show(); let r = null; try { r = await N.more(P, 'holes', { q: D.q }); } catch (e) { console.warn('holes', e); } if (my !== job) return; list(r); busy = ''; keep(true); show(); $('#live').textContent = $('#word').textContent;
+async function seek() { const my = ++job; busy = 'sn_lookH'; show(); let r = null; try { r = await N.more(P, 'holes', { q: D.q }); } catch (e) { console.warn('holes', e); } if (my !== job) return; list(r); busy = ''; keep(true); show();
 }
 /* the corners were pulled again: what the person had set stays where it is in the picture */
 function carry() { const a = D.hq; D.H = D.H.map(o => { const w = floorBound(o), p = G.see(a, ...flat(o.side, o.u0, o.y1, a)), q = G.see(a, ...flat(o.side, o.u1, w ? o.y1 : o.y0, a)); const i = p && G.onSide(D.q, o.side, ...p), j = q && G.onSide(D.q, o.side, ...q), k = o.side === 'B' ? 0 : 2; return i && j && j[k] - i[k] > 0.15 ? { ...o, u0: i[k], u1: j[k], y1: i[1], y0: w ? -1 : j[1] } : null; }).filter(Boolean); D.hq = D.q; }
@@ -173,14 +183,38 @@ function least() { const v = view(), side = !v.L ? -1 : !v.R ? 1 : 0; if (!side)
 const touch = () => matchMedia('(pointer: coarse)').matches, foot = (...k) => h('div', { cls: 'foot tr-foot2' }, k), links = (...k) => h('div', { cls: 'links' }, k), wide = (label, small, click, on) => { const b = h('button', { type: 'button', cls: 'b soft sn-big' + (on ? ' on' : ''), on: { click } }, h('span', null, label), h('small', null, small)); b.setAttribute('aria-pressed', !!on); return b; };
 const VIEW = {
   photo() {
-    const has = !!D; if (has && !P) { wake(); return; } if (has && D.no) { const T = touch(); if (T) load(); A.head({ word: t('sn_no_' + D.no), sub: t('sn_noS_' + D.no) }); add(el, h('div', { cls: 'foot sn-go' }, btn(t(T ? 'sn_shoot' : 'sn_choose'), () => T ? shoot() : choose(), 'main', T ? 'camera' : 'picture'), T ? btn(t('sn_mine2'), () => choose(), 'soft', 'picture') : null), D.no === 'cut' ? null : links(btn(t('sn_anyway'), () => { D.no = ''; D.sure2 = true; look(++job); }, 'text'))); return; } if (has && !D.q) { look(++job); return; } if (has) { A.head({ word: t('sn_h1'), sub: t(D.done ? 'sn_s1d' : 'sn_s1') });
+    const has = !!D; if (has && !P) { wake(); return; } if (has && D.no) { const T = touch(); if (T) load(); A.head({ word: t('sn_no_' + D.no), sub: t('sn_noS_' + D.no) }); add(el, h('p',{cls:'accuracy'},t('unknownWall')),btn(t('manualSize'),()=>A.go('size'),'soft'),h('div', { cls: 'foot sn-go' }, btn(t(T ? 'sn_shoot' : 'sn_choose'), () => T ? shoot() : choose(), 'main', T ? 'camera' : 'picture'), T ? btn(t('sn_mine2'), () => choose(), 'soft', 'picture') : null), D.no === 'cut' ? null : links(btn(t('sn_anyway'), () => { D.no = ''; D.sure2 = true; look(++job); }, 'text'))); return; } if (has && !D.q) { look(++job); return; } if (has) { A.head({ word: t('sn_h1'), sub: t(D.done ? 'sn_s1d' : 'sn_s1') });
       add(el, foot(btn(t('sn_other'), () => { D = P = null; N.dropDraft(); show(); }, 'soft'), btn(t(D.done ? 'sn_see' : 'sn_go'), () => D.done ? A.go('got') : to('box'), 'main')), links(btn(t('sn_forget'), forget, 'text'))); return; }
     const T = touch(); if (T) load(); const own = T && !noOwn; if (T && !asked) { asked = true; load().then(m => { if (!m) { noOwn = true; if (S.screen === 'snap' && !D && !busy) show(); } }); } A.head({ word: t(own ? 'sn_h0m' : 'sn_h0'), sub: t(fresh4 === 'sheet' ? 'sn_s0a' : own ? 'sn_s0m' : 'sn_s0') });
     add(el, h('div', { cls: 'foot sn-go' }, btn(t(own ? 'sn_start' : T ? 'sn_shoot' : 'sn_choose'), () => T ? shoot() : choose(), 'main', T ? 'camera' : 'picture'), T ? btn(t('sn_mine'), () => choose(), 'soft', 'picture') : null), links(btn(t('sn_example'), () => open('example'), 'text')), h('p', { cls: 'hint sn-calm' }, t(T ? 'sn_stay' : 'sn_drop')));
   },
   box() {
-    const good = D.pins.length || D.sure >= 0.45; A.head({ word: t(good ? 'sn_h2' : 'sn_h2b'), sub: t(good ? 'sn_s2' : D.lost ? 'sn_s2c' : 'sn_s2b') });
-    add(el, h('p', { cls: 'hint sn-hint' }, t('sn_hid')), foot(D.ways.length > 1 ? btn(t('sn_try'), other, 'soft') : null, btn(t(good ? 'sn_ok' : 'sn_take'), () => { if (made && D.done && same(made.q, D.q)) A.go('got'); else byHand(); }, 'main')), links(btn(t('sn_chain'), () => { if (D.H && !same(D.hq || D.q, D.q)) { if (D.u.holes && D.u.holes.back.length) carry(); else D.H = null; } to('holes'); }, 'text')));
+    const good = !D.lost && (D.pins.length || D.sure >= 0.45); A.head({ word: t(good ? 'sn_h2' : 'sn_h2b'), sub: t(good ? 'sn_s2' : D.lost ? 'sn_s2c' : 'sn_s2b') });
+    if (!good) A.head({word:t('wallsUnknown'),sub:t('unknownWall')});
+    const key = JSON.stringify(D.q), checked = new Set(), T = G.turn(D.q);
+    const points = [[-1,1],[1,1],[1,0],[-1,0]].map(([a,b])=>G.corner(D.q,a,b,T));
+    const valid = () => !D.lost && key === JSON.stringify(D.q) && fourCorners(points,checked);
+    const next = btn(t('next'), () => {
+      if (!valid()) { show(); return; }
+      D.checked = key;
+      if (pending?.key === key && pending.id === D.id) done(pending.d,pending.v,pending.doubt);
+      else if (made && D.done && same(made.q,D.q)) A.go('got');
+      else byHand();
+    },'main');
+    next.disabled = true;
+    const checks = points.map((p,i) => h('label',null,h('input',{type:'checkbox',disabled:!!D.lost,on:{change(e){
+      if (key !== JSON.stringify(D.q)) { show(); return; }
+      if (e.target.checked) checked.add(i); else checked.delete(i);
+      next.disabled = !valid();
+    }}}),' ',t('corner'+i)));
+    add(el, h('p',{cls:'accuracy'},t('previewSize')),
+      h('fieldset',{cls:'sn-check'},h('legend',null,t('four')),checks),
+      foot(D.ways.length > 1 ? btn(t('sn_try'), other, 'soft') : null, next),
+      links(btn(t('manualSize'),()=>A.go('size'),'text'),btn(t('sn_chain'),()=>{
+        if (!valid()) { say(t('four')); return; }
+        D.checked=key; pending=null;
+        if (D.H && !same(D.hq || D.q, D.q)) { if (D.u.holes && D.u.holes.back.length) carry(); else D.H = null; } to('holes');
+      },'text')));
   },
   holes() {
     if (!D.H) { seek(); return; } const o = D.H[D.sel]; if (o) {
@@ -232,7 +266,7 @@ function drag(q, x, y, start) {
   if (q.id === 'door') { const d = D.refs.door, w = G.hit(D.q, ...p)[0]; if ('LRB'.includes(w)) d.side = w; const a = G.onSide(D.q, d.side, ...p); if (!a || a[1] < -0.6) return; d.p = p; } else D.refs.a4[q.id] = [clamp(p[0], ...half().slice(0, 1).flatMap(v => [-v, v])), clamp(p[1], -half()[1], half()[1])]; [q.x, q.y] = [x, y];
 }
 function drop(q, moved) {
-  if (!moved) return; const s = step(); if (s === 'box' && base && base.now) { const T = G.turn(D.q), odd = k => { if (k.e) { const l = G.line(D.q, k.e, T); return Math.abs(l[0] * k.p[0] + l[1] * k.p[1] + l[2]) > 0.015; } const c = G.corner(D.q, k.k[0], k.k[1], T); return !c || Math.hypot(c[0] - k.p[0], c[1] - k.p[1]) > 0.02; }; /* what no longer agrees with the last pull is given up */ D.pins = [...base.pins.filter(k => !odd(k)), base.now]; D.lost = false; base = null; keep(); show(); setTimeout(() => { if (D && step() === 'box' && P) again(); }, 0); return; } base = null; unmark(); keep(); if (s === 'size') B.ask(); else show();
+  if (!moved) return; const s = step(); if (s === 'box') { delete D.checked; show(); } if (s === 'box' && base && base.now) { const T = G.turn(D.q), odd = k => { if (k.e) { const l = G.line(D.q, k.e, T); return Math.abs(l[0] * k.p[0] + l[1] * k.p[1] + l[2]) > 0.015; } const c = G.corner(D.q, k.k[0], k.k[1], T); return !c || Math.hypot(c[0] - k.p[0], c[1] - k.p[1]) > 0.02; }; /* what no longer agrees with the last pull is given up */ D.pins = [...base.pins.filter(k => !odd(k)), base.now]; D.lost = false; base = null; keep(); show(); setTimeout(() => { if (D && step() === 'box' && P) again(); }, 0); return; } base = null; unmark(); keep(); if (s === 'size') B.ask(); else show();
 }
 function tap(x, y, q) {
   if (busy || q && !q.move) return; const s = step(); hush(); if (s === 'photo') { if (!D || D.no) touch() ? shoot() : choose(); return; }

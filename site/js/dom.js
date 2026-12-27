@@ -4,6 +4,7 @@ import { buzz } from './plan.js';
 
 export const $ = s => document.querySelector(s);
 export function h(tag, at, ...kids) {
+  if (tag === 'link' && at?.rel === 'stylesheet') at = {...at, href:new URL(at.href,location.origin+'/').href};
   const e = document.createElement(tag); for (const k in at || {}) { const v = at[k]; if (v === null || v === undefined || v === false) continue; if (k === 'on') for (const n in v) e.addEventListener(n, v[n]); else if (k === 'cls') e.className = v; else if (k in e && typeof v !== 'string' && k !== 'list') e[k] = v; else e.setAttribute(k, v === true ? '' : v); }
   for (const c of kids.flat(3)) if (c !== null && c !== undefined && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); return e;
 }

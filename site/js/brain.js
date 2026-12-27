@@ -1,3 +1,5 @@
+import { modelsAllowed } from './model-access.js';
+import { validModel } from './model-integrity.js';
 /* What is in a picture of a room, and how far away: the page's side of brain-worker.js. The picture never leaves the device.
      brain.able()            → can this device do it (WebAssembly with SIMD, unpacking, module workers)
      await brain.size(only)  → MB that still have to be loaded; 0 when everything is kept
@@ -48,7 +50,7 @@ function ask(op, args, give, long = LONG) {
 }
 const parts = (k, e, no) => [e, ...Object.keys(NETS).filter(n => (!k || k === n) && n !== no).flatMap(n => NETS[n].parts)];
 /* a net that is needed a little later is brought here already, without starting it: nothing that works now is held up */
-async function ahead(k) { try { const c = await caches.open(KEEP); for (const [f] of NETS[k].parts) { const at = new URL('../' + f, import.meta.url).href; if (await c.match(at)) continue; const r = await fetch(at); if (r.ok) await c.put(at, r); } } catch { } }
+async function ahead(k) { if (!modelsAllowed()) return; try { const c = await caches.open(KEEP); for (const [f] of NETS[k].parts) { const at = new URL('../' + f, import.meta.url).href; if (await c.match(at)) continue; const r = await fetch(at); if (r.ok && await validModel(f,await r.clone().arrayBuffer())) await c.put(at, r); } } catch { } }
 async function size(k, no) { let n = 0; try { const c = await caches.open(KEEP), at = f => c.match(new URL('../' + f, import.meta.url).href), e = wish && !chip.off && chip.get()[1] < 2 && navigator.gpu && WebAssembly.Suspending ? ORT_GPU : await at(ORT_GPU[0]) ? ORT_GPU : ORT; for (const [f, s] of parts(k, e, no)) if (!await c.match(new URL('../' + f, import.meta.url).href)) n += s; } catch { n = parts(k, ORT, no).reduce((s, f) => s + f[1], 0); } return n / 1e6; }
 
 async function start(o = {}) {
@@ -56,7 +58,7 @@ async function start(o = {}) {
   if (ready && (only ? only !== o.only : skip && !o.skip && !o.only)) { await ready.catch(() => { }); ready = null; }                  // some nets are there, now the others too
   if (o.progress) hear = o.progress; if (o.gpu !== undefined) wish = !!o.gpu;
   if (!ready) { only = o.only; skip = o.only ? '' : o.skip || ''; const p = ready = (async () => {
-    const known = chip.get(), r = await ask('start', { only, skip, threads: o.threads || (calm ? 1 : 0), gpu: wish && !calm && !chip.off && known[1] < 2 }, null, 0);                // loading may take long: no clock
+    const known = chip.get(), r = await ask('start', { consent: modelsAllowed(), only, skip, threads: o.threads || (calm ? 1 : 0), gpu: wish && !calm && !chip.off && known[1] < 2 }, null, 0);                // loading may take long: no clock
     brain.gpu = r.gpu; brain.threads = r.threads; brain.boxes = r.boxes;
     if (r.gpu) { // a phone that breaks down here is remembered: the mark is set before and taken away afterwards
       chip.set(known[1] + 1, known[2]); let c; try { c = await ask('check', { use: USE, fresh: !known[2] }, null, 45000); } catch (e) { if (e.why === 'stop') chip.set(known[1], known[2]); throw e; } brain.test = c; chip.set(c.ok ? known[1] : 9, c.ok ? 1 : 0); if (!c.ok) throw fail('lost', 'chip ' + c.why); return;

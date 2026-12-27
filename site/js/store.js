@@ -11,7 +11,7 @@ const canKeep = () => { try { localStorage.setItem('pithami.t', '1'); localStora
 export const meta = (id = S.room.id) => S.meta[id] || (S.meta[id] = {});
 
 export function load() {
-  S.kept = canKeep(); const d = read(KEY), q = new URLSearchParams(location.search), want = q.get('lang'), nav = (navigator.languages && navigator.languages[0]) || navigator.language || ''; const old = d ? null : read(OLD);
+  S.kept = canKeep(); const d = read(KEY), q = new URLSearchParams(location.search), want = /^\/(el|en)\//.exec(location.pathname)?.[1] || q.get('lang'), nav = (navigator.languages && navigator.languages[0]) || navigator.language || ''; const old = d ? null : read(OLD);
   setLang(want === 'el' || want === 'en' ? want : d && d.lang || old && old.lang || (/^el\b/i.test(nav) ? 'el' : 'en'));
   S.rooms = (d && Array.isArray(d.rooms) ? d.rooms : old && Array.isArray(old.rooms) ? old.rooms : []).map(clean).filter(Boolean); S.meta = d && d.meta && typeof d.meta === 'object' ? d.meta : {};
   const hash = location.hash, code = /[#&]r=/.test(hash) ? unpack(hash) : null; let got = null, bad = false;

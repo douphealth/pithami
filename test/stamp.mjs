@@ -5,8 +5,27 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../site
 const walk = (d = '') => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + e.name + '/') : [d + e.name]).sort();
 /* everything app.js needs at once: these are asked for together, not one after the other */
 const seen = new Set(), follow = f => { if (seen.has(f)) return; seen.add(f); for (const m of read(f).matchAll(/^\s*(?:import|export)\s[^;]*?from\s*'(\.[^']+)'|^import\s*'(\.[^']+)'/gm)) follow(path.posix.join(path.posix.dirname(f), m[1] || m[2])); }; follow('js/app.js');
-const mods = [...seen].filter(f => f !== 'js/app.js').map(f => `<link rel="modulepreload" href="${f}">`).join('\n'); let html = read('index.html').replace(/<!-- modules -->[\s\S]*?<\/head>/, `<!-- modules -->\n${mods}\n</head>`);
-const files = walk().filter(f => !/^(_headers|sw\.js|index\.html|share\.jpg|robots\.txt|sitemap\.xml)$|\.json$/.test(f)), sum = f => 'sha256-' + crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, f))).digest('base64'), list = files.map(f => [f, sum(f)]);
-const bare = html.replace(/<meta name="version" content="[^"]*">\r?\n/, ''), V = 'pithami2-' + crypto.createHash('sha256').update(bare + JSON.stringify(list)).digest('hex').slice(0, 10); html = bare.replace('<link rel="manifest"', `<meta name="version" content="${V}">\n<link rel="manifest"`);
-const sw = read('sw.js').replace(/const V = '[^']*'/, `const V = '${V}'`).replace(/FILES = \{[\s\S]*?\n\}/, 'FILES = {\n' + list.map(([f, h]) => `  '${f}': '${h}'`).join(',\n') + '\n}');
-const same = html === read('index.html') && sw === read('sw.js'); if (check) { console.log(same ? 'up to date ' + V : 'NOT up to date: run stamp.mjs'); process.exit(same ? 0 : 1); } fs.writeFileSync(path.join(ROOT, 'index.html'), html); fs.writeFileSync(path.join(ROOT, 'sw.js'), sw); console.log(V, files.length, 'files,', seen.size, 'at the start');
+import {generate} from './site-pages.mjs';
+import {modelFiles} from '../site/js/model-integrity.js';
+const digest = (v,enc='hex') => crypto.createHash('sha256').update(v).digest(enc);
+for (const [f,hash] of Object.entries(modelFiles))
+  if (digest(fs.readFileSync(path.join(ROOT,f))) !== hash) throw Error('Missing or changed model: '+f);
+const mods = [...seen].filter(f=>f!=='js/app.js').map(f=>'<link rel="modulepreload" href="/'+f+'">').join('\n');
+const pages = generate(read('../test/shell.html').replace('<!-- modules -->',mods));
+const keys = walk().filter(f=> !/^(?:_headers|sw\.js|share\.jpg|robots\.txt|sitemap\.xml|see\/)|\.(?:html|json)$/.test(f));
+const sri = v => 'sha256-'+digest(v,'base64');
+const entries = keys.map(f=>[f,sri(fs.readFileSync(path.join(ROOT,f)))]);
+const worker = read('sw.js').replace(/const V = '[^']*'/,"const V = 'VERSION'").replace(/FILES = \{[\s\S]*?\n\}/,'FILES = TABLE');
+const V = 'pithami2-'+digest(JSON.stringify([worker,pages,entries])).slice(0,10);
+for (const f of Object.keys(pages)) if (f.endsWith('.html')) {
+  pages[f] = pages[f].replace('</head>','<meta name="version" content="'+V+'">\n</head>');
+  entries.push([f,sri(pages[f])]);
+}
+pages['sw.js']=worker.replace("'VERSION'","'"+V+"'").replace('FILES = TABLE','FILES = {\n'+entries.map(([key,h])=>"  '"+key+"': '"+h+"'").join(',\n')+'\n}');
+for (const [name,text] of Object.entries(pages)) {
+  const file=path.join(ROOT,name);
+  if (fs.existsSync(file) && read(name)===text) continue;
+  if (check) throw Error('Stale '+name);
+  fs.mkdirSync(path.dirname(file),{recursive:true}); fs.writeFileSync(file,text);
+}
+console.log(V,entries.length,'offline assets,',seen.size,'initial modules,',Object.keys(modelFiles).length,'on-demand files');

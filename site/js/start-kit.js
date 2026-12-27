@@ -30,16 +30,20 @@ const N = 'http://www.w3.org/2000/svg';
 export function pic(name) { const s = document.createElementNS(N, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'st-pic'); P[name].forEach((d, i) => { if (!d) return; const p = document.createElementNS(N, 'path'); p.setAttribute('d', d); p.setAttribute('class', i ? 'l' : 'y'); s.append(p); }); return s; }
 
 /* the way in that needs no numbers: a photo. Large on the first screen, one more road for who has rooms already */
-export const shot = (A, small) => { const b = h('button', { type: 'button', cls: 'b st-shot' + (small ? '' : ' st-fit'), id: 'b-snap', on: { click: () => { b.classList.add('busy'); A.go('snap'); } } }, small ? pic('snap') : null, h('span', null, t('st_snap')), small ? null : h('small', null, t('st_snapMore'))); return b; };
+export const shot = (A, small) => { const b = h('button', { type: 'button', cls: 'b st-shot' + (small ? '' : ' st-fit'), id: 'b-snap', on: { click: () => { b.classList.add('busy'); A.go('snap'); } } }, small ? pic('snap') : null, h('span', null, t('photoBeta')), small ? null : h('small', null, t('previewSize'))); return b; };
 
-/* ---------- the roads: what else a person may want. A road whose file is not there is not shown ---------- */
-const ROADS = ['scan', 'furnish', 'way', 'trace', 'materials'], gone = new Set(); let asked = false;
+/* ---------- the roads: what else a person may want. Modules load only after the visitor chooses a tool ---------- */
+const ROADS = ['furnish', 'way', 'materials', 'trace', 'scan'];
 export function roads(A, skip = []) {
-  const box = h('div', { cls: 'st-roads', role: 'group', 'aria-label': t('st_roads') }, ROADS.filter(k => !skip.includes(k) && !gone.has(k)).map(k => { const b = h('button', { type: 'button', cls: 'b soft', id: 'b-' + k, on: { click: () => { b.classList.add('busy'); if (k === 'furnish') { A.readyFor = null; A.go('kinds'); } else A.go(k); } } }, pic(k), h('span', null, t('st_' + k))); return b; })); if (!asked) { asked = true; (window.requestIdleCallback || (f => setTimeout(f, 400)))(look); } return box;
+  return h('div', {cls:'st-roads',role:'group','aria-label':t('st_roads')},
+    ROADS.filter(k => !skip.includes(k)).map(k => {
+      const b = h('button',{type:'button',cls:'b soft',id:'b-'+k,on:{click:()=>{
+        b.classList.add('busy');
+        if (k === 'furnish') { A.readyFor = null; A.go('kinds'); } else A.go(k);
+      }}},pic(k),h('span',null,t('st_'+k)));
+      return b;
+    }));
 }
-/* asks for the head of each file once, when the page is idle. No internet is no answer: then the road stays.
-   A missing one leaves its place empty until the next drawing: nothing may move while a finger is on its way to the big button */
-async function look() { for (const k of ROADS) if (k !== 'furnish') try { const r = await fetch('js/screens/' + k + '.js', { method: 'HEAD' }); if (r.status === 404) { gone.add(k); const b = $('#b-' + k); if (b) b.classList.add('st-gone'); } } catch { } }
 
 /* ---------- an own drawing over the plan, with real buttons on it ---------- */
 let B = null;

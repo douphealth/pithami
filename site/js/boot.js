@@ -4,7 +4,7 @@
 (function () {
   var d = document, root = d.documentElement, KEY = 'pithami.2', saved = null, B = window.pithami = { ready: false, early: [], trouble: trouble };
   try { saved = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('pithami.1')); } catch (e) { }
-  var q = /[?&]lang=(el|en)/.exec(location.search), nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+  var q = /^\/(el|en)\//.exec(location.pathname) || /[?&]lang=(el|en)/.exec(location.search), nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
   var L = q ? q[1] : saved && saved.lang ? saved.lang : /^el/i.test(nav) ? 'el' : 'en'; root.lang = L; if (saved && saved.rooms && saved.rooms.length || /r=/.test(location.hash)) root.className += ' again';
   function say(el, en) { return root.lang === 'el' ? el : en; }
   function has(e, c) { return (' ' + (e.className.baseVal === undefined ? e.className : '') + ' ').indexOf(' ' + c + ' ') >= 0; }

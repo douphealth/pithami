@@ -1,3 +1,4 @@
+import { allowModels, modelsAllowed } from '../model-access.js';
 /* The camera inside the app, a layer over the page. What it knows and measures is in js/cam.js; here is what one sees and taps.
      open({ done(P, extra), cancel({ why, pick }) })   CALL IT STRAIGHT IN THE TAP, and import this file (await ready) before that: the camera opens only right after a tap
         done(P, extra)   P: the first photo, as described in js/cam.js. extra = { photos: [P …], way: 'ar' | 'hold' }, and with several photos that belong together
@@ -58,7 +59,7 @@ export function open(o) {
       .catch(e => { if (over || cam !== c) return; const why = /^(denied|noCamera|failed)$/.test(e && e.message) ? e.message : (console.warn(e), 'failed'); if (way === 'ar' && !c.shots.length && can && can.hold) { c.end(); cam = null; begin('hold'); return; } /* no pictures out of the real room: camera and sensor do it too */ if (c.shots.length) { cut(); return; } no(why); });
   }
   /* the nets begin with the first picture. They come down while somebody looks round; on a connection that is counted only at the end, unless this phone has them already */
-  function fetchNets(c) { const n = navigator.connection, dear = n && (n.saveData || n.type === 'cellular'); import('../brain.js').then(async m => { const b = m.brain || m.default; if (dear && !(b && b.size && await b.size() === 0)) return; if (!over && cam === c && c.work) c.work.open(); }).catch(() => { }); }
+  function fetchNets(c) { const dear = !modelsAllowed(); import('../brain.js').then(async m => { const b = m.brain || m.default; if (dear && !(b && b.size && await b.size() === 0)) return; if (!over && cam === c && c.work) c.work.open(); }).catch(() => { }); }
   function no(why) { if (cam) cam.end(); cam = null; show('card', t('cm_h_no'), t(why === 'denied' ? 'cm_s_deny' : 'cm_s_no'), b('cm_pick', () => close({ why, pick: true }), 'main'), b('cm_retry', () => begin(can && can.ar ? 'ar' : 'hold')), b('cm_out', () => close({ why: 'closed' }))); }
   /* a call came in, or the phone closed the live picture: nothing is lost */
   function gone(why) { if (over) return; if (cam && cam.shots.length || why === 'closed') cut(); else no(why); }
@@ -112,6 +113,14 @@ export function open(o) {
     if (alone) { /* a single picture is better read as a photo */ close(null, photos[0], extra); return; }
     card.replaceChildren(h('h2', null, t('sc_w')), h('p', { role: 'status' }), h('div', { cls: 'cam-part', role: 'progressbar', 'aria-label': t('sc_w'), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('i')), b('cm_only', () => { if (!over) close(null, photos[0], { ...extra, why: 'stopped' }); })); working(); card.querySelector('button').focus({ preventScroll: true });
     /* the first photo is the one that is shown. Only when the phone lost its place after it, and the room was made without it, the first one that belongs to the room */ let k = 0;
+    if (!modelsAllowed()) {
+      const mb = await import('../brain.js').then(m=>m.brain.size()).catch(()=>Infinity);
+      if (over) return;
+      if (mb > 0) {
+        if (!confirm(t('allowNets'))) { close(null,photos[0],{...extra,why:'stopped'}); return; }
+        allowModels();
+      }
+    }
     try { const r = await c.room(); if (over) return; if (r.draft) { k = Math.max(0, r.views.findIndex(Boolean)); r.draft.photo = photos[k].canvas; r.draft.view = r.views[k] || null; Object.assign(extra, { draft: r.draft, part: r.part, whole: r.whole, views: r.views, round: r.round, later: r.later }); } else extra.why = 'walls'; } catch (e) { if (over) return; console.warn(e); extra.why = e && e.why || 'walls'; }
     close(null, photos[k], extra, !!extra.later);
   }

@@ -1,3 +1,5 @@
+import {roomLabel, ceilingText} from '../status.js';
+import {limitText} from './way.js';
 /* The card for the shop: one piece at a time, its largest size in numbers that can be read at arm's length; boxes to tick; what it all costs. Works without internet, nothing leaves the phone. */
 import { S, meta, save, saveSoon } from '../store.js';
 import { t, thing, lang } from '../words.js';
@@ -21,8 +23,12 @@ function tick(A, it) { const s = bag(); if (s.done[it.id]) delete s.done[it.id];
 
 function numbers(A, it) { // everything that depends on the engine
   const f = F && F.it.id === it.id ? F : null, e = document.getElementById('wa-nums'); if (!e) return; const s = bag(), done = s.done[it.id], W = f && f.max ? f.max : null, R = f && f.way, v = R && verdict(R), bad = R && R.state === 'no', d = narrowest(), free = freeWalls(S.room, it.id, it.h > 100, 60).slice(0, 3);
-  A.head({ word: thing(it.kind), big: true, state: done ? 'fits' : f && !W ? 'no' : bad ? 'tight' : 'none', sub: !f ? t('wa_searching') : done ? left() : !W ? t(bad ? 'wa_wayNo' : 'wa_noWidth') : bad ? t('wa_passes') : t(f.stands && W <= it.w + 1 ? 'wa_stands' : 'wa_maxFits') }); const D = f ? f.dims : [it.w, it.d, it.h].map(round), why = !bad ? '' : f.cut && W ? t('wa_cut', { what: t(f.cut.i === 1 ? 'wa_sideD' : 'wa_sideH'), n: f.cut.was, at: atName(f.cut.at), m: D[f.cut.i] }) : W && f.room > f.wayMax ? t('wa_inRoom', { n: f.room, m: f.wayMax }) : t('wa_wayBad', { why: v.sub.charAt(0).toLowerCase() + v.sub.slice(1) });
-  e.replaceChildren(big(t('wa_upW'), W || (f ? '–' : '…'), t('cm')), h('div', { cls: 'wa-two' }, big(t('wa_upD'), D[1]), big(t('wa_upH'), D[2])), h('div', { cls: 'wa-facts' },
+  const height = ceilingText(S.room,it);
+  A.head({word:thing(it.kind),big:true,detail:[roomLabel(S.room),R && R.at>=0 && limitText(R)].filter(Boolean).join('. '),state:!f ? 'none' : f.state === 'no' || bad ? 'no' : f.state,
+    sub: !f ? t('wa_searching') : height || (f.state === 'no' ? t('a_no') : bad ? t('delivery') + ' · ' + v.word : done ? left() : t(f.stands && W <= it.w + 1 ? 'wa_stands' : 'wa_maxFits'))}); const D = f ? f.dims : [it.w, it.d, it.h].map(round), why = !bad ? '' : f.cut && W ? t('wa_cut', { what: t(f.cut.i === 1 ? 'wa_sideD' : 'wa_sideH'), n: f.cut.was, at: atName(f.cut.at), m: D[f.cut.i] }) : W && f.room > f.wayMax ? t('wa_inRoom', { n: f.room, m: f.wayMax }) : t('wa_wayBad', { why: v.sub.charAt(0).toLowerCase() + v.sub.slice(1) });
+  e.replaceChildren(h('p',{cls:'accuracy'},roomLabel(S.room)),
+    R && R.at >= 0 ? h('p',{cls:'accuracy'},limitText(R)) : h('span'),
+    h('p',{cls:'hint'},t('limitations')),big(t('wa_upW'), W || (f ? '–' : '…'), t('cm')), h('div', { cls: 'wa-two' }, big(t('wa_upD'), D[1]), big(t('wa_upH'), D[2])), h('div', { cls: 'wa-facts' },
     R && R.list.length ? h('div', null, icon(bad ? 'alert' : 'door'), h('span', { cls: 'tx' }, bad ? why : t(R.state === 'tight' ? 'wa_wayTight' : 'wa_wayOk')), btn(t('wa_seeWay'), () => { meta().way.piece = it.id; S.sel = it.id; A.go('way'); }, 'soft')) : null,
     d ? h('div', null, h('span', { cls: 'tx' }, t('wa_doorMin')), h('span', { cls: 'plate' }, doorText())) : null, d && !d.sure ? h('p', { cls: 'hint' }, t('wa_doorGuess')) : null, it.guess ? h('p', { cls: 'hint' }, t('wa_pieceGuess')) : null,
     h('div', { cls: 'wa-acts' }, btn(t('wa_budgetShort'), () => cost(A), 'text'), btn(t('wa_asPic'), () => sendIt(A), 'text'), btn(t('wa_asPage'), () => paperIt(A), 'text')),
@@ -45,7 +51,7 @@ export default {
 };
 
 /* ---------- picture and paper: every piece needs its numbers first ---------- */
-async function all() { const out = []; for (const it of list().slice(0, 14)) out.push(await facts(it)); return out; }
+async function all() { const out = []; for (const it of list()) out.push(await facts(it)); return out; }
 async function sendIt(A) { say(t('making'), null, 9000); try { const cv = picture(await all(), bag().done), b = await new Promise(r => cv.toBlob(r, 'image/png')); say(t('making'), null, 1); send(b, fileName('png'), 'wa_card'); } catch (e) { A.lost(e); } }
 async function paperIt(A) { say(t('making'), null, 9000); try { const L = await all(); say(t('making'), null, 1); paperSheet(A, 'wa_card', sz => ({ out: pocket(L, bag().done, sz), hint: t('wa_foldHint') }), fileName('pdf').replace('pithami', 'pithami-shop')); } catch (e) { A.lost(e); } }
 

@@ -8,7 +8,7 @@ export const WALL = 16, SLOPE = atan2(17.5, 28), STEP = [28, 17.5], RUN = 9, GAP
 const INF = 3000, big = 1e-6;
 /* smallest, largest, usual */
 export const SIZES = {
-  door: { w: [40, 300, 80], h: [120, 350, 200] }, side: { a: [50, 500, 110], w: [40, 300, 80], h: [120, 350, 200], c: [150, 500, 250] }, corner: { a: [50, 500, 110], b: [50, 500, 110], h: [150, 500, 250] },
+  door: { w: [20, 1000, 80], h: [20, 600, 200] }, side: { a: [50, 500, 110], w: [40, 300, 80], h: [120, 350, 200], c: [150, 500, 250] }, corner: { a: [50, 500, 110], b: [50, 500, 110], h: [150, 500, 250] },
   lift: { w: [50, 400, 110], d: [50, 400, 140], h: [150, 400, 215], dw: [40, 300, 80], dh: [150, 350, 200] }, stairs: { w: [50, 300, 90], c: [150, 500, 210] }, turn: { w: [50, 300, 95], e: [50, 400, 100], c: [150, 500, 225] }, low: { h: [60, 350, 190], w: [50, 400, 90] }
 };
 export const KINDS = Object.keys(SIZES);
@@ -21,11 +21,8 @@ const grow = (s, m) => s.map(v => max(0.5, v + 2 * m)), dot = (a, b) => a[0] * b
 const WAYS = [[0, 1, 2], [1, 0, 2], [0, 2, 1], [2, 0, 1], [1, 2, 0], [2, 1, 0]];
 
 /* ---------- small geometry ---------- */
-/* can a rectangle p across, q up go through W x H, turned by an angle? Gives the angle or -1. Exact: both limits are arcs of angles that are allowed */
-export function rectIn(p, q, W, H) {
-  if (p <= W && q <= H) return 0; if (q <= W && p <= H) return TWO; const D = hypot(p, q), arc = (at, lim) => { if (D <= lim) return [[0, TWO]]; if (lim <= 0) return []; const g = acos(lim / D); return [[0, at - g], [at + g, TWO]].filter(v => v[1] >= v[0]); }; let best = -1, wide = -1;
-  for (const a of arc(atan2(q, p), W)) for (const b of arc(atan2(p, q), H)) { const lo = max(a[0], b[0]), hi = min(a[1], b[1]); if (hi >= lo && hi - lo > wide) { wide = hi - lo; best = (lo + hi) / 2; } } return best;
-}
+import { rectIn } from './clearance.js';
+export { rectIn };
 /* smallest value of f between a and b */
 function least(f, a, b, n = 30) { let m = Infinity, at = a; for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n, v = f(x); if (v < m) { m = v; at = x; } } let lo = max(a, at - (b - a) / n), hi = min(b, at + (b - a) / n); for (let i = 0; i < 22; i++) { const u = lo + (hi - lo) * 0.382, v = lo + (hi - lo) * 0.618; if (f(u) < f(v)) hi = v; else lo = u; } return min(m, f((lo + hi) / 2)); }
 /* a rectangle L x T on its way round a corner from a corridor a wide into one b wide, turned by t: what is left between its side and the inner corner, minus T */
@@ -160,7 +157,7 @@ export function hits(F, s, Q, tol = 0.05, floors = false) { const M = Q.filter(q
 export function pass(o, piece, want = 3) {
   const s = piece.map(v => max(1, v)), f = m => go(o, grow(s, m)); let g = f(want), m = want, state = 'fits';
   if (g) { let lo = want, hi = want + 12; if (f(hi)) lo = hi; else for (let i = 0; i < 8; i++) { const x = (lo + hi) / 2; if (f(x)) lo = x; else hi = x; } m = lo; }
-  else { let lo = -min(...s) / 2 + 0.6, hi = want; g = f(lo); if (!g) { lo = -max(...s) / 2; g = f(lo); } for (let i = 0; i < 12; i++) { const x = (lo + hi) / 2, q = f(x); if (q) { lo = x; g = q; } else hi = x; } m = lo; state = m > -0.02 ? 'tight' : 'no'; }
+  else { let lo = -min(...s) / 2 + 0.6, hi = want; g = f(lo); if (!g) { lo = -max(...s) / 2; g = f(lo); } for (let i = 0; i < 12; i++) { const x = (lo + hi) / 2, q = f(x); if (q) { lo = x; g = q; } else hi = x; } m = lo; const exact = f(0); state = exact ? 'tight' : 'no'; if (exact && m < 0) { m = 0; g = exact; } }
   const used = min(m, want), r = { state, air: m, want, way: g && how(g), lack: null, frames: [], stop: null }; if (state === 'no') r.lack = lack(o, s, -2 * m); if (!g) return r;
   const b = grow(s, used); r.frames = fill(DO[o.kind].path(o, b, g)); if (state === 'no') { for (const q of r.frames) q.c[2] += (ext(q, s, 2) - ext(q, b, 2)) / 2; r.stop = hits(r.frames, s, solids(o), 0.4) || { i: 0, tag: 'stand' }; } return r;
 }

@@ -1,3 +1,4 @@
+import { headroom } from './clearance.js';
 /* Better layouts with the person's own furniture. The big things are placed first and the rest around them, many plans side by side;
    the best ones are walked through and measured, and only a plan that is clearly better than the present one is shown. Same room, same answer. */
 import { dist, angleDiff, toLocal, clamp, corners, overlap } from './geom.js';
@@ -31,6 +32,7 @@ export function* grow(sc, base, todo, old, width) {
 const GOALS = { space: { way: 2, light: 0.01, seat: 1 }, light: { way: 1, light: 0.14, seat: 1 }, seats: { way: 1, light: 0.02, seat: 7 } };
 
 export function* search(room) {
+  if (room.items.some(it => headroom(room,it).state === 'no')) { yield {done: []}; return; }
   const sc = scene(room), items = room.items, old = new Map(items.map(i => [i.id, i])), todo = items.filter(i => !i.lock && !flat(i)).sort((a, b) => ORDER[role(a)] - ORDER[role(b)] || b.w * b.d - a.w * a.d), base = items.filter(i => i.lock && !flat(i)), solid = items.filter(i => !flat(i)); if (!todo.length || todo.length > 24) { yield { done: [] }; return; }
   const W = new Walk(sc), Q = new Walk(sc, 10), J0 = judge(sc, items, W), F0 = facts(sc, items), n = todo.length, cheap = L => { let v = 0; for (let i = 0; i < L.length; i++) { const it = L[i], o = old.get(it.id); v += single(sc, it) + effort(it, o); for (let k = i + 1; k < L.length; k++) v += pair(it, L[k]); } let s = 0, t = null; for (const it of L) { s += squeeze(sc, L, it); if (role(it) === 'tv') t = it; } if (t) v += sight(L, t); return v + (s > 1 ? 6 + s * 0.2 : 0); };
   let pool = yield* grow(sc, base, todo, old, n > 6 ? 40 : 60); if (!pool.length) { yield { done: [] }; return; }

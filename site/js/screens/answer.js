@@ -1,3 +1,5 @@
+import { headroom } from '../clearance.js';
+import { sizeStatus, ceilingText } from '../status.js';
 /* Screen 4: the answer in one word, as large as the screen allows, and what to do about it. */
 import { S, mark, unmark, meta } from '../store.js';
 import { t, thing, one } from '../words.js';
@@ -22,9 +24,8 @@ export const facts = {
   }
 };
 export const chosen = () => S.room.items.find(i => i.id === S.sel) || null;
-/* A room that was read from pictures (screens/got.js) stands there in truth: what is narrow or close between things nobody has touched since is no news and no fault. Only what the person moves, adds or changes is judged */
-const still = id => { const i = S.room.items.find(q => q.id === id), w = (meta().was || {})[id]; return !i || !!w && [i.x, i.y, i.r, i.w, i.d].every((v, k) => Math.abs(v - w[k]) < 0.6); };
-const hits = i => { const B = blocked(S.room, i); return B.length && still(i.id) ? B.filter(q => q.with !== 'wall' && q.with !== 'door' && !still(q.with)) : B; }, news = w => w.a || w.b ? !(still(w.a) && still(w.b)) : S.room.items.some(i => !still(i.id));
+/* Estimated coordinates are not evidence that collisions are impossible. */
+const hits = i => blocked(S.room,i), news = () => true;
 /* ask the engine again; the drawing and the words follow when it answers */
 let asked = 0;
 export async function think(A, o = {}) {
@@ -38,6 +39,8 @@ const red = w => ['overlap', 'outside', 'door'].includes(w.kind) || w.red === tr
 export function warnText(w) {
   const cm = Math.max(0, Math.floor(w.cm + 0.05)), a = w.a && kindOf(w.a), b = w.b && kindOf(w.b), v = { cm: Math.max(1, cm), A: a && thing(a, 'A'), b: b && thing(b, 'b'), sb: b && thing(b, 's') };
   switch (w.kind) {
+    case 'ceiling': return t('tooTall', {n: Math.ceil(w.cm)});
+    case 'headroom': return t('closeTop', {n: cm});
     case 'overlap': return t('w_overlap', v); case 'outside': return t('w_outside', { ...v, cm: Math.max(1, Math.round(w.cm)) }); case 'door': { const i = itemOf(w.a) ? a : b; return t('w_door', { sb: thing(i || 'other', 's'), b: thing(i || 'other', 'b') }); }
     case 'pass': return cm < 25 ? t('w_passNo') : a || b ? t('w_passTo', { cm, sb: thing(itemOf(w.b) ? b : a || b, 's'), b: thing(itemOf(w.b) ? b : a || b, 'b') }) : t('w_pass', { cm }); case 'bed': return cm < 4 ? t('w_bedWall') : t('w_bed', { cm }); case 'window': return t('w_window', v);
     case 'front': return t(w.open ? 'w_open' : w.side ? 'w_side' : (KINDS[a] || {}).opens ? 'w_front' : 'w_frontSit', { ...v, cm, need: Math.round(w.need || 0) }); } return '';
@@ -45,11 +48,16 @@ export function warnText(w) {
 /* { state, word, sub, plain } for one piece, or for the whole room */
 export function verdict(it) {
   const C = facts.check, W = C ? C.warnings.filter(news) : [], pass = C && C.walk && C.walk.cm, p = Math.max(0, Math.floor((pass || 0) + 0.05)), passLine = C && C.walk && C.walk.path && C.walk.path.length > 1 ? t(p >= 200 ? 'l_passWide' : p < 25 ? 'w_passNo' : p < 60 ? 'l_passOnly' : 'l_pass', { cm: p }) : C ? t('l_noDoor') : ''; // nothing is said before the engine has answered
+  const tall = it || S.room.items.find(q => headroom(S.room,q).state === 'no');
+  if (tall && headroom(S.room,tall).state === 'no') {
+    const sub = ceilingText(S.room,tall);
+    return {state:'no', word:t(it ? 'a_no' : 'a_allNo'), sub, plain:sub, no:true};
+  }
   if (it) {
     const B = hits(it), F = facts.fit && facts.fit.id === it.id ? facts.fit.f : null;
     if (B.length) { if (F && F.state === 'no') { const l = F.lack && F.lack.cm > 0 ? t(F.lack.side === 'd' ? 'l_lackD' : 'l_lackW', { cm: Math.max(1, Math.ceil(F.lack.cm)) }) : t('l_noplace'); return { state: 'no', word: t('a_no'), sub: l, plain: t('a_no') + '. ' + l, no: true, f: F }; } if (!F && facts.busy) return { state: 'none', word: t('a_wait'), sub: '', plain: '' };
       const q = B[0], l = q.with === 'wall' ? t('w_outside', { A: thing(it.kind, 'A'), cm: Math.max(1, Math.round(q.cm)) }) : q.with === 'door' ? t('w_door', { sb: thing(it.kind, 's'), b: thing(it.kind, 'b') }) : t('w_overlap', { A: thing(it.kind, 'A'), b: thing(kindOf(q.with), 'b'), sb: thing(kindOf(q.with), 's'), cm: Math.max(1, Math.round(q.cm)) }); return { state: 'no', word: t('a_here'), sub: l, plain: l, here: true, f: F }; }
-    const mine = W.filter(w => w.a === it.id || w.b === it.id || w.kind === 'pass'), tight = mine.length || F && !C && F.state === 'tight'; return { state: tight ? 'tight' : 'fits', word: t(tight ? 'a_tight' : 'a_fits'), sub: passLine, plain: t(tight ? 'a_tightLong' : 'a_fits') + '. ' + passLine, pass: true, f: F };
+    const mine = W.filter(w => w.a === it.id || w.b === it.id || w.kind === 'pass'), tight = mine.length || headroom(S.room,it).state === 'tight' || F && F.state === 'tight'; return { state: tight ? 'tight' : 'fits', word: t(tight ? 'a_tight' : 'a_fits'), sub: ceilingText(S.room,it) || passLine, plain: t(tight ? 'a_tightLong' : 'a_fits') + '. ' + passLine, pass: true, f: F };
   }
   if (!S.room.items.length) return { state: 'none', word: t('a_empty'), sub: unit() === 'ft' ? t('st_areaFt', { n: squareFeet(area(S.room.poly)) }) : t('s_area', { n: one(area(S.room.poly) / 1e4) }), plain: '' }; const bad = S.room.items.some(i => hits(i).length); if (bad) return { state: 'no', word: t('a_allNo'), sub: '', plain: t('a_allNo') }; if (!C) return { state: 'none', word: t('a_wait'), sub: '', plain: '' };
   return { state: W.length ? 'tight' : 'fits', word: t(W.length ? 'a_allTight' : 'a_all'), sub: passLine, plain: passLine, pass: true };
@@ -58,7 +66,7 @@ export function verdict(it) {
 /* ---------- changing the piece ---------- */
 /* a new size keeps the piece at the walls it stood against */
 function grow(it, key, v) {
-  const G = gaps(S.room, it.id) || {}, odd = Math.round(turn(it.r) / 90) % 2, X = o => (odd ? o.d : o.w) / 2, Y = o => (odd ? o.w : o.d) / 2, x0 = X(it), y0 = Y(it), at = k => G[k] && G[k].cm < 1.2; it[key] = v; delete it.guess; if (turn(it.r) % 90 !== 0) { pushIn(S.room, it); return; }
+  const G = gaps(S.room, it.id) || {}, odd = Math.round(turn(it.r) / 90) % 2, X = o => (odd ? o.d : o.w) / 2, Y = o => (odd ? o.w : o.d) / 2, x0 = X(it), y0 = Y(it), at = k => G[k] && G[k].cm < 1.2; it[key] = v; if (turn(it.r) % 90 !== 0) { pushIn(S.room, it); return; }
   const dx = X(it) - x0, dy = Y(it) - y0; if (at('w') && !at('e')) it.x += dx; else if (at('e') && !at('w')) it.x -= dx; if (at('n') && !at('s')) it.y += dy; else if (at('s') && !at('n')) it.y -= dy; pushIn(S.room, it);
 }
 function edit(A, f) { mark(); f(chosen()); buzz(8); A.changed(); A.draw(); think(A, { still: true }); }
@@ -73,7 +81,7 @@ function sizeBox(A, it, key) {
 }
 let late = 0; const soon = A => { clearTimeout(late); late = setTimeout(() => { if (S.screen === 'answer' && !A.openId) A.sc.update(A); }, 60); };
 /* the word and the line under it, quickly, also while a finger moves */
-function live(A) { const v = verdict(chosen()); A.verdict = v; A.head({ word: v.word, big: true, state: v.state, sub: v.pass && v.sub ? h('button', { type: 'button', on: { click: () => { if (facts.check) A.plan.walk(facts.check.walk); } } }, v.sub) : v.sub }); A.plan.set(facts.forPlan()); }
+function live(A) { const v = verdict(chosen()); A.verdict = v; A.head({ word: v.word, big: true, state: v.state, detail: sizeStatus(S.room,chosen()) + ' · ' + t('ceiling') + ' ' + S.room.h + ' ' + t('cm'), sub: v.pass && v.sub ? h('button', { type: 'button', on: { click: () => { if (facts.check) A.plan.walk(facts.check.walk); } } }, v.sub) : v.sub }); A.plan.set(facts.forPlan()); }
 
 function warnings(A, it) {
   const C = facts.check; if (!C) return []; const W = C.warnings.filter(w => news(w) && (!it || !hits(it).length || !(w.a === it.id || w.b === it.id))); if (!W.length) return []; const row = w => h('div', { cls: 'warn' }, icon('alert'), h('button', { type: 'button', cls: 'tx', on: { click: () => { shut(); const id = itemOf(w.a) ? w.a : itemOf(w.b) ? w.b : null; if (id && id !== S.sel) { S.sel = id; A.draw(); think(A, { still: true }); } if (w.kind === 'pass' && facts.check) A.plan.walk(facts.check.walk); } } }, warnText(w)), w.fix ? btn(t('fix'), () => { shut(); mark(); const id = S.sel; A.use(w.fix); S.sel = S.room.items.some(i => i.id === id) ? id : null; buzz(12); A.walkNow = true; A.changed(); A.draw(); think(A); }, 'soft') : null);
@@ -81,11 +89,18 @@ function warnings(A, it) {
 }
 
 /* through the door: only a clear "no" with sizes that were not guessed is a warning; the rest is told in the sheet */
-function doorLine(it, F) { const D = F && F.door; if (!D || !D.have) return null; const v = { need: Math.ceil(D.need), have: Math.round(D.have) }; return { bad: !D.ok && !D.near && !D.apart && !S.room.guess.door, text: t(D.ok ? 'doorOk' : D.near ? 'doorNear' : D.apart ? 'doorApart' : 'doorNo', v) }; }
+function doorLine(it, F) {
+  const d = F?.door;
+  if (!d?.have) return null;
+  const s = t(d.state === 'fits' ? 'openingFit' : d.state === 'tight' ? 'openingTight' : 'openingNo');
+  const text = t('openingOnly',{w:d.have,h:d.height,s});
+  return { bad: d.state !== 'fits', text };
+}
 
 export function details(A) { // everything about one piece, in a sheet
   const it = chosen(); if (!it) return; const F = facts.fit && facts.fit.id === it.id && facts.fit.f, D = F && F.door, K = KINDS[it.kind], again = () => { shut(true); A.draw(); details(A); }, sizes = K.sizes || [];
-  const L = [h('div', { cls: 'pair' }, ['w', 'd', 'h'].map(k => sizeBox(A, it, k).el)), sizes.length ? h('div', { cls: 'row', id: 'usual' }, sizes.map(([w, d]) => btn(w + ' × ' + d, () => { edit(A, q => { grow(q, 'w', w); grow(q, 'd', d); }); again(); }, 'soft' + (Math.round(it.w) === w && Math.round(it.d) === d ? ' on' : '')))) : null,
+  const L = [h('div', { cls: 'pair' }, ['w', 'd', 'h'].map(k => sizeBox(A, it, k).el)),
+    it.guess ? btn(t('verifiedDims'), () => { edit(A, q => { delete q.guess; }); again(); }, 'soft') : null, sizes.length ? h('div', { cls: 'row', id: 'usual' }, sizes.map(([w, d]) => btn(w + ' × ' + d, () => { edit(A, q => { grow(q, 'w', w); grow(q, 'd', d); q.guess = true; }); again(); }, 'soft' + (Math.round(it.w) === w && Math.round(it.d) === d ? ' on' : '')))) : null,
     role(it) === 'table' ? tapeBoxSeats(A, it) : null, D && D.have ? h('p', { cls: 'hint' }, doorLine(it, F).text + (S.room.guess.door ? ' ' + t('doorGuess') : '')) : null, F && F.largest && F.largest.w && F.state !== 'no' ? h('p', { cls: 'hint' }, t('largest', { cm: Math.floor(F.largest.w) })) : null];
   const M = [[it.lock ? t('unlock') : t('lock'), it.lock ? 'unlock' : 'lock', () => { lockIt(A); again(); }], [t('turn'), 'turn', () => { shut(); turnIt(A); }], flat(it) ? null : [t('wa_way'), 'come', () => { shut(true); A.go('way'); }], K.hand ? [t('flipSide'), 'move', () => { edit(A, q => { q.flip = !q.flip; }); again(); }] : null, K.open || K.up || it.kind === 'wardrobe' || K.role === 'tv' ? [t(K.role === 'tv' ? 'pc_inch' : K.open ? 'pc_open' : K.up ? 'pc_up' : 'pc_doors'), 'ruler', () => { shut(); import('./shelves.js').then(m => m.more(A, it.id)).catch(A.lost); }] : null, [t('another'), 'copy', () => { shut(); import('./pick.js').then(m => m.add(A, it.kind, null, it)); }], A.canAr ? [t('seeReal'), 'phone', () => import('./extras.js').then(m => m.openReal(A)).catch(A.lost)] : null, [t('takeOut'), 'bin', () => { shut(); takeOut(A); }]].filter(Boolean);
   sheet(thing(it.kind), [L, h('div', { cls: 'menu two' }, M.map(([w, i, f]) => btn(w, f, '', i)))]);
@@ -114,7 +129,7 @@ export default {
   update(A) { if (A.openId) return; live(A); const it = chosen(); if (it && A.boxes) A.boxes.forEach((b, i) => { b.set(it[i ? 'd' : 'w']); const l = b.el.querySelector('label'), s = t(i ? 'depth' : 'width') + (it.guess ? ', ' + t('usual') : ''); if (l.textContent !== s) l.textContent = s; }); this.extra(A, A.verdict, it); this.over(A); },
   extra(A, v, it) {
     const m = document.getElementById('more'); if (!m) return; const out = []; if (v.no && v.f && v.f.largest && v.f.largest.w >= KINDS[it.kind].w[0]) { const cm = Math.floor(v.f.largest.w); out.push(h('div', { cls: 'warn' }, h('span', { cls: 'tx' }, t('largest', { cm })), btn(t('makeIt', { cm }), () => { mark(); const q = chosen(); grow(q, 'w', cm); const m = meta(); m.auto = (m.auto || []).concat(q.id); A.walkNow = true; A.changed(); A.draw(); think(A); }, 'soft'))); }
-    if (v.here && v.f && v.f.place) out.push(h('div', { cls: 'warn' }, h('span', { cls: 'tx' }, t('l_elsewhere')), btn(t('moveThere'), () => moveTo(A, v.f.place), 'soft'))); const D = it && doorLine(it, v.f); if (D && D.bad) out.push(h('div', { cls: 'warn' }, icon('alert'), h('span', { cls: 'tx' }, D.text), btn(t('wa_seeWay'), () => A.go('way'), 'soft'))); if (!out.length) out.push(...warnings(A, it)); if (!out.length && it && it.guess) out.push(h('p', { cls: 'hint' }, facts.places().length ? [h('i', { cls: 'dot' }), ' ', t('green')] : t('sizeGuess'))); m.replaceChildren(...out.filter(Boolean));
+    if (v.here && v.f && v.f.place) out.push(h('div', { cls: 'warn' }, h('span', { cls: 'tx' }, t('l_elsewhere')), btn(t('moveThere'), () => moveTo(A, v.f.place), 'soft'))); const D = it && doorLine(it, v.f); if (D && D.bad) out.push(h('div', { cls: 'warn' }, icon('alert'), h('span', { cls: 'tx' }, D.text), btn(t('wa_seeWay'), () => A.go('way'), 'soft'))); if (!out.length) out.push(...warnings(A, it)); if (!out.length && it && it.guess) out.push(h('p', { cls: 'hint' }, facts.places().length ? [h('i', { cls: 'dot' }), ' ', t('green')] : t('sizeGuess'))); m.replaceChildren(h('p', {cls:'accuracy'}, sizeStatus(S.room,it) + ' · ' + t('ceiling') + ' ' + S.room.h + ' ' + t('cm')), ...out.filter(Boolean));
   },
   over(A) { if (S.room.items.length && !document.getElementById('b-look')) { const l = btn(t('look'), () => A.go('look'), 'soft', 'look'); l.id = 'b-look'; document.getElementById('over').append(l); } if (A.can3d && !document.getElementById('b-3d')) { const b = btn(t(document.documentElement.classList.contains('is3d') ? 'view2d' : 'view3dShort'), () => import('./extras.js').then(m => m.open3d(A)).catch(A.lost), 'soft', 'cube'); b.id = 'b-3d'; document.getElementById('b-back').after(b); } if (A.can3d === undefined && facts.check) { A.can3d = false; import('./extras.js').then(m => m.find(A)).catch(() => { }); } if (DESK.matches || document.getElementById('half')) import('../views.js').then(m => m.begin(A)).catch(() => { }); if (MOUSE.matches || DESK.matches) import('../desk.js').then(m => m.start(A)).catch(() => { }); },
   again(A) { facts.gap = null; facts.fit = null; think(A, { still: true }); },

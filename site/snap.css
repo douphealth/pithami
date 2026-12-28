@@ -1,0 +1,20 @@
+/* The screen that reads a room out of one photo. The picture itself (#tr) and the running tape are those of trace.css; colours and sizes come from app.css. */
+[data-screen="snap"] :is(#plan, #b-more, #b-whole, #b-3d) { display: none; }
+[data-screen="snap"] #scr { display: grid; gap: 8px; } [data-screen="snap"] #scr[hidden] { display: none; } [data-screen="snap"] .foot { margin-top: 0; } [data-screen="snap"] .links { margin-top: -4px; } [data-screen="snap"] .hint { margin: 0; }
+.sn-go { display: grid; gap: 8px; } .sn-go .b { width: 100%; min-height: 54px; } @media (max-height: 620px) { .sn-go { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } .sn-go .b { padding: 0 8px; font-size: 1.02rem; } .sn-go .b.soft svg { display: none; } }
+/* what is being done right now, with a mark when it is done */
+.sn-steps { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 10px; } .sn-steps li { display: flex; align-items: center; gap: 12px; min-height: 28px; font-size: 1.08rem; color: var(--quiet); } .sn-steps li.did, .sn-steps li.now { color: var(--ink); } .sn-steps li.now { font-weight: 600; }
+.sn-steps i { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--soft2); } .sn-steps .did i { background: var(--ink); color: var(--on); box-shadow: none; } .sn-steps .did .ico { width: 17px; height: 17px; stroke-width: 2.6; }
+.sn-steps .now i { box-shadow: inset 0 0 0 3px var(--soft2); position: relative; } .sn-steps .now i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px solid transparent; border-top-color: var(--ink); animation: sn-turn .9s linear infinite; } @keyframes sn-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .sn-steps .now i::after { animation: none; border-color: var(--ink); } }
+.sn-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .sn-big { flex-direction: column; gap: 3px; min-height: 76px; padding: 8px 10px; font-size: 1.15rem; } .sn-big small { font: 400 .95rem/1.2 var(--txt); color: var(--quiet); }
+.sn-refs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; } .sn-refs .b { grid-column: span 2; min-width: 0; padding: 0 6px; gap: 5px; font-size: 1.02rem; overflow-wrap: anywhere; } .sn-refs .b:nth-child(n+4) { grid-column: span 3; } .sn-refs:not(:has(.b:nth-child(5))) .b { grid-column: span 3; } .sn-refs .ico { width: 20px; height: 20px; }
+@media (max-width: 345px) { .sn-refs .b { font-size: .95rem; padding: 0 3px; } }
+@media (max-height: 620px) and (max-width: 559px) { [data-screen="snap"] .sn-hint { display: none; } .sn-big { min-height: 62px; } }
+@media (orientation: landscape) and (max-height: 480px) { [data-screen="snap"] .sn-hint { display: none; } }
+.sn-bar { appearance: none; width: 100%; height: 14px; border: 0; border-radius: 7px; overflow: hidden; background: var(--line, rgba(23,51,47,.18)); } .sn-bar::-webkit-progress-bar { background: transparent; } .sn-bar::-webkit-progress-value { background: #FFCE1F; border-radius: 7px; transition: width .25s; } .sn-bar::-moz-progress-bar { background: #FFCE1F; border-radius: 7px; }
+
+.sn-check {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:0;gap:4px;padding:0;margin:6px 0}
+.sn-check legend {font-weight:700}
+.sn-check label {display:flex;align-items:center;gap:6px;font-size:.88rem;min-height:44px;cursor:pointer}
+.sn-check input {height:20px;width:20px}

@@ -1,0 +1,20 @@
+/* The screen "Ιδέες". Loaded with js/screens/ideas.js. */
+/* while ideas come in, the list keeps its height, so that the plan above it stands still */
+.id-many #panel { max-height: 64vh; max-height: min(64vh, 64dvh); } .id-busy #panel { height: 64vh; height: min(64vh, 64dvh); }
+.id-top { padding-bottom: 6px; } .id-q { font: 600 1rem/1.25 var(--num); margin: 2px 0 6px; }
+.id-who { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .id-who .b { padding: 0 4px; font-size: 1rem; min-height: 48px; overflow-wrap: anywhere; }
+.id-plans { margin-top: 10px; } .id-plans .b { width: 100%; min-height: 50px; }
+#id-now { margin-top: 10px; font-size: 1rem; color: var(--ink); }
+#id-list section { margin-top: 18px; } #id-list h2 { font-size: 1.28rem; margin-bottom: 6px; }
+.id-card { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; min-height: 108px; padding: 8px 10px 8px 8px; border-radius: 12px; background: var(--soft); text-align: left; } .id-card:active { background: var(--soft2); } #id-list li + li { margin-top: 8px; }
+.id-pic { display: flex; flex-direction: column; align-items: center; gap: 4px; } .id-card canvas { border-radius: 6px; } .id-tx { min-width: 0; display: flex; flex-direction: column; gap: 8px; } .id-say { font-size: 1rem; line-height: 1.3; overflow-wrap: break-word; }
+.id-num { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px 7px; min-width: 0; } .id-num .plate { white-space: nowrap; flex: none; } .id-un { font: 600 .95rem/1.2 var(--num); } .id-was { font-weight: 500; color: var(--quiet); white-space: nowrap; }
+.id-tag { font: 600 .9rem/1.2 var(--num); padding: 4px 9px; border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--quiet); color: var(--quiet); } .id-tag.free { background: var(--ink); color: var(--on); box-shadow: none; }
+.id-wait { display: flex; align-items: center; gap: 10px; margin: 16px 0 6px; min-height: 28px; font-weight: 500; } .id-wait i { width: 44px; height: 10px; flex: none; background: repeating-linear-gradient(90deg, var(--tick) 0 1.5px, transparent 1.5px 8px), var(--tape); animation: id-run .8s linear infinite; } @keyframes id-run { to { background-position: 8px 0, 0 0; } }
+#id-end .hint { margin-top: 12px; }
+.id-one .slide { margin-top: 0; } .id-what { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 2px; } .id-top2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .id-top2 .b.ic { width: 48px; min-width: 48px; min-height: 48px; background: var(--soft); border-radius: 24px; } .id-what p { font-size: 1.08rem; line-height: 1.32; } .id-what .plate { font-size: 1.7rem; }
+@media (hover: hover) { .id-card:hover { background: var(--soft2); } }
+@media (max-width: 359px) { .id-card { grid-template-columns: 84px minmax(0, 1fr); gap: 10px; } .id-card canvas { width: 84px !important; height: 74px !important; } }
+@media (min-width: 560px) and (orientation: landscape), (min-width: 900px) { .id-many #panel { max-height: none; } .id-busy #panel { height: auto; } }
+@media (max-width: 17rem) { .id-who { grid-template-columns: repeat(2, minmax(0, 1fr)); } .id-card { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .id-wait i { animation: none; } }

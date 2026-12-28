@@ -1,3 +1,4 @@
+import { headroom, doorCheck, rectIn } from './clearance.js';
 /* The two big answers: does this piece fit and where (fitNow), and what is wrong with the room as it stands (checkNow).
    "Fits" is decided exactly, not on a grid: if a piece can stand anywhere with a given turn, it can also stand in some corner,
    touching two things. So all such corners are tried, and each is tested against walls, door leaves and the other pieces. */
@@ -5,7 +6,7 @@ import { facing, cs, front, toWorld, toLocal, onWall, corners, overlap, outside,
 import { KINDS, role, flat, parts, zones, sides, useOf, leastOf, mayShare, mayStandBefore } from './catalog.js';
 import { ahead, edges, blocked, pushIn } from './fit.js';
 import { scene, Walk, CAP } from './walk.js';
-import { single, pair, spots, strips, clash, squeeze } from './taste.js';
+import { single, pair, spots, strips, beside, clash, squeeze } from './taste.js';
 export const RED = 60, FINE = 75;
 
 /* ---------- where can a piece stand ---------- */
@@ -21,12 +22,13 @@ function grow(K, q) {
 /* everything that limits a piece at one turn. free = with the floor it needs in front (and that others need), else only the bodies */
 export class Stand {
   constructor(sc, items, it, r, extra) {
-    const o = { ...it, x: 0, y: 0, r }, P = parts(o), Z = extra ? extra(o) : []; this.sc = sc; this.r = r; this.C = []; this.at = P.concat(Z); /* the middles that must lie in the room */ const add = (K, q) => this.C.push(grow(K, q)), others = items.filter(b => b.id !== it.id && !flat(b));
+    const o = { ...it, x: 0, y: 0, r }, P = parts(o), Z = extra ? extra(o) : []; this.tooTall = headroom(sc.room, it).state === 'no'; this.sc = sc; this.r = r; this.C = []; this.at = P.concat(Z); /* the middles that must lie in the room */ const add = (K, q) => this.C.push(grow(K, q)), others = items.filter(b => b.id !== it.id && !flat(b));
     for (const q of P) { for (const w of sc.ws) add(segment(w), q); if (flat(it)) continue; for (const d of sc.doors) if (d.leaves.length) for (const l of d.leaves) add(leafShape(l), q); else { const c = onWall(d.w, d.o.at + d.o.w / 2, 30); add(solid({ x: c[0], y: c[1], w: d.o.w, d: 60, r: facing(d.w.n) }), q); }
       for (const b of others) { if (!mayShare(it, b)) for (const k of parts(b)) add(solid(k), q); if (extra) if (!mayStandBefore(b, it)) for (const z of zones(b)) add(solid(z), q); } }
     for (const z of Z) { for (const w of sc.ws) add(segment(w), z); for (const b of others) if (!mayStandBefore(it, b)) for (const k of parts(b)) add(solid(k), z); }
   }
   ok(x, y) {
+    if (this.tooTall) return false;
     const C = this.C; for (let n = 0; n < C.length; n++) { const c = C[n]; let out = false; for (let i = 0; i < c.length; i += 3) if (c[i] * x + c[i + 1] * y > c[i + 2] - 1e-5) { out = true; break; } if (!out) { if (n > 3) { C.splice(n, 1); C.unshift(c); } return false; } } return this.at.every(q => inside(this.sc.poly, x + q.x, y + q.y)); // what says no most often is asked first
   }
   /* all corner places; with first = true only one */
@@ -52,11 +54,31 @@ const possible = (sc, items, it, free) => turns(sc, it, !free).some(r => (free ?
 export function fitNow(room, item) {
   const items = room.items.filter(i => i.id !== item.id), base = { ...room, items }, sc = scene(base), B = sc.B, it = { ...item, r: turn(item.r || 0) }; if (it.kind === 'round') it.d = it.w;
   const g = Math.max(2, Math.ceil(Math.sqrt((B[2] - B[0]) * (B[3] - B[1]) / 40000) * 2) / 2), map = { g, x0: B[0], y0: B[1], cols: Math.ceil((B[2] - B[0]) / g), rows: Math.ceil((B[3] - B[1]) / g), cells: null }; map.cells = new Uint8Array(map.cols * map.rows);
-  let free = true, L = places(sc, items, it, true, map); if (!L.length) { free = false; L = places(sc, items, it, false, map); }
+  const height = headroom(room, it);
   const out = { state: 'no', place: null, lack: null, pass: 0, passAt: null, passSeg: null, map, places: [], largest: { w: 0, state: 'no' }, door: throughDoor(room, it) };
+  out.height = height;
+  if (height.state === 'no') { out.lack = { side: 'h', cm: -height.gap }; return out; }
+  let free = true, L = places(sc, items, it, true, map);
+  if (!L.length) { free = false; L = places(sc, items, it, false, map); }
+  // Narrow angle intervals can be much smaller than a one-degree grid. Check
+  // the exact empty-bounds angle and the user's rotation against every solid.
+  if (!L.length) {
+    const a = rectIn(it.w, it.d, B[2]-B[0], B[3]-B[1]) * 180 / Math.PI;
+    const angles = new Set([it.r, ...(a >= 0 ? [a, 180-a, 180+a, 360-a] : [])]);
+    if (items.length < 16) for (let r = 5; r < 180; r += 5) angles.add(r);
+    for (const r of angles) {
+      if (r % 90 === 0) continue;
+      const stand = new Stand(sc, items, it, r);
+      for (const [x,y] of stand.corners(true)) {
+        const p = { ...it, x, y, r, n: 5 };
+        if (!blocked(base,p).length) L.push(p);
+      }
+      if (L.length >= 4) break;
+    }
+  }
   if (L.length) {
     /* the coarse grid sorts the places, the fine one measures those that are shown */ const Q = new Walk(sc, 10), W = new Walk(sc), old = w => new Map(w.run(items).stops.map(s => [s.to, s.cm])), was = old(Q), fineWas = old(W), order = rate(sc, items, it, L, Q, was, free), best = [], far = p => best.every(q => dist([p.x, p.y], [q.x, q.y]) >= 45 || angleDiff(p.r, q.r) >= 45 && dist([p.x, p.y], [q.x, q.y]) >= 12); for (const p of order) { if (best.length > 5) break; if (best.length && (p.pass < FINE && best[0].pass >= FINE || p.pass < RED && best[0].pass >= RED || !far(p))) continue; best.push(measure(items, it, p, W, fineWas)); }
-    best.sort((a, b) => (b.pass >= FINE) - (a.pass >= FINE) || a.v - b.v); const b = best[0], pl = p => ({ x: p.x, y: p.y, r: p.r }), fine = free && b.pass >= FINE; out.state = fine ? 'fits' : 'tight'; out.place = pl(b); out.pass = Math.round(b.show); out.passAt = b.at; out.passSeg = b.seg;
+    best.sort((a, b) => (b.pass >= FINE) - (a.pass >= FINE) || a.v - b.v); const b = best[0], pl = p => ({ x: p.x, y: p.y, r: p.r }), fine = free && b.pass >= FINE && height.state === 'fits'; out.state = fine ? 'fits' : 'tight'; out.place = pl(b); out.pass = Math.round(b.show); out.passAt = b.at; out.passSeg = b.seg;
     for (const p of best) if (!(p.pass < FINE && fine || p.pass < RED && b.pass >= RED)) out.places.push(pl(p));
     out.largest = largest(sc, items, it, out.state, Q, was);
   } else { const w = shrink(sc, items, it, 'w'), d = it.kind === 'round' ? 0 : shrink(sc, items, it, 'd'), a = it.w - w, b = it.d - d, less = (side, v) => { let cm = Math.max(1, Math.ceil(v - 0.06)); if (!possible(sc, items, { ...it, [side]: it[side] - cm, ...(it.kind === 'round' ? { d: it.w - cm } : {}) }, false)) cm++; return { cm, side }; }; out.lack = w <= 0 && d <= 0 ? null : d <= 0 || w > 0 && a <= b ? less('w', a) : less('d', b); out.largest = { w: Math.floor(w), state: w > 0 ? 'tight' : 'no' }; }
@@ -85,21 +107,26 @@ function largest(sc, items, it, state, W, was) {
   let lo = Math.floor(it.w), hi = Math.min(1200, Math.ceil(Math.hypot(B[2] - B[0], B[3] - B[1])) + 1); while (hi - lo > 1) { const m = (lo + hi) >> 1; if (possible(sc, items, size(m), free)) lo = m; else hi = m; } if (!free || lo <= it.w || full(lo)) return { w: lo, state };
   hi = lo; lo = Math.floor(it.w); while (hi - lo > 2) { const m = (lo + hi) >> 1; if (full(m)) lo = m; else hi = m; } return { w: lo, state };
 }
-/* through the door: a box passes when its narrowest side and one more side pass. apart = kinds that are usually carried in pieces,
-   near = only a little too thick: a sofa or armchair often passes without feet and cushions */
+/* A single clear opening for the assembled item. No inference about cartons
+   or about getting from one opening to the next. */
 export function throughDoor(room, it) {
-  const D = room.openings.filter(o => o.kind === 'door' || o.kind === 'opening'), s = [it.w, it.d, it.h], loose = ['bed', 'single', 'wardrobe', 'desk', 'dining', 'round', 'bookcase', 'crib'].includes(it.kind) || !!KINDS[it.kind].apart; let best = null;
-  for (const o of D) { let need = 1e9; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (i !== j && s[j] <= o.h - 2) need = Math.min(need, s[i]); if (need > 1e8) need = Math.min(...s); const ok = need <= o.w - 2, q = { ok, near: !ok && ['sofa', 'chair'].includes(role(it)) && need <= o.w + 10, need: Math.round(need), have: Math.round(o.w), apart: loose }; if (!best || q.ok && !best.ok || q.ok === best.ok && q.have > best.have) best = q; } return best || { ok: true, need: Math.round(Math.min(...s)), have: null, apart: loose };
+  const rank = { fits: 0, tight: 1, no: 2 };
+  const doors = room.openings.filter(o => ['door','opening'].includes(o.kind))
+    .map(o => ({...doorCheck(o, [it.w, it.d, it.h]), id: o.id}));
+  return doors.sort((a,b) => rank[a.state]-rank[b.state] || b.have-a.have)[0]
+    || { ok: false, state: 'none', have: null };
 }
 
 /* ---------- what is wrong ---------- */
-const ORDER = { outside: 0, overlap: 1, door: 2, pass: 3, front: 4, bed: 5, window: 6 };
+const ORDER = { ceiling: -1, headroom: 7, outside: 0, overlap: 1, door: 2, pass: 3, front: 4, bed: 5, window: 6 };
 /* all warnings of a layout and the walk through it, without proposals */
 export function judge(sc, items, W) {
   const room = { ...sc.room, items }, out = [], add = (kind, red, cm, a, b, at, o) => out.push({ id: [kind, a, b].join(':'), kind, red, cm: Math.round(cm), a, b, at: at.map(v => Math.round(v * 10) / 10), fix: null, ...o }), tight = new Set(), hit = new Set();
-  for (const it of items) for (const h of blocked(room, it)) { const c = [it.x, it.y]; if (h.with === 'wall') { const p = corners(it).sort((a, b) => far(sc, b) - far(sc, a))[0]; add('outside', true, Math.max(1, h.cm), it.id, 'wall', p); } else if (h.with === 'door') { const o = room.openings.find(q => q.id === h.door); add('door', true, Math.max(1, h.cm), h.door, it.id, mid(c, onWall(sc.ws[o.wall], o.at + o.w / 2, 20))); tight.add(h.door); } else { const k = [it.id, h.with].sort().join(':'); hit.add(it.id); if (tight.has(k)) continue; tight.add(k); const b = items.find(q => q.id === h.with); add('overlap', true, Math.max(1, h.cm), it.id, h.with, mid(c, [b.x, b.y])); } }
+  for (const it of items) for (const h of blocked(room, it)) { const c = [it.x, it.y]; if (h.with === 'ceiling') { add('ceiling', true, Math.ceil(h.cm), it.id, 'ceiling', c); } else if (h.with === 'wall') { const p = corners(it).sort((a, b) => far(sc, b) - far(sc, a))[0]; add('outside', true, Math.max(1, h.cm), it.id, 'wall', p); } else if (h.with === 'door') { const o = room.openings.find(q => q.id === h.door); add('door', true, Math.max(1, h.cm), h.door, it.id, mid(c, onWall(sc.ws[o.wall], o.at + o.w / 2, 20))); tight.add(h.door); } else { const k = [it.id, h.with].sort().join(':'); hit.add(it.id); if (tight.has(k)) continue; tight.add(k); const b = items.find(q => q.id === h.with); add('overlap', true, Math.max(1, h.cm), it.id, h.with, mid(c, [b.x, b.y])); } }
   const m = W.run(items); for (const it of items) {
-    if (flat(it)) continue; const u = useOf(it), R = role(it); if (R === 'bed') { const S = strips(it), E = edges(room, b => b.id === it.id || role(b) === 'night' || mayStandBefore(it, b), sc.ws), f = S.map((z, i) => ahead({ x: z.x, y: z.y, r: it.r + (i ? 90 : 270) }, -30, z.d / 2, E)).map(q => q || { cm: 999, to: 'wall', a: [it.x, it.y], b: [it.x, it.y] }), [lo, hi] = f[0].cm <= f[1].cm ? f : [f[1], f[0]]; if (hi.cm < RED - 0.5) { add('bed', true, hi.cm, it.id, hi.to, mid(hi.a, hi.b), { seg: [hi.a, hi.b], need: FINE }); tight.add(it.id); } else if (it.w >= 120 && lo.cm < RED - 0.5) add('bed', false, lo.cm, it.id, lo.to, mid(lo.a, lo.b), { seg: [lo.a, lo.b], need: RED }); continue; }
+    const height = headroom(room,it);
+    if (height.state === 'tight') add('headroom', false, height.gap, it.id, 'ceiling', [it.x,it.y], {need:height.buffer});
+    if (flat(it)) continue; const u = useOf(it), R = role(it); if (R === 'bed') { const S = beside(it), E = edges(room, b => b.id === it.id || role(b) === 'night' || mayStandBefore(it, b), sc.ws), f = S.map((Z, i) => Z.map(z => ahead({ x: z.x, y: z.y, r: it.r + (i ? 90 : 270) }, -30, z.d / 2, E) || { cm: 999, to: 'wall', a: [it.x, it.y], b: [it.x, it.y] }).reduce((a, b) => b.cm > a.cm ? b : a)), [lo, hi] = f[0].cm <= f[1].cm ? f : [f[1], f[0]]; if (hi.cm < RED - 0.5) { add('bed', true, hi.cm, it.id, hi.to, mid(hi.a, hi.b), { seg: [hi.a, hi.b], need: FINE }); tight.add(it.id); } else if (it.w >= 120 && lo.cm < RED - 0.5) add('bed', false, lo.cm, it.id, lo.to, mid(lo.a, lo.b), { seg: [lo.a, lo.b], need: RED }); continue; }
     const Z = zones(it); if (!Z.length) continue; const skip = b => b.id === it.id || mayStandBefore(it, b), E = edges(room, skip, sc.ws); let w = null, used = 0; for (const z of Z) { const n = z.need || u, [lx, ly] = toLocal(it, z.x, z.y), turned = R === 'table' && Math.abs(lx) > 1 || it.kind === 'crib', r = z.f !== undefined ? z.f : turned ? it.r + (lx > 0 ? 270 : 90) : it.r + (ly < 0 ? 180 : 0), q = ahead({ x: z.x, y: z.y, r }, -n / 2, z.half || (turned ? z.d : z.w) / 2, E); if (!q) continue; if (q.cm >= n - 0.5) used++; q.need = n; q.z = z; q.lack = n - q.cm + (z.hard && q.cm < n - 0.5 ? 1e3 : 0); if (!w || q.lack > w.lack) w = q; }
     if (w && w.cm < w.need - 0.5) { const red = !!w.z.hard || w.cm < (w.need === u ? leastOf(it) : w.need < 50 ? 0 : w.need * 0.8) - 0.5 && !(R === 'table' && (w.cm < 5 || w.cm >= 45) && used) && R !== 'tv'; add('front', red, w.cm, it.id, w.to, mid(w.a, w.b), { seg: [w.a, w.b], need: w.need, ...(w.z.hard ? { open: true } : w.z.side ? { side: true } : {}) }); tight.add(it.id); }
   }
@@ -112,7 +139,7 @@ const weight = w => w.reduce((s, q) => s + (q.red ? 100 : 10), 0);
 
 export function checkNow(room) {
   const sc = scene(room), J = judge(sc, room.items, new Walk(sc)), Q = new Walk(sc, 10), R = v => Math.round(v), q = Q.run(room.items), stops = J.m.stops.map((s, i) => ({ to: s.to, cm: R(s.cm), at: s.at.map(R), path: Q.way(q.stops[i]) })), t = J.m.worst;
-  J.warnings.slice(0, 3).forEach(w => { const items = repair(sc, room.items, J.warnings, w, Q); if (items) w.fix = { ...room, items }; });
+  J.warnings.slice(0, 3).forEach(w => { if (w.b === 'ceiling') return; const items = repair(sc, room.items, J.warnings, w, Q); if (items) w.fix = { ...room, items }; });
   return { warnings: J.warnings, walk: { cm: R(J.m.cm), at: J.m.at.map(R), seg: J.m.seg, path: t ? stops[J.m.stops.indexOf(t)].path : [], stops } };
 }
 /* one small move that takes a warning away and brings no new red one */

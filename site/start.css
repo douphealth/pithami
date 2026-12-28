@@ -11,10 +11,11 @@
 .st-pic { width: 26px; height: 26px; flex: none; } .st-pic .l { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } .st-pic .y { fill: var(--tape); }
 
 /* the rooms of the drawn home can be tapped: the name is the button's face, the whole room its body */
-.st-rm { position: absolute; border-radius: 4px; touch-action: manipulation; } .st-rm > span { position: absolute; transform: translate(-50%, -50%); background: var(--sheet); color: var(--ink); font: 700 .92rem/1 var(--num); padding: 4px 7px 5px; border-radius: 6px; white-space: nowrap; box-shadow: 0 1px 5px rgba(10,30,26,.3); }
+.st-rm { position: absolute; border-radius: 4px; min-height: 44px; touch-action: manipulation; } .st-rm > span { position: absolute; transform: translate(-50%, -50%); background: var(--sheet); color: var(--ink); font: 700 .92rem/1 var(--num); padding: 4px 7px 5px; border-radius: 6px; white-space: nowrap; box-shadow: 0 1px 5px rgba(10,30,26,.3); }
 .st-rm:active { box-shadow: inset 0 0 0 3px var(--ink); background: rgba(255,206,31,.18); } .st-rm.busy { box-shadow: inset 0 0 0 3px var(--ink); } @media (hover: hover) { .st-rm:hover { box-shadow: inset 0 0 0 3px var(--ink); } }
 .st-fit { flex-direction: column; gap: 3px; min-height: 62px; } .st-fit span { font-size: 1.4rem; line-height: 1; } .st-fit small { font: 500 .95rem/1.1 var(--txt); opacity: .86; }
-.st-roads { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.6rem, 100%), 1fr)); gap: 8px; } .st-roads:empty { display: none; } .st-gone { visibility: hidden; } .st-roads .b { justify-content: flex-start; text-align: left; gap: 10px; padding: 6px 10px; min-height: 52px; font-size: 1rem; line-height: 1.15; }
+.st-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .st-two .st-fit { width: 100%; padding: 8px 10px; } .st-two .st-fit span { font-size: 1.25rem; line-height: 1.05; text-wrap: balance; } .st-shot { background: var(--tape); color: var(--tick); box-shadow: inset 0 -9px 0 -1px rgba(27,26,18,.12); } .st-shot.st-fit { padding-bottom: 12px; } .st-shot:not(.st-fit) { width: 100%; justify-content: flex-start; gap: 10px; padding: 6px 10px; min-height: 50px; } .st-shot .y { fill: #FFF3B8; } .st-shot:active { filter: brightness(.93); } @media (hover: hover) { .st-shot:hover { filter: brightness(.96); } }
+.st-roads { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.6rem, 100%), 1fr)); gap: 8px; } .st-roads:empty { display: none; } #b-scan { grid-column: 1 / -1; } @media (max-width: 345px), (orientation: landscape) and (max-height: 480px) { [data-screen="home"] .st-roads { grid-template-columns: 1fr 1fr; } [data-screen="home"] .st-roads .b { font-size: .92rem; gap: 7px; padding: 4px 8px; } } .st-gone { visibility: hidden; } .st-roads .b { justify-content: flex-start; text-align: left; gap: 10px; padding: 6px 10px; min-height: 52px; font-size: 1rem; line-height: 1.15; }
 
 /* which room? nine furnished pictures */
 .st-kinds .st-over { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; align-content: center; gap: clamp(2px, 2.4vh, 22px) 6px; padding: 6px var(--sider) 6px var(--side); } .st-kd { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 9px; min-width: 0; min-height: 0; font: 600 1rem/1.05 var(--num); text-align: center; padding: 4px 2px; }
@@ -38,9 +39,21 @@
 .st-count canvas { display: block; width: 100%; height: 74px; margin: 8px 0 2px; } .st-count h3 { margin: 16px 0 6px; font-size: 1.1rem; } .st-count h3:first-child { margin-top: 0; } .st-count .row { flex-wrap: wrap; } .st-count .st-with { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .st-with .b { padding: 4px; font-size: 1rem; line-height: 1.05; }
 
 @media (max-height: 740px) and (max-width: 559px) { .st-usual { display: none; } .st-fit { min-height: 56px; } .st-roads .b { min-height: 46px; padding: 4px 9px; font-size: .95rem; } .st-roads, #start, [data-screen="home"] #scr, [data-screen="ready"] #scr { gap: 6px; } .st-facts { min-height: 3.6rem; gap: 4px 12px; } }
-@media (max-width: 345px) { .st-acts .b { font-size: .86rem; } .st-rm > span { font-size: .8rem; padding: 3px 5px 4px; } }
+@media (max-width: 420px) { .st-two .st-fit small { font-size: .9rem; } } @media (min-width: 900px) and (min-height: 640px) { .st-two { grid-template-columns: 1fr; gap: 12px; } .st-two .st-fit { min-height: 72px; } .st-two .st-fit span { font-size: 1.45rem; } }
+@media (max-width: 345px) { .st-two .st-fit span { font-size: 1.1rem; } .st-acts .b { font-size: .86rem; } .st-rm > span { font-size: .8rem; padding: 3px 5px 4px; } }
 @media (max-height: 600px) and (max-width: 345px) { [data-screen="home"] #sub:not(:empty) { display: none; } #start small, .st-fit small, .st-rm:is([data-type="hall"], [data-type="bath"]) { display: none !important; } .st-fit { min-height: 48px; } .st-roads .b { font-size: .88rem; gap: 6px; padding: 3px 7px; } }
 @media (orientation: landscape) and (min-width: 560px) and (max-width: 860px) { .st-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st-acts .b { flex-direction: row; justify-content: flex-start; gap: 7px; min-height: 46px; padding: 4px 8px; } }
 @media (max-width: 17rem) { .st-roads, .st-acts, .st-in, .st-count .st-with { grid-template-columns: 1fr; } .st-row { grid-auto-flow: row; } .st-usual { display: none; } .st-fit small { display: none; } .st-kinds .st-over { overflow-y: auto; grid-template: none / repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 900px) and (min-height: 640px) { .st-roads { grid-template-columns: 1fr; } .st-roads .b { min-height: 56px; font-size: 1.1rem; } .st-kd { font-size: 1.2rem; gap: 9px; } #start, [data-screen="home"] #scr, [data-screen="ready"] #scr { gap: 12px; } }
 @media (min-width: 560px) and (max-height: 480px) and (orientation: landscape) { .st-usual { display: none; } .st-facts { min-height: 0; } }
+
+.st-options {min-width:0}
+.st-options summary {text-align:center;cursor:pointer;padding:13px;font-weight:650;min-height:44px}
+.st-options[open] {display:grid;gap:8px}
+.st-options .st-shot {background:transparent;color:inherit;box-shadow:none;border:1px solid currentColor;width:100%;margin:7px 0}
+.st-options strong,.st-options a {display:block;text-align:center;margin:10px auto;font-size:.95rem;color:inherit}
+.st-options a {padding:10px}
+#b-fit {width:100%;padding:12px}
+#b-fit small {font-size:.93rem;line-height:1.2}
+#start a {color:inherit;text-decoration:underline}
+#start a.main {color:var(--g);text-decoration:none}

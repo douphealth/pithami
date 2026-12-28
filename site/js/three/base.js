@@ -41,9 +41,9 @@ const num = (v, d) => (Number.isFinite(+v) && v !== null && v !== '' ? +v : d);
 /* a safe copy: nothing the app saves may break the drawing */
 export function clean(room) {
   const r = room || {}; let poly = Array.isArray(r.poly) ? r.poly.map(p => [num(p[0], 0), num(p[1], 0)]) : []; if (poly.length < 3) poly = [[0, 0], [420, 0], [420, 340], [0, 340]];
-  const h = clamp(num(r.h, 270), 180, 600), ws = walls(poly);
+  const h = clamp(num(r.h, 270), 150, 900), ws = walls(poly);
   const openings = (r.openings || []).filter(o => o && ws[o.wall]).map(o => { const door = o.kind === 'door' || o.kind === 'opening', len = ws[o.wall].len, w = clamp(num(o.w, 80), 20, len); return { ...o, w, at: clamp(num(o.at, 0), 0, len - w), sill: door || o.kind === 'balcony' ? 0 : clamp(num(o.sill, 90), 0, h - 30), h: clamp(num(o.h, door ? 205 : 130), 20, h) }; });
-  const items = (r.items || []).filter(i => i && i.kind).map(i => ({ ...i, x: num(i.x, 0), y: num(i.y, 0), r: num(i.r, 0), w: clamp(num(i.w, 80), 5, 900), d: clamp(num(i.d, 60), 3, 900), h: clamp(num(i.h, TALL[i.kind] || 80), 1, 400) }));
+  const items = (r.items || []).filter(i => i && i.kind).map(i => ({ ...i, x: num(i.x, 0), y: num(i.y, 0), r: num(i.r, 0), w: clamp(num(i.w, 80), 5, 900), d: clamp(num(i.d, 60), 3, 900), h: clamp(num(i.h, TALL[i.kind] || 80), 1, 600) }));
   return { ...r, poly, h, openings, items, fixed: r.fixed || [] };
 }
 /* cuts a clockwise plan into triangles */

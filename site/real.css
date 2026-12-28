@@ -1,0 +1,7 @@
+/* The switch "As it is / Drawing" over the 3D view (js/three/index.js) */
+.x3-as { position: absolute; left: 12px; top: 12px; z-index: 2; display: flex; padding: 3px; border-radius: 25px; background: var(--sheet, #FFFDF7); box-shadow: 0 0 0 2px var(--ink, #16130A); }
+.x3-one { min-height: 44px; min-width: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: none; color: var(--ink, #16130A); font: 600 16px/1.2 var(--txt, system-ui, sans-serif); white-space: nowrap; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.x3-one[aria-pressed="true"] { background: var(--ink, #16130A); color: var(--sheet, #FFFDF7); }
+.x3-one:focus-visible { outline: 3px solid var(--tape, #FFCE1F); outline-offset: 2px; }
+@media (max-width: 340px) { .x3-one { padding: 0 11px; font-size: 15px; } }
+@media (prefers-color-scheme: dark) { .x3-as { background: var(--sheet, #26241F); box-shadow: 0 0 0 2px var(--ink, #F4EEE2); } .x3-one { color: var(--ink, #F4EEE2); } .x3-one[aria-pressed="true"] { background: var(--ink, #F4EEE2); color: var(--sheet, #26241F); } }

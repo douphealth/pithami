@@ -1,3 +1,4 @@
+import { headroom } from './clearance.js';
 /* Better layouts with the person's own furniture. The big things are placed first and the rest around them, many plans side by side;
    the best ones are walked through and measured, and only a plan that is clearly better than the present one is shown. Same room, same answer. */
 import { dist, angleDiff, toLocal, clamp, corners, overlap } from './geom.js';
@@ -22,7 +23,7 @@ export function facts(sc, items) {
 }
 
 /* many plans side by side: every step adds one piece to each plan and keeps the best */
-function* grow(sc, base, todo, old, width) {
+export function* grow(sc, base, todo, old, width) {
   let P = [{ items: base, v: 0, key: '' }]; for (const it of todo) {
     const N = []; for (const p of P) { const L = spots(sc, p.items, it); L.push({ ...old.get(it.id) }); const seen = []; let any = false; for (const c of L) { if (clash(sc, p.items, c)) continue; const v = p.v + worth(sc, p.items, c, old.get(it.id)); if (seen.some(s => Math.abs(s.x - c.x) + Math.abs(s.y - c.y) < 4 && s.r === c.r)) continue; seen.push(c); any = true; N.push({ items: p.items.concat([c]), v, key: p.items.length === base.length ? [Math.round(c.x / 40), Math.round(c.y / 40), c.r].join() : p.key }); } if (!any) p.dead = true; yield; }
     if (!N.length) return []; N.sort((a, b) => a.v - b.v); const cnt = {}, lim = Math.ceil(width / 5); P = []; for (const n of N) { cnt[n.key] = (cnt[n.key] || 0) + 1; if (cnt[n.key] > lim) continue; P.push(n); if (P.length >= width) break; }
@@ -31,6 +32,7 @@ function* grow(sc, base, todo, old, width) {
 const GOALS = { space: { way: 2, light: 0.01, seat: 1 }, light: { way: 1, light: 0.14, seat: 1 }, seats: { way: 1, light: 0.02, seat: 7 } };
 
 export function* search(room) {
+  if (room.items.some(it => headroom(room,it).state === 'no')) { yield {done: []}; return; }
   const sc = scene(room), items = room.items, old = new Map(items.map(i => [i.id, i])), todo = items.filter(i => !i.lock && !flat(i)).sort((a, b) => ORDER[role(a)] - ORDER[role(b)] || b.w * b.d - a.w * a.d), base = items.filter(i => i.lock && !flat(i)), solid = items.filter(i => !flat(i)); if (!todo.length || todo.length > 24) { yield { done: [] }; return; }
   const W = new Walk(sc), Q = new Walk(sc, 10), J0 = judge(sc, items, W), F0 = facts(sc, items), n = todo.length, cheap = L => { let v = 0; for (let i = 0; i < L.length; i++) { const it = L[i], o = old.get(it.id); v += single(sc, it) + effort(it, o); for (let k = i + 1; k < L.length; k++) v += pair(it, L[k]); } let s = 0, t = null; for (const it of L) { s += squeeze(sc, L, it); if (role(it) === 'tv') t = it; } if (t) v += sight(L, t); return v + (s > 1 ? 6 + s * 0.2 : 0); };
   let pool = yield* grow(sc, base, todo, old, n > 6 ? 40 : 60); if (!pool.length) { yield { done: [] }; return; }
@@ -49,7 +51,7 @@ export function* search(room) {
 function tidy(sc, items, L) { const o = L.map(i => ({ ...i })); for (let i = 0; i < o.length; i++) for (let k = i + 1; k < o.length; k++) { const a = o[i], b = o[k]; if (a.kind !== b.kind || a.w !== b.w || a.d !== b.d || !a.flip !== !b.flip || a.lock || b.lock) continue; const A = items.find(q => q.id === a.id), B = items.find(q => q.id === b.id), d = (p, q) => dist([p.x, p.y], [q.x, q.y]) + (angleDiff(p.r, q.r) > 1 ? 40 : 0); if (d(a, B) + d(b, A) < d(a, A) + d(b, B) - 1) for (const f of ['x', 'y', 'r']) [a[f], b[f]] = [b[f], a[f]]; }
   for (const a of o) { const w = items.find(q => q.id === a.id), p = { ...a, x: w.x, y: w.y, r: w.r }; if (same(a, w) && !clash(sc, o, p)) Object.assign(a, p); } return o; } // less than a centimetre is no move
 /* 1 = the same plan */
-function alike(a, b) { let s = 0, w = 0; for (const x of a) { if (x.lock || LIGHT[role(x)]) continue; const y = b.find(q => q.id === x.id), m = Math.sqrt(x.w * x.d); w += m; s += m * clamp(1 - dist([x.x, x.y], [y.x, y.y]) / 120, 0, 1) * (angleDiff(x.r, y.r) < 20 ? 1 : 0.4); } return w ? s / w : 1; }
+export function alike(a, b) { let s = 0, w = 0; for (const x of a) { if (x.lock || LIGHT[role(x)]) continue; const y = b.find(q => q.id === x.id), m = Math.sqrt(x.w * x.d); w += m; s += m * clamp(1 - dist([x.x, x.y], [y.x, y.y]) / 120, 0, 1) * (angleDiff(x.r, y.r) < 20 ? 1 : 0.4); } return w ? s / w : 1; }
 const LESS = { outside: 1, overlap: 1, door: 1 }; // here fewer cm are better, elsewhere more
 /* does the plan earn its place? Ten more centimetres at the narrowest spot, or a warning fewer, and no new red one; and it must bring what its name says. */
 function offer(sc, room, L, goal, J0, F0, W) {
@@ -60,7 +62,7 @@ function offer(sc, room, L, goal, J0, F0, W) {
 }
 const pose = i => ({ x: i.x, y: i.y, r: i.r }), step = (a, b, o) => ({ id: a.id, from: pose(a), to: pose(b), ...o });
 /* an order in which every piece finds its new place empty. If two stand in each other's way, one waits somewhere free (wait: true); as few as possible wait. */
-function order(sc, before, after) {
+export function order(sc, before, after) {
   const start = new Map(before.map(i => [i.id, i])), size = i => i.w * i.d, hits = (a, b) => !mayShare(a, b) && parts(a).some(p => parts(b).some(q => overlap(p, q) > 0.2)), todo = after.filter(a => { const b = start.get(a.id); return a.x !== b.x || a.y !== b.y || a.r !== b.r; }).sort((a, b) => size(b) - size(a));
   const go = (now, left, waits, out) => {
     now = new Map(now); left = left.slice(); out = out.slice(); for (let i; (i = left.findIndex(a => [...now.values()].every(o => o.id === a.id || !hits(a, o)))) >= 0;) { const [a] = left.splice(i, 1); out.push(step(now.get(a.id), a)); now.set(a.id, a); } if (!left.length) return out; if (!waits) return null;

@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://pithami.pages.dev/</loc>
-    <lastmod>2026-12-24</lastmod>
-  </url>
+  <url><loc>https://pithami.pages.dev/en/</loc></url>
+  <url><loc>https://pithami.pages.dev/en/furniture-fit/</loc></url>
+  <url><loc>https://pithami.pages.dev/en/door-clearance/</loc></url>
+  <url><loc>https://pithami.pages.dev/en/room-planner/</loc></url>
+  <url><loc>https://pithami.pages.dev/en/paint-flooring/</loc></url>
+  <url><loc>https://pithami.pages.dev/en/floor-plan/</loc></url>
+  <url><loc>https://pithami.pages.dev/en/photo-estimate/</loc></url>
+  <url><loc>https://pithami.pages.dev/en/room-scan/</loc></url>
+  <url><loc>https://pithami.pages.dev/el/</loc></url>
+  <url><loc>https://pithami.pages.dev/el/furniture-fit/</loc></url>
+  <url><loc>https://pithami.pages.dev/el/door-clearance/</loc></url>
+  <url><loc>https://pithami.pages.dev/el/room-planner/</loc></url>
+  <url><loc>https://pithami.pages.dev/el/paint-flooring/</loc></url>
+  <url><loc>https://pithami.pages.dev/el/floor-plan/</loc></url>
+  <url><loc>https://pithami.pages.dev/el/photo-estimate/</loc></url>
+  <url><loc>https://pithami.pages.dev/el/room-scan/</loc></url>
 </urlset>

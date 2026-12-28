@@ -74,6 +74,7 @@ const W = {
   g_living: ['Σαλόνι', 'Living room'], g_dining: ['Τραπεζαρία', 'Dining'], g_bedroom: ['Υπνοδωμάτιο', 'Bedroom'], g_work: ['Γραφείο', 'Work'], g_kitchen: ['Κουζίνα', 'Kitchen'], g_bath: ['Μπάνιο', 'Bathroom'], g_small: ['Μικρά', 'Small things'], g_hall: ['Είσοδος', 'Hall'],
 
   // 4 answer
+  a_estimatedFit: ['Μάλλον χωράει', 'Likely fits'],
   a_fits: ['Χωράει', 'It fits'], a_tight: ['Στριμωχτά', 'It’s tight'], a_tightLong: ['Χωράει, αλλά στριμωχτά', 'It fits, but it is tight'], a_no: ['Δεν χωράει', 'It does not fit'], a_here: ['Εδώ όχι', 'Not here'], a_wait: ['Μετράω…', 'Measuring…'],
   a_all: ['Χωράνε όλα', 'It all fits'], a_allTight: ['Στριμωχτά', 'It’s tight'], a_allNo: ['Κάτι δεν χωράει', 'Something does not fit'], a_empty: ['Άδειο δωμάτιο', 'Empty room'],
   l_pass: ['Έχεις {cm} εκ. να περάσεις', 'You have {cm} cm to pass'], l_lack: ['Λείπουν {cm} εκ.', '{cm} cm too big'], l_lackW: ['Λείπουν {cm} εκ. στο πλάτος', '{cm} cm too wide'], l_lackD: ['Λείπουν {cm} εκ. στο βάθος', '{cm} cm too deep'],

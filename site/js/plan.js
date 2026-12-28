@@ -1,9 +1,9 @@
 /* The drawing on the screen and the fingers on it.
    What is touched is decided once, when the finger goes down; from 6 px on the thing moves one to one with the finger. */
 import { mark } from './units.js';
-import { walls, onWall, bounds, corners, toLocal, dist, clamp, nearest, turn } from './geom.js';
+import { walls, onWall, bounds, corners, toLocal, dist, clamp, nearest } from './geom.js';
 import { parts, flat, KINDS, make } from './catalog.js';
-import { leaves, gaps, snap, blocked, pushIn, addOpening, moveOpening } from './fit.js';
+import { leaves, gaps, snap, blocked, addOpening, moveOpening } from './fit.js';
 import { pushWall } from './push.js';
 import { tint } from './look-plan.js';
 import { palette, shell, floor, paint, opening, piece, tuck, shadow, placed, outline, trace, tape, tapeCase, wallTapes, person, order, T } from './draw.js';
@@ -85,8 +85,15 @@ export class Plan {
   down(e) {
     if (e.pointerType === 'mouse') { if (e.button) return; this.cv.focus({ preventScroll: true }); } const [x, y] = this.spot(e); try { this.cv.setPointerCapture(e.pointerId); } catch { } this.P.set(e.pointerId, { x, y }); if (this.from) { this.glide(1e12); }
     if (this.P.size === 1) { this.g = { id: e.pointerId, hit: this.hit(x, y, e.pointerType !== 'mouse'), x0: x, y0: y, x, y, touch: e.pointerType === 'touch', t: now(), live: false }; if (this.g.hit.k === 'spot') this.ghost(x, y); else if (this.g.hit.k === 'item') { this.press = this.g.hit.id; this.ask(); } }
-    else if (this.P.size === 2 && this.g) { const [a, b] = [...this.P.values()], g = this.g, an = Math.atan2(b.y - a.y, b.x - a.x), item = g.hit.k === 'item' && this.o.room.items.find(i => i.id === g.hit.id);
-      if (item && this.o.mode === 'room' && !item.lock) { if (!g.live) this.begin(); g.turn = { an, r: item.r, x: item.x, y: item.y }; } else { if (g.live) this.finish(); this.preview = null; this.g = { pinch: { d: Math.hypot(b.x - a.x, b.y - a.y), k: this.z.k, zx: this.z.x, zy: this.z.y, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }, hit: { k: 'none' }, live: true, hold: false }; } }
+    else if (this.P.size === 2 && this.g) {
+      // Two fingers always control the camera, including on top of a selected item.
+      const [a,b] = [...this.P.values()];
+      if (this.g.live) this.finish();
+      this.preview = this.press = null;
+      this.g = { pinch: { d: Math.max(1, Math.hypot(b.x-a.x,b.y-a.y)), k:this.z.k,
+        zx:this.z.x, zy:this.z.y, mx:(a.x+b.x)/2, my:(a.y+b.y)/2 },
+        hit:{k:'none'}, live:true, hold:false };
+    }
   }
   move(e) {
     const p = this.P.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse' && this.v) { const [x, y] = this.spot(e), h = this.hit(x, y); this.cv.style.cursor = h.k === 'item' || h.k === 'open' ? 'grab' : h.k === 'wall' ? (Math.abs(walls(this.o.room.poly)[h.i].n[0]) > 0.7 ? 'ew-resize' : 'ns-resize') : h.k === 'gap' || h.k === 'place' || h.k === 'spot' || h.k === 'dim' ? 'pointer' : ''; } return; }
@@ -96,24 +103,27 @@ export class Plan {
   follow() {
     if (!this.moved || !this.g) return; this.moved = false; const g = this.g, F = [...this.P.values()];
     if (g.pinch) { if (F.length < 2) return; const [a, b] = F, q = g.pinch, k = clamp(q.k * Math.hypot(b.x - a.x, b.y - a.y) / q.d, 1, 6), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, f = k / q.k; this.z.k = k; this.z.x = mx - this.W / 2 - (q.mx - this.W / 2 - q.zx) * f; this.z.y = my - this.H / 2 - (q.my - this.H / 2 - q.zy) * f; this.goal = this.v = this.fitted(bounds(this.o.room.poly)); if (this.on.zoom) this.on.zoom(k > 1.02); return; }
-    if (g.turn && F.length > 1) { const it = this.o.room.items.find(i => i.id === g.hit.id), [a, b] = F, raw = turn(g.turn.r + (Math.atan2(b.y - a.y, b.x - a.x) - g.turn.an) / DEG), q = Math.round(raw / 90) * 90, r = turn(Math.abs(raw - q) < 9 ? q : Math.round(raw / 5) * 5); if (r !== it.r) { if (r % 90 === 0) buzz(8); it.r = r; it.x = g.turn.x; it.y = g.turn.y; pushIn(this.o.room, it); this.after(it); } return; }
     const p = this.P.get(g.id); if (!p) return; g.x = p.x; g.y = p.y; if (!g.live) { if (Math.hypot(g.x - g.x0, g.y - g.y0) < START && g.hit.k !== 'spot') return; if (!this.begin()) return; } const dx = (g.x - g.x0) / this.v.s, dy = (g.y - g.y0) / this.v.s, R = this.o.room;
     if (g.hit.k === 'item') {
-      const it = R.items.find(i => i.id === g.hit.id); if (!it) return; const up = g.lift ? g.lift * clamp((now() - g.t1) / 140, 0, 1) / this.v.s : 0; if (up && now() - g.t1 < 150) this.moved = true; const b = bounds(R.poly), n = snap(R, it.id, clamp(g.ox + dx, b[0], b[2]), clamp(g.oy + dy - up, b[1], b[3]), Math.min(12, 12 / this.v.s)), key = n.to.join(); if (key !== g.to && n.to.length && key.length > (g.to || '').length) buzz(6); g.to = key; it.x = n.x; it.y = n.y; it.r = n.r; this.after(it);
+      const it = R.items.find(i => i.id === g.hit.id); if (!it) return; const b = bounds(R.poly);
+      // Wall and neighbour magnets win over the 5 cm grid. No finger-lift offset.
+      const grid = n => g.touch ? Math.round(n / 5) * 5 : n;
+      const n = snap(R, it.id, clamp(grid(g.ox+dx),b[0],b[2]), clamp(grid(g.oy+dy),b[1],b[3]),
+        Math.min(10,10 / this.v.s), false), key = n.to.join(); if (key !== g.to && n.to.length && key.length > (g.to || '').length) buzz(6); g.to = key; it.x = n.x; it.y = n.y; it.r = n.r; this.after(it);
     } else if (g.hit.k === 'wall') { const w = g.w; this.on.pull(pushWall(g.poly, w.i, Math.round(dx * w.n[0] + dy * w.n[1])), w.i); }
     else if (g.hit.k === 'open') { const [x, y] = this.cm(g.x, g.y), was = R.openings.find(o => o.id === g.hit.id), r = moveOpening(g.room, g.hit.id, x, y), o = r.openings.find(q => q.id === g.hit.id); if (o && was && o.wall !== was.wall) buzz(8); this.on.slide(r); }
     else if (g.hit.k === 'spot') this.ghost(g.x, g.y);
     else if (g.hit.k === 'floor' || g.hit.k === 'place' || g.hit.k === 'dim') { if (this.z.k > 1) { this.z.x = g.zx + g.x - g.x0; this.z.y = g.zy + g.y - g.y0; this.goal = this.v = this.fitted(bounds(R.poly)); } }
   }
   begin() {
-    const g = this.g, h = g.hit, R = this.o.room; if (h.k === 'item') { const it = R.items.find(i => i.id === h.id); if (!it) return false; if (it.lock) { this.on.locked(it.id); g.hit = { k: 'none' }; return false; } this.on.grab(it.id); g.ox = it.x; g.oy = it.y; const half = Math.min(it.w, it.d) * this.v.s / 2; g.lift = g.touch && half < 30 ? 58 - half : 0; g.t1 = now(); this.touched = it.id; g.hold = true; }
+    const g = this.g, h = g.hit, R = this.o.room; if (h.k === 'item') { const it = R.items.find(i => i.id === h.id); if (!it) return false; if (it.lock) { this.on.locked(it.id); g.hit = { k: 'none' }; return false; } this.on.grab(it.id); g.ox = it.x; g.oy = it.y; this.touched = it.id; g.hold = true; }
     else if (h.k === 'wall') { this.on.grab(null); g.w = walls(R.poly)[h.i]; g.poly = R.poly.map(p => p.slice()); g.hold = true; } else if (h.k === 'open') { if (this.o.mode === 'room' && this.o.open !== h.id) { g.hit = { k: 'floor' }; g.zx = this.z.x; g.zy = this.z.y; g.live = true; return true; } this.on.grab(null); g.room = JSON.parse(JSON.stringify(R)); g.hold = true; } else if (h.k === 'none') return false; g.zx = this.z.x; g.zy = this.z.y; g.live = true; buzz(4); return true;
   }
   after(it) { this.touched = it.id; const b = blocked(this.o.room, it); this.o.hot = new Set(b.length ? [it.id, ...b.map(q => q.door || q.with)] : []); this.on.live(it, b); }
   up(e) {
     if (!this.P.has(e.pointerId)) return; const g = this.g, p = this.P.get(e.pointerId); [p.x, p.y] = this.spot(e); this.moved = true; this.follow(); this.P.delete(e.pointerId); this.press = null; if (!g) return;
     if (g.pinch) { if (!this.P.size) this.g = null; else { const [id, q] = [...this.P][0]; this.g = { id, hit: { k: 'floor' }, x0: q.x, y0: q.y, x: q.x, y: q.y, zx: this.z.x, zy: this.z.y, live: true, t: 0 }; } this.ask(); return; }
-    if (g.turn && this.P.size) { g.turn = null; const it = this.o.room.items.find(i => i.id === g.hit.id), [id, q] = [...this.P][0]; g.id = id; g.x0 = q.x; g.y0 = q.y; g.ox = it.x; g.oy = it.y; g.lift = 0; return; } if (this.P.size) return;
+    if (this.P.size) return;
     if (g.hit.k === 'spot') { const [x, y] = this.cm(p.x, p.y); this.preview = null; this.g = null; this.on.spot(x, y); this.ask(); return; } if (g.live) { this.finish(); return; } this.g = null; const h = g.hit, box = document.activeElement; this.ask(); if (box && box.tagName === 'INPUT') box.blur();
     if (h.k === 'item') { this.on.pick(h.id); this.touched = h.id; } else if (h.k === 'open') this.on.open(h.id); else if (h.k === 'place') this.on.place(h.i); else if (h.k === 'gap') this.on.gap(h.side); else if (h.k === 'dim' || h.k === 'wall') this.on.wall(h.i); else if (h.k === 'floor') this.on.pick(null);
   }

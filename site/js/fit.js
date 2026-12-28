@@ -62,9 +62,9 @@ export function pushIn(room, it, ws = walls(room.poly)) {
 
 /* where a dragged piece should land: { x, y, r, to: [wall number | piece id] }. It turns its back to a wall it comes close to, sits flush at walls,
    corners and neighbours, and lines up with their middles. pull = how many cm away it is caught (give fewer when zoomed in). */
-export function snap(room, id, x, y, pull = 12) {
+export function snap(room, id, x, y, pull = 12, autoTurn = true) {
   const base = typeof id === 'string' ? room.items.find(i => i.id === id) : id; if (!base) return null; const ws = walls(room.poly); if (!inside(room.poly, x, y)) { let m = 1e9, p; for (const w of ws) { const c = nearest(w.a, w.b, x, y), d = dist(c, [x, y]); if (d < m) { m = d; p = onWall(w, clamp(dist(w.a, c), 0.5, w.len - 0.5), 0.5); } } [x, y] = p; } const it = { ...base, x, y }, k = KINDS[it.kind], to = [];
-  if (k.back) { let best = null, bs = 1e9; for (const w of ws) { const s = (x - w.a[0]) * w.t[0] + (y - w.a[1]) * w.t[1], d = (x - w.a[0]) * w.n[0] + (y - w.a[1]) * w.n[1]; if (s < 0 || s > w.len || d > it.d / 2 + pull || d < -60 || w.len < it.w * 0.6) continue; const v = d - (angleDiff(facing(w.n), it.r) < 1 ? 14 : 0); if (v < bs) { bs = v; best = w; } } if (best) it.r = facing(best.n); }
+  if (autoTurn && k.back) { let best = null, bs = 1e9; for (const w of ws) { const s = (x - w.a[0]) * w.t[0] + (y - w.a[1]) * w.t[1], d = (x - w.a[0]) * w.n[0] + (y - w.a[1]) * w.n[1]; if (s < 0 || s > w.len || d > it.d / 2 + pull || d < -60 || w.len < it.w * 0.6) continue; const v = d - (angleDiff(facing(w.n), it.r) < 1 ? 14 : 0); if (v < bs) { bs = v; best = w; } } if (best) it.r = facing(best.n); }
   for (let n = 0; n < 2; n++) for (const w of ws) { // walls
     const s = (it.x - w.a[0]) * w.t[0] + (it.y - w.a[1]) * w.t[1], d = (it.x - w.a[0]) * w.n[0] + (it.y - w.a[1]) * w.n[1], along = reach(it, w.t), g = d - reach(it, w.n); if (s < -along + 1 || s > w.len + along - 1 || d < -60 || g > pull || g < -2 * reach(it, w.n)) continue;
     const c = Math.abs(w.n[0] * front(it.r)[0] + w.n[1] * front(it.r)[1]); if (c > 0.001 && c < 0.999 && g > 0) continue; it.x -= w.n[0] * g; it.y -= w.n[1] * g; if (!to.includes(w.i)) to.push(w.i);

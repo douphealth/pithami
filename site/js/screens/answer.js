@@ -1,5 +1,5 @@
 import { headroom } from '../clearance.js';
-import { sizeStatus, ceilingText } from '../status.js';
+import { estimatedRoom, sizeStatus, ceilingText } from '../status.js';
 /* Screen 4: the answer in one word, as large as the screen allows, and what to do about it. */
 import { S, mark, unmark, meta } from '../store.js';
 import { t, thing, one } from '../words.js';
@@ -27,10 +27,10 @@ export const chosen = () => S.room.items.find(i => i.id === S.sel) || null;
 /* Estimated coordinates are not evidence that collisions are impossible. */
 const hits = i => blocked(S.room,i), news = () => true;
 /* ask the engine again; the drawing and the words follow when it answers */
-let asked = 0;
+let asked = 0, evaluatedRoom = null;
 export async function think(A, o = {}) {
-  const n = ++asked, it = chosen(), room = S.room; facts.busy = true; const jobs = []; if (it) jobs.push(fit(room, it).then(f => { if (f && n === asked) { facts.fit = { id: it.id, f }; settle(A, it); } }));
-  jobs.push(check(room).then(c => { if (c && n === asked) { facts.check = c; if (A.walkNow || o.walk) { A.walkNow = false; A.plan.walk(c.walk); } else if (A.plan.w || o.still) A.plan.walk(c.walk, true); } })); try { await Promise.all(jobs); } catch (e) { console.warn(e); } if (n !== asked) return; facts.busy = false; const s = A.sc; if (s && s.update && (S.screen === 'answer' || S.screen === 'pick')) s.update(A);
+  const n = ++asked, it = chosen(), room = S.room; evaluatedRoom = room.id; facts.busy = true; const jobs = []; if (it) jobs.push(fit(room, it).then(f => { if (f && n === asked && room.id === S.room.id && it.id === S.sel) { facts.fit = { id: it.id, f }; settle(A, it); } }));
+  jobs.push(check(room).then(c => { if (c && n === asked && room.id === S.room.id) { facts.check = c; if (A.walkNow || o.walk) { A.walkNow = false; A.plan.walk(c.walk); } else if (A.plan.w || o.still) A.plan.walk(c.walk, true); } })); try { await Promise.all(jobs); } catch (e) { console.warn(e); } if (n !== asked) return; facts.busy = false; const s = A.sc; if (s && s.update && (S.screen === 'answer' || S.screen === 'pick')) s.update(A);
 }
 /* a piece that the app placed itself follows the best place when it no longer fits where it stands */
 function settle(A, it) { const f = facts.fit.f, now = chosen(); if (!now || now.id !== it.id || !(meta().auto || []).includes(it.id) || now.lock) return; if (f.place && blocked(S.room, now).length) { Object.assign(now, { x: f.place.x, y: f.place.y, r: f.place.r }); A.changed(); think(A, { still: true }); } }
@@ -47,6 +47,13 @@ export function warnText(w) {
 }
 /* { state, word, sub, plain } for one piece, or for the whole room */
 export function verdict(it) {
+  const v = placementVerdict(it);
+  if (v.state !== 'fits' || !(estimatedRoom(S.room) || (it ? it.guess : S.room.items.some(i=>i.guess)))) return v;
+  const word = t('a_estimatedFit');
+  return { ...v, word, plain: [word, v.sub].filter(Boolean).join('. ') };
+}
+
+function placementVerdict(it) {
   const C = facts.check, W = C ? C.warnings.filter(news) : [], pass = C && C.walk && C.walk.cm, p = Math.max(0, Math.floor((pass || 0) + 0.05)), passLine = C && C.walk && C.walk.path && C.walk.path.length > 1 ? t(p >= 200 ? 'l_passWide' : p < 25 ? 'w_passNo' : p < 60 ? 'l_passOnly' : 'l_pass', { cm: p }) : C ? t('l_noDoor') : ''; // nothing is said before the engine has answered
   const tall = it || S.room.items.find(q => headroom(S.room,q).state === 'no');
   if (tall && headroom(S.room,tall).state === 'no') {
@@ -70,14 +77,14 @@ function grow(it, key, v) {
   const dx = X(it) - x0, dy = Y(it) - y0; if (at('w') && !at('e')) it.x += dx; else if (at('e') && !at('w')) it.x -= dx; if (at('n') && !at('s')) it.y += dy; else if (at('s') && !at('n')) it.y -= dy; pushIn(S.room, it);
 }
 function edit(A, f) { mark(); f(chosen()); buzz(8); A.changed(); A.draw(); think(A, { still: true }); }
-export const turnIt = A => { const it = chosen(); if (!it) return; if (it.lock) { say(t('locked'), [t('unlock'), () => lockIt(A)]); return; } edit(A, q => { q.r = turn(Math.round(q.r / 90) * 90 + 90); pushIn(S.room, q); hand(q.id); }); }, lockIt = A => edit(A, q => { q.lock = !q.lock; }), takeOut = A => { const n = S.sel; mark(); A.use({ ...S.room, items: S.room.items.filter(i => i.id !== n) }); S.sel = null; facts.gap = null; A.changed(); A.draw(); think(A, { still: true }); };
+export const turnIt = (A, step = 90) => { const it = chosen(); if (!it) return; if (it.lock) { say(t('locked'), [t('unlock'), () => lockIt(A)]); return; } edit(A, q => { q.r = turn(Math.round(q.r / step) * step + step); pushIn(S.room, q); hand(q.id); }); }, lockIt = A => edit(A, q => { q.lock = !q.lock; }), takeOut = A => { const n = S.sel; mark(); A.use({ ...S.room, items: S.room.items.filter(i => i.id !== n) }); S.sel = null; facts.gap = null; A.changed(); A.draw(); think(A, { still: true }); };
 /* from now on this piece stands where the person put it */
 const hand = id => { const m = meta(); m.auto = (m.auto || []).filter(i => i !== id); };
 function moveTo(A, p) { const it = chosen(); if (!it || !p) return; mark(); Object.assign(it, { x: p.x, y: p.y, r: p.r }); buzz(10); A.walkNow = true; A.changed(); A.draw(); think(A); }
 
 function sizeBox(A, it, key) {
   const K = KINDS[it.kind], go = v => { const q = chosen(); if (!q) return; grow(q, key, v); A.changed(true); live(A); think(A, { still: true }); };
-  return tapeBox({ id: 'p-' + key, label: t({ w: 'width', d: 'depth', h: 'height' }[key]) + (it.guess ? ', ' + t('usual') : ''), value: it[key], min: K[key][0], max: K[key][1], steps: true, start() { mark(); A.undoButtons(); }, end() { unmark(); A.changed(); soon(A); }, on: go, wrong(small) { say(t(small ? 'least' : 'most', { cm: K[key][small ? 0 : 1] })); } });
+  return tapeBox({ id: 'p-' + key, label: t({ w: 'width', d: 'depth', h: 'height' }[key]) + (it.guess ? ', ' + t('usual') : ''), value: it[key], min: Math.min(it[key], K[key][0]), max: Math.max(it[key], K[key][1]), steps: true, start() { mark(); A.undoButtons(); }, end() { unmark(); A.changed(); soon(A); }, on: go, wrong(small) { say(t(small ? 'least' : 'most', { cm: K[key][small ? 0 : 1] })); } });
 }
 let late = 0; const soon = A => { clearTimeout(late); late = setTimeout(() => { if (S.screen === 'answer' && !A.openId) A.sc.update(A); }, 60); };
 /* the word and the line under it, quickly, also while a finger moves */
@@ -102,7 +109,7 @@ export function details(A) { // everything about one piece, in a sheet
   const L = [h('div', { cls: 'pair' }, ['w', 'd', 'h'].map(k => sizeBox(A, it, k).el)),
     it.guess ? btn(t('verifiedDims'), () => { edit(A, q => { delete q.guess; }); again(); }, 'soft') : null, sizes.length ? h('div', { cls: 'row', id: 'usual' }, sizes.map(([w, d]) => btn(w + ' × ' + d, () => { edit(A, q => { grow(q, 'w', w); grow(q, 'd', d); q.guess = true; }); again(); }, 'soft' + (Math.round(it.w) === w && Math.round(it.d) === d ? ' on' : '')))) : null,
     role(it) === 'table' ? tapeBoxSeats(A, it) : null, D && D.have ? h('p', { cls: 'hint' }, doorLine(it, F).text + (S.room.guess.door ? ' ' + t('doorGuess') : '')) : null, F && F.largest && F.largest.w && F.state !== 'no' ? h('p', { cls: 'hint' }, t('largest', { cm: Math.floor(F.largest.w) })) : null];
-  const M = [[it.lock ? t('unlock') : t('lock'), it.lock ? 'unlock' : 'lock', () => { lockIt(A); again(); }], [t('turn'), 'turn', () => { shut(); turnIt(A); }], flat(it) ? null : [t('wa_way'), 'come', () => { shut(true); A.go('way'); }], K.hand ? [t('flipSide'), 'move', () => { edit(A, q => { q.flip = !q.flip; }); again(); }] : null, K.open || K.up || it.kind === 'wardrobe' || K.role === 'tv' ? [t(K.role === 'tv' ? 'pc_inch' : K.open ? 'pc_open' : K.up ? 'pc_up' : 'pc_doors'), 'ruler', () => { shut(); import('./shelves.js').then(m => m.more(A, it.id)).catch(A.lost); }] : null, [t('another'), 'copy', () => { shut(); import('./pick.js').then(m => m.add(A, it.kind, null, it)); }], A.canAr ? [t('seeReal'), 'phone', () => import('./extras.js').then(m => m.openReal(A)).catch(A.lost)] : null, [t('takeOut'), 'bin', () => { shut(); takeOut(A); }]].filter(Boolean);
+  const M = [[it.lock ? t('unlock') : t('lock'), it.lock ? 'unlock' : 'lock', () => { lockIt(A); again(); }], [t('turn')+' 90°', 'turn', () => { shut(); turnIt(A); }], [t('turn')+' 45°', 'turn', () => { shut(); turnIt(A,45); }], flat(it) ? null : [t('wa_way'), 'come', () => { shut(true); A.go('way'); }], K.hand ? [t('flipSide'), 'move', () => { edit(A, q => { q.flip = !q.flip; }); again(); }] : null, K.open || K.up || it.kind === 'wardrobe' || K.role === 'tv' ? [t(K.role === 'tv' ? 'pc_inch' : K.open ? 'pc_open' : K.up ? 'pc_up' : 'pc_doors'), 'ruler', () => { shut(); import('./shelves.js').then(m => m.more(A, it.id)).catch(A.lost); }] : null, [t('another'), 'copy', () => { shut(); import('./pick.js').then(m => m.add(A, it.kind, null, it)); }], A.canAr ? [t('seeReal'), 'phone', () => import('./extras.js').then(m => m.openReal(A)).catch(A.lost)] : null, [t('takeOut'), 'bin', () => { shut(); takeOut(A); }]].filter(Boolean);
   sheet(thing(it.kind), [L, h('div', { cls: 'menu two' }, M.map(([w, i, f]) => btn(w, f, '', i)))]);
 }
 const tapeBoxSeats = (A, it) => h('div', { cls: 'row', role: 'group', 'aria-label': t('seats') }, h('span', null, t('seats')), [2, 4, 6, 8].map(n => btn(String(n), () => { edit(A, q => { q.seats = n; }); shut(true); details(A); }, 'soft' + ((it.seats || 0) === n ? ' on' : ''))));
@@ -118,6 +125,9 @@ let slid = 0;
 export default {
   mode: 'room',
   draw(A, el) {
+    if (evaluatedRoom !== S.room.id) {
+      ++asked; facts.check = facts.fit = facts.glow = facts.gap = null; facts.busy = false;
+    }
     if (A.openId && S.room.openings.some(o => o.id === A.openId)) { A.think = () => think(A, { still: true }); openingPanel(A, el, A.openId); return; } const it = chosen(), m = S.room.items.length, v = verdict(it); live(A); if (!facts.check && !facts.busy) { A.walkNow = true; think(A); }
     if (it && facts.gap && gapBox(A, el, it)) return;
     if (it) {
@@ -145,7 +155,7 @@ export default {
   },
   key(A, e) {
     const it = chosen(), D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (e.key === 'Tab' || !it && !D) return; if (!it) { S.sel = S.room.items[0] && S.room.items[0].id; A.draw(); return; }
-    if (D && !it.lock) { e.preventDefault(); mark(); const n = snap(S.room, it.id, it.x + D[0] * (e.shiftKey ? 10 : 1), it.y + D[1] * (e.shiftKey ? 10 : 1), 0); it.x = n.x; it.y = n.y; hand(it.id); A.changed(true); live(A); think(A, { still: true }); } else if ((/^r$/i.test(e.key) || e.code === 'KeyR') && !e.ctrlKey && !e.metaKey) turnIt(A); else if (e.key === 'Delete' || e.key === 'Backspace') takeOut(A);
+    if (D && !it.lock) { e.preventDefault(); mark(); const n = snap(S.room, it.id, it.x + D[0] * (e.shiftKey ? 10 : 1), it.y + D[1] * (e.shiftKey ? 10 : 1), 0, false); it.x = n.x; it.y = n.y; hand(it.id); A.changed(true); live(A); think(A, { still: true }); } else if ((/^r$/i.test(e.key) || e.code === 'KeyR') && !e.ctrlKey && !e.metaKey) turnIt(A); else if (e.key === 'Delete' || e.key === 'Backspace') takeOut(A);
   }
 };
 const saveLater = A => A.changed(true); void flat; void seatsOf; void bounds;

@@ -1,5 +1,8 @@
 import { allowModels, modelsAllowed } from '../model-access.js';
+import { fourCorners } from '../calibration.js';
 let pending = null;
+const reviewed = () => D?.checked === JSON.stringify(D.q);
+function review() { busy = ''; WORK = []; note = null; to('box'); }
 
 /* From one photo to the room, by itself: photo, a few seconds of work, result (A.got(draft), screens/got.js). Nothing is asked on the way, also when something is doubtful: the
    result says so. The questions (corners, doors and windows, what was behind the person, size) are for whoever comes back from the result to put it right by hand (A.byHand).
@@ -79,13 +82,15 @@ function other4(lab) { let a = 0, b = 0, up = 0, low = 0, sky = 0; for (const l 
 function wild(d) { const b = bounds(d.poly), w = Math.min(b[2] - b[0], b[3] - b[1]); return w < 125 || d.h < 195 || d.h > 480 || area(d.poly) < 2.5e4 || area(d.poly) > 9e5; }
 /* the steps of the work, each with a mark when it is really done */
 const steps = () => h('ul', { cls: 'sn-steps', role: 'status' }, WORK.map(([k, v]) => h('li', { cls: v > 1 ? 'did' : v ? 'now' : '' }, h('i', null, v > 1 ? icon('check') : null), t('sn_w_' + k)))), work = (k, v) => { const q = WORK.find(w => w[0] === k); if (!q || q[1] === v) return; q[1] = v; const u = el && el.querySelector('.sn-steps'); if (u && !note) u.replaceWith(steps()); };
-/* Everything by itself. First what the nets saw together with the lines; without the nets the lines alone; without any lines a usual room. Always ends on the result page */
+/* A guessed box can be adjusted, but it never becomes a result without review. */
 async function look(my) {
   pending = null; delete D.checked;
   E = made = null; note = null; only = ''; busy = 'sn_work'; if (!WORK.length) WORK = [['open', 1], ['lines', 0], ['see', 0], ['size', 0]]; show(); work('open', 2); work('lines', 1); const lines = N.read(P).then(r => { if (my === job) work('lines', 2); return r; }).catch(e => { console.warn('read', e); return null; }); if (!D.example) work('see', 1); else { WORK = WORK.filter(w => w[0] !== 'see'); show(); }
   const w = D.example ? null : await seeing(my), a4 = w ? lines.then(q => sheet(w, q)) : null, r = await lines; if (my !== job) return; const no = w && !D.sure2 ? other4(w.lab) : ''; if (no) { refuse(no); return; } if (w) work('see', 2); else if (!D.example) { WORK = WORK.filter(q => q[0] !== 'see'); show(); } work('size', 1);
   if (w) { let z = null; let plus = {}; try { const s = await a4; if (my !== job) return; z = await N.more(P, 'room', { ...w, ...plus = (s ? { sheet: s, /* a sheet that lies on the floor also shows which way is up */ ...(s.up && !w.up ? { up: s.up, uperr: Math.max(0.3, s.uperr || 0) } : {}) } : {}) }); } catch (e) { console.warn('room', e); } if (my !== job) return; if (z && z.ok && !D.sure2 && (z.scale && z.scale.by) !== 'typed' && (z.close && D.fault === 'blur' || wild(z.draft))) { refuse(D.fault === 'blur' ? 'blur' : 'little'); return; } E = w; if (z && z.ok) { done(...reading(z, w, r, { items: [], later: pieces(w, plus, z.draft.items), sharp: second(w, plus, r) })); return; } }
-  /* only the lines */ if (r && r.q) Object.assign(D, { q: r.q, rows: r.rows, sup: r.sup, sure: r.sure, ways: [r.q, ...r.more], lost: false }); else { const f = P.f || G.F0, tall = P.h > P.w; Object.assign(D, { q: [Math.log(f), tall ? 0.5 : 0, -0.07, 0, Math.log(1.3), Math.log(tall ? 1.5 : 1.3), Math.log(0.86), Math.log(tall ? 2.3 : 3.5 * f)], rows: [], sup: {}, sure: 0, ways: [], lost: true }); } D.pins = []; D.way = 0; D.unit = 0; D.by = 'guess'; D.H = D.lost ? [] : null; D.hq = D.q; D.back = { kind: '', g: 150, a: 0 }; await build(my);
+  /* only the lines */ if (r && r.q) Object.assign(D, { q: r.q, rows: r.rows, sup: r.sup, sure: r.sure, ways: [r.q, ...r.more], lost: false }); else { const f = P.f || G.F0, tall = P.h > P.w; Object.assign(D, { q: [Math.log(f), tall ? 0.5 : 0, -0.07, 0, Math.log(1.3), Math.log(tall ? 1.5 : 1.3), Math.log(0.86), Math.log(tall ? 2.3 : 3.5 * f)], rows: [], sup: {}, sure: 0, ways: [], lost: true }); } D.pins = []; D.way = 0; D.unit = 0; D.by = 'guess'; D.H = D.lost ? [] : null; D.hq = D.q; D.back = { kind: '', g: 150, a: 0 };
+  if (D.example) await build(my);
+  else review();
 }
 /** a room that the nets have read → what done() takes: the draft, the view, the word of doubt. The page keeps what it needs for the corners by hand */
 function reading(z, w, r, more) {
@@ -134,6 +139,9 @@ function doors(z) {
 }
 /* the room goes to the result page. made: the box it was made of, so that nobody who only had a look at the corners loses what was changed there since */
 function done(d, v, doubt) {
+  if (!D.example && !reviewed()) {
+    pending = {key:JSON.stringify(D.q), id:D.id, d,v,doubt}; review(); return;
+  }
   pending = null;
   D.done = true; D.last = ''; busy = ''; WORK = []; made = { q: D.q }; keep(true); A.got({ ...d, photo: P.canvas, view: v, doubt, shot: D.shot, trust: { by: Object.values(D.refs).some(r => r && r.cm) ? 'typed' : D.by, err: D.uerr } }); }
 /* the room out of the box as it stands now: after a hand has put the corners right, and when only lines were found */
@@ -145,7 +153,7 @@ async function build(my, hand) {
   /* the furniture, on the walls as they are now */ if (!D.example && !D.lost) try { net = E = E || (hand ? await seeing(my, true) : null); if (my !== job) return; const r = E && await N.more(P, 'room', { ...E, box: D.q, unit: z.unit, behind: Math.max(0.2, (z.D - z.d) / z.unit) }); if (r && r.ok) { const x = d.cam.eye[0] - r.at[0], y = d.cam.eye[2] - r.at[1]; d.items = r.draft.items.map(i => ({ ...i, x: i.x + x, y: i.y + y })); d.looked = true; } } catch (e) { console.warn('things', e); } if (my !== job) return;
   D.unit = z.unit; D.uerr = z.uerr; if (D.lost) d.looked = true; done(d, viewFrom({ q: D.q, unit: z.unit, at: [z.a, z.d], poly: d.poly, top: d.h, w: P.w, h: P.h, rel: z.uerr }, net), D.lost ? 'lost' : hand ? '' : only ? only : D.example || D.sure >= 0.45 ? '' : 'bad');
 }
-const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-4), byHand = () => { const my = ++job; WORK = [['size', 1]]; busy = 'sn_work'; show(); build(my, true); };
+const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-4), byHand = () => { if (!reviewed()) { review(); return; } const my = ++job; WORK = [['size', 1]]; busy = 'sn_work'; show(); build(my, true); };
 /* after a sleep: the kept photo comes back */
 async function wake() {
   const my = ++job, s = step(); busy = 'sn_opening'; show();
@@ -204,8 +212,32 @@ const VIEW = {
     add(el, h('div', { cls: 'foot sn-go' }, btn(t(own ? 'sn_start' : T ? 'sn_shoot' : 'sn_choose'), () => T ? shoot() : choose(), 'main', T ? 'camera' : 'picture'), T ? btn(t('sn_mine'), () => choose(), 'soft', 'picture') : null), links(btn(t('sn_example'), () => open('example'), 'text')), h('p', { cls: 'hint sn-calm' }, t(T ? 'sn_stay' : 'sn_drop')));
   },
   box() {
-    const good = D.pins.length || D.sure >= 0.45; A.head({ word: t(good ? 'sn_h2' : 'sn_h2b'), sub: t(good ? 'sn_s2' : D.lost ? 'sn_s2c' : 'sn_s2b') });
-    add(el, h('p', { cls: 'hint sn-hint' }, t('sn_hid')), foot(D.ways.length > 1 ? btn(t('sn_try'), other, 'soft') : null, btn(t(good ? 'sn_ok' : 'sn_take'), () => { if (made && D.done && same(made.q, D.q)) A.go('got'); else byHand(); }, 'main')), links(btn(t('sn_chain'), () => { if (D.H && !same(D.hq || D.q, D.q)) { if (D.u.holes && D.u.holes.back.length) carry(); else D.H = null; } to('holes'); }, 'text')));
+    const good = !D.lost && (D.pins.length || D.sure >= 0.45); A.head({ word: t(good ? 'sn_h2' : 'sn_h2b'), sub: t(good ? 'sn_s2' : D.lost ? 'sn_s2c' : 'sn_s2b') });
+    if (!good) A.head({word:t('wallsUnknown'),sub:t('unknownWall')});
+    const key = JSON.stringify(D.q), checked = new Set(), T = G.turn(D.q);
+    const points = [[-1,1],[1,1],[1,0],[-1,0]].map(([a,b])=>G.corner(D.q,a,b,T));
+    const valid = () => !D.lost && key === JSON.stringify(D.q) && fourCorners(points,checked);
+    const next = btn(t('next'), () => {
+      if (!valid()) { show(); return; }
+      D.checked = key;
+      if (pending?.key === key && pending.id === D.id) done(pending.d,pending.v,pending.doubt);
+      else if (made && D.done && same(made.q,D.q)) A.go('got');
+      else byHand();
+    },'main');
+    next.disabled = true;
+    const checks = points.map((p,i) => h('label',null,h('input',{type:'checkbox',disabled:!!D.lost,on:{change(e){
+      if (key !== JSON.stringify(D.q)) { show(); return; }
+      if (e.target.checked) checked.add(i); else checked.delete(i);
+      next.disabled = !valid();
+    }}}),' ',t('corner'+i)));
+    add(el, h('p',{cls:'accuracy'},t('previewSize')),
+      h('fieldset',{cls:'sn-check'},h('legend',null,t('four')),checks),
+      foot(D.ways.length > 1 ? btn(t('sn_try'), other, 'soft') : null, next),
+      links(btn(t('manualSize'),()=>A.go('size'),'text'),btn(t('sn_chain'),()=>{
+        if (!valid()) { say(t('four')); return; }
+        D.checked=key; pending=null;
+        if (D.H && !same(D.hq || D.q, D.q)) { if (D.u.holes && D.u.holes.back.length) carry(); else D.H = null; } to('holes');
+      },'text')));
   },
   holes() {
     if (!D.H) { seek(); return; } const o = D.H[D.sel]; if (o) {

@@ -7,19 +7,33 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 const {execFileSync}=require('node:child_process');
 const {chromium}=require('playwright');
-const source=require('./production-ff9640a9.json');
+const v9=process.argv.includes('--v9');
 const root=path.join(__dirname,'..');
 const read=f=>fs.readFileSync(path.join(root,'site',f),'utf8');
 const candidate=read('sw.js').match(/const V = '([^']+)'/)[1];
 const shellCount=(read('sw.js').match(/: 'sha256-/g)||[]).length;
 const bytes=new Map();
-for(const [f,digest] of Object.entries(source.sha256)){
-  const body=process.env.PITHAMI_BASE ? fs.readFileSync(path.join(process.env.PITHAMI_BASE,f)) :
-    execFileSync('git',['show',source.backup+':site/'+f],{cwd:root,maxBuffer:16000000});
-  assert.equal(crypto.createHash('sha256').update(body).digest('hex'),digest,f);
-  bytes.set('/'+(f==='index.html'?'':f),body);
+// Pin the old worker first. Its manifest authenticates the complete v9 offline shell.
+const backup=v9?'a83fe45d78c2fa1642f2520bdf6eae01c57a496e':require('./production-ff9640a9.json').backup;
+const fromBase=f=>process.env.PITHAMI_BASE ? fs.readFileSync(path.join(process.env.PITHAMI_BASE,f)) :
+  execFileSync('git',['show',backup+':site/'+f],{cwd:root,maxBuffer:16000000});
+function v9Inventory(){
+  const worker=fromBase('sw.js');
+  const hash='0ec1394b7551915f89b2cb2492e05ed868432148ae19d3df9f2b64aac29cadd1';
+  assert.equal(crypto.createHash('sha256').update(worker).digest('hex'),hash);
+  const sha256={'sw.js':hash};
+  for(const [,f,d] of worker.toString().matchAll(/'([^']+)': 'sha256-([^']+)'/g)){
+    sha256[f]=Buffer.from(d,'base64').toString('hex');
+  }
+  return {version:'pithami2-4e7cf68319',offlineAssets:206,sha256};
 }
-assert.equal(bytes.size,197);
+const source=v9?v9Inventory():require('./production-ff9640a9.json');
+for(const [f,digest] of Object.entries(source.sha256)){
+  const body=fromBase(f);
+  assert.equal(crypto.createHash('sha256').update(body).digest('hex'),digest,f);
+  bytes.set('/'+f.replace(/(^|\/)index\.html$/,'$1'),body);
+}
+assert.equal(bytes.size,v9?207:197);
 const types={js:'text/javascript',css:'text/css',svg:'image/svg+xml',webmanifest:'application/manifest+json',png:'image/png',jpg:'image/jpeg'};
 async function test(){
   const {serve,headersFor}=await import('./serve.mjs');
@@ -31,7 +45,7 @@ async function test(){
     if(!old) return serve(req,res);
     const data=bytes.get(u);
     if(!data)return res.writeHead(404).end();
-    res.writeHead(200,{...headersFor(u),'Content-Type':u==='/'?'text/html; charset=utf-8':types[u.split('.').pop()]||'application/octet-stream'});
+    res.writeHead(200,{...headersFor(u),'Content-Type':u.endsWith('/')?'text/html; charset=utf-8':types[u.split('.').pop()]||'application/octet-stream'});
     res.end(req.method==='HEAD'?undefined:data);
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -56,9 +70,9 @@ async function test(){
       const linked=road().list[0]; a.changed();flush();
       return {id:r.id,door:[linked.w,linked.h],item:w.id};
     });
-    assert.deepEqual(oldRoom.door,[80,200],'fixture should reproduce the production door bug');
-    assert.equal(await p.evaluate(async v=>(await (await caches.open(v)).keys()).length,source.version),source.offlineAssets+1);
-    console.log('PASS all 197 production digests, production cache and legacy linked-door defect');
+    assert.deepEqual(oldRoom.door,[80,v9?150:200],'unexpected baseline opening');
+    assert.equal(await p.evaluate(async v=>(await (await caches.open(v)).keys()).length,source.version),source.offlineAssets+(v9?0:1));
+    console.log('PASS',bytes.size,'baseline files, production cache and linked door');
     old=false;
     await p.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update()});
     const button=p.locator('#toast button').first();

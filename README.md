@@ -1,14 +1,22 @@
 # Pithami
 
-Measure a room from a photo, check what fits, plan furniture in 2D and 3D, and screen a delivery. Greek and English, made for a phone, works offline after the first visit. No photo leaves the device.
+Check whether a piece of furniture fits a room. Try an example immediately, enter real dimensions, and continue in the 2D planner. Available in Greek and English with offline use after the shell is cached. Photos stay on the device.
 
 - Live: https://pithami.pages.dev (Cloudflare Pages project `pithami`, direct upload; this repository is not connected to it, so a push does not change the live site)
-- **This branch holds what is live since 28 December 2026**: Pithami 9, version `pithami2-4e7cf68319`, deployment `76f96342`
+- **Rollback**. The pre-change release is Pithami 9, commit `a83fe45d78c2fa1642f2520bdf6eae01c57a496e`, version `pithami2-4e7cf68319`. In Cloudflare Pages, select production deployment `76f96342` and roll back. Revert the corresponding GitHub merge separately. Keep users' local storage intact.
 - `site/`: the whole app, no build step. Publish this folder as it is, with its own `_headers`
 - `test/`: the tests and the stamp tool
 - `lab/`: the measuring bench, for work on the algorithm only
 
-## How a photo is measured
+## The first check
+
+`/en/#quick` and `/el/#quick` open the trial directly, including for returning users. The default sofa and room are examples. A trial stays in memory. Continue in 2D creates a room without inferred openings and keeps prior rooms. Tap or drag to place, turn by 90°, or use the arrow keys for 1 cm adjustments. Shift moves 5 cm. The 3D view is a preview.
+
+The quick check uses a rectangular empty floor. It reports total space left in each direction and checks height only when both heights are supplied. Under 3 cm of total clearance on any checked axis is flagged as tight. Check access, doors, assembly and walking space separately. Other tools and guides are under Tools.
+
+## Experimental photo estimates
+
+Uncached recognition downloads require consent. Before a photo estimate is accepted, check all four projected corners. If no wall boundaries are available, enter dimensions or adjust the outline first.
 
 1. **First look, a few seconds.** Three small nets run on the device: names of surfaces (PP-MobileSeg), distances (Depth Anything V2 Metric Indoor Small), furniture (D-FINE S). About 42 MB, fetched once after consent.
 2. **Room.** `js/scan-photo.js`, `js/scan-walls.js` and `js/scale.js` find the floor, the ceiling, the walls and the corners as planes that must agree with each other, with the lines in the photo and with gravity. One typed length corrects the size of everything.
@@ -38,7 +46,7 @@ Without the stamp, phones keep the old version. The page texts are edited in `si
 
 - Browser tests: `test/*-app.mjs`. Each says at its top how it is started; they need Chrome, and some need tools whose place is given with `CDP` or `PUPPETEER`.
 - `test/pi9-look.mjs` walks through both measurements in a real Chrome, `test/pi9-offline.mjs` does both without internet.
-- `npm run test:browser`, `test:routes` and `test:upgrade` need Playwright (`npm ci`). They belong to the version of 27 December and were not run on version 9.
+- Install test dependencies with `npm ci`. Set `CHROME` to a Chrome executable or use Playwright's installed Chromium. Run `npm run test:quick`, `npm run test:routes`, `npm run test:browser` and `npm run test:upgrade:v9`. The latter reads the pinned commit from Git or its extracted site directory via `PITHAMI_BASE`. The earlier `test:upgrade` still targets deployment `ff9640a9`.
 - `test/big-pack.mjs` makes the 27 parts from the published net.
 - Known on 28 December: some checks in `page-app`, `look-app`, `start-app` and `app` fail on parts of the screens that version 9 did not change. The same checks of `page-app`, `look-app` and `start-app` fail in version 8.
 

@@ -2,14 +2,13 @@
 // uncached recognition download. Local cache hits need no permission.
 let allowed = false;
 export function allowModels() { allowed = true; }
-const dear = () => { const c = typeof navigator !== 'undefined' && navigator.connection; return !!c && (c.saveData === true || c.type === 'cellular'); };
-export function modelsAllowed() { return allowed || !dear(); }
+export function modelsAllowed() { return allowed; }
 
 // This older detector is a separate download. Consenting to a room scan does
 // not authorize a second model, or vice versa.
 let furniture = false;
 export function allowFurniture() { furniture = true; }
-export function furnitureAllowed() { return furniture || !dear(); }
+export function furnitureAllowed() { return furniture; }
 export async function furnitureReady() {
   try {
     const cache = await caches.open('see-pithami-1');

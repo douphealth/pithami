@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const http=require('node:http');
 const {chromium}=require('playwright');
 const routes={
-  'furniture-fit':'size','door-clearance':'way','room-planner':'kinds',
+  'furniture-fit':'quick','door-clearance':'way','room-planner':'kinds',
   'paint-flooring':'materials','floor-plan':'trace','photo-estimate':'snap','room-scan':'scan'
 };
 async function check(){
@@ -25,8 +25,8 @@ async function check(){
       for (const locale of ['el','en']){
         const base=root+'/'+locale+'/';
         await p.goto(base);
-        await p.locator('#b-fit').waitFor();
-        const indexes=await p.locator('.st-options nav a').evaluateAll(as=>as.map(a=>a.href).sort());
+        await p.locator('#b-tools').click();
+        const indexes=await p.locator('.q-lab nav a').evaluateAll(as=>as.map(a=>a.href).sort());
         assert.deepEqual(indexes,Object.keys(routes).map(slug=>base+slug+'/').sort());
         for (const [slug,goal] of Object.entries(routes)){
           const url=base+slug+'/';
@@ -39,8 +39,9 @@ async function check(){
           const cta=p.locator('a.open');
           assert.equal(await cta.getAttribute('href'),'/'+locale+'/#'+goal);
           await cta.focus();await p.keyboard.press('Enter');
-          const expected=mobile && goal==='scan'?'snap':goal;
+          const expected=goal==='quick'?'home':goal;
           await p.waitForFunction(k=>window.pithami?.app?.S.screen===k && document.querySelector('#app')?.dataset.screen===k,expected);
+          if(goal==='quick') await p.locator('#q-plan').waitFor();
           await p.waitForFunction(()=>document.querySelector('#word')?.textContent.length && document.querySelector('#live')?.textContent.length);
           const ui=await p.evaluate(()=>{
             const live=document.querySelector('#live').textContent;
@@ -54,6 +55,7 @@ async function check(){
           assert.deepEqual(ui.duplicateIds,[],slug);
           if(locale==='el') assert(/[Α-ω]/.test(ui.word),ui.word);
           else assert(!/[Α-ω]/.test(ui.word),ui.word);
+          await p.getByRole('heading',{level:1}).first().waitFor();
           assert.equal(await p.getByRole('heading',{level:1}).count(),1,slug);
           console.log('PASS',mobile?'touch':'desktop',locale,slug,expected);
         }

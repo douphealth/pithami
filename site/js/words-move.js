@@ -2,8 +2,8 @@
 export const words = {
   /* the views */
   mv_views: ['Τι φαίνεται', 'What is shown'], mv_plan: ['Κάτοψη', 'Plan'], mv_both: ['Και τα δύο', 'Both'], mv_3d: ['3D', '3D'], mv_divide: ['Χώρισμα ανάμεσα σε κάτοψη και 3D', 'Divider between plan and 3D'],
-  mv_hint: ['Πάτα ένα έπιπλο ή έναν τοίχο και μετά σύρε το.', 'Tap a piece or a wall, then drag it.'],
-  mv_label: ['Το δωμάτιο σε 3D. Πάτα ένα έπιπλο, έναν τοίχο, μια πόρτα ή ένα παράθυρο και σύρε το. Με τα βελάκια μετακινείς ό,τι διάλεξες, αλλιώς γυρίζεις την εικόνα.', 'The room in 3D. Tap a piece, a wall, a door or a window and drag it. Arrow keys move what you chose, otherwise they turn the view.'],
+  mv_hint: ['Σύρε για περιστροφή της προβολής. Άλλαξε τη διάταξη στην κάτοψη.', 'Drag to orbit. Edit the layout in 2D.'],
+  mv_label: ['Προεπισκόπηση 3D. Σύρε ή πάτησε τα βέλη για περιστροφή της προβολής.', 'Read-only 3D preview. Drag or use arrow keys to orbit.'],
   mv_gripWall: ['Τοίχος {m} μ. Σύρε τον μέσα ή έξω. Πάτα για να γράψεις το μήκος.', 'Wall {m} m. Drag it in or out. Tap to type its length.'], mv_gripOpen: ['Σύρε το κατά μήκος του τοίχου', 'Drag it along the wall'],
   /* keys and mouse */
   mv_keys: ['Πλήκτρα και ποντίκι', 'Keys and mouse'],

@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "stamp": "node test/stamp.mjs",
-    "test": "node test/stamp.mjs --check && node test/reliability.mjs",
+    "test": "node test/stamp.mjs --check && node test/reliability.mjs && node test/quick-fit.mjs",
+    "test:quick": "node test/quick-fit-browser.cjs",
     "test:browser": "node test/reliability-browser.cjs",
     "test:routes": "node test/routes-browser.cjs",
+    "test:upgrade:v9": "node test/upgrade-production.cjs --v9",
     "test:upgrade": "node test/upgrade-production.cjs"
   },
   "devDependencies": {

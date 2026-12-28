@@ -1,0 +1,9 @@
+// draws the wall sheets and the floor map of a room, to see what the pictures say
+import { createRequire } from 'node:module'; const sharp = createRequire('C:/Users/Papal/claude-tools/wr/')('sharp');
+const COL = { door: '#1a8f3a', glass: '#35a7ff', cloth: '#d58be0', past: '#ff9a1f', wall: '#e9e4d8', tv: '#222', heat: '#e33', mirror: '#0cc', other: '#9b8f80', '': '#fff' }, PAL = ['#c33', '#36c', '#3a3', '#e90', '#93c', '#088', '#a63', '#f6a', '#666', '#7a0', '#06a', '#d0d', '#940'];
+export async function sheets(r, file) {
+  const { T, H, dbg } = r.plan, s = 3; let y = 10, g = ''; T.forEach((S, i) => { g += `<text x="4" y="${y + 40}" font-size="18">${i}</text>`; for (let j = 0; j < S.nz; j++) for (let k = 0; k < S.nx; k++) g += `<rect x="${30 + k * s}" y="${y + (S.nz - 1 - j) * s}" width="${s}" height="${s}" fill="${COL[S.top[j * S.nx + k]]}"/>`;
+    for (const o of r.plan.holes || []) if (o.wall === i) g += `<rect x="${30 + o.at / S.w.len * S.nx * s}" y="${y + (S.nz - (o.sill + o.h) / H * S.nz) * s}" width="${o.w / S.w.len * S.nx * s}" height="${o.h / H * S.nz * s}" fill="none" stroke="red" stroke-width="2"/>`; y += S.nz * s + 12; });
+  if (dbg?.top) { const q = 6; g += dbg.G.map((n, i) => `<text x="${760 + (i % 6) * 110}" y="${26 + (i / 6 | 0) * 24}" font-size="19" fill="${PAL[i % PAL.length]}">${n}</text>`).join(''); for (let j = 0; j < dbg.ny; j++) for (let k = 0; k < dbg.nx; k++) { const v = dbg.top[j * dbg.nx + k]; if (v >= 0) g += `<rect x="${760 + k * q}" y="${80 + j * q}" width="${q}" height="${q}" fill="${PAL[v % PAL.length]}"/>`; } g += `<path d="M${r.plan.P.map(p => (760 + (p[0] + 15) / 5 * q) + ' ' + (80 + (p[1] + 15) / 5 * q)).join('L')}Z" fill="none" stroke="#000" stroke-width="3"/>`; y = Math.max(y, 100 + dbg.ny * q); }
+  await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="${y}"><rect width="1560" height="${y}" fill="#fff"/>${g}</svg>`)).jpeg({ quality: 80 }).toFile(file);
+}

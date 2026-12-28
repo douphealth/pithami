@@ -1,0 +1,1 @@
+import fs from "node:fs"; const d=process.argv[2]; for (const n of ["lebombo","small_empty_house"]) { const L=JSON.parse(fs.readFileSync(d+n+".json")).filter(t=>t.part==="corner"&&t.s===0); console.log(n,L.map(t=>Math.round(t.yaw)+"/"+Math.round(t.el)).join(" "),"hfov",(2*Math.atan(0.5/L[0].fx)*180/Math.PI).toFixed(0)); }

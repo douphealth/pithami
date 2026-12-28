@@ -1,0 +1,8 @@
+// the plain error of the distances themselves, dot by dot, against the depth camera: node dep9.mjs <ext,ext…|net> [sun,nyu]
+//   size: true ÷ said for the whole photo (middle over the photos, and how far 1 photo lies from that middle: middle / nine of ten);   bent: what is left when the right size is taken out
+import { list, load } from './rooms.mjs'; import { swap } from './swap-dep.mjs';
+const q = (a, p) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, p * a.length | 0)] : NaN; };
+for (const set of (process.argv[3] || 'sun,nyu').split(',')) for (const ext of process.argv[2].split(',')) {
+  const G = [], E = [], R = []; for (const id of list(set)) { const T = await load(id); if (set === 'sun' && (!T.walls.length || !T.up)) continue; const s = ext === 'net' ? T.P : swap(T, 'x:' + ext); if (!s || !s.dep.length) continue; const L = []; for (let y = 3; y < s.dh; y += 7) for (let x = 3; x < s.dw; x += 7) { const z = T.z((x + 0.5) / s.dw, (y + 0.5) / s.dh); if (z > 40 && z < 900 && s.dep[y * s.dw + x] > 0) L.push(Math.log(z / 100 / s.dep[y * s.dw + x])); } if (L.length < 50) continue; const g = q(L, 0.5); G.push(g); E.push(q(L.map(v => Math.abs(v - g)), 0.5)); R.push(q(L.map(v => Math.abs(v - g)), 0.9)); }
+  const c = q(G, 0.5), pc = v => (100 * v).toFixed(1); console.log(`${set} ${ext.padEnd(8)} ${G.length} photos | true ÷ said ${Math.exp(c).toFixed(3)} | size off ${pc(q(G.map(v => Math.abs(Math.exp(v - c) - 1)), 0.5))} / ${pc(q(G.map(v => Math.abs(Math.exp(v - c) - 1)), 0.9))} % | bent ${pc(q(E, 0.5))} / ${pc(q(E, 0.9))} %, worst tenth of the dots ${pc(q(R, 0.5))} %`);
+}

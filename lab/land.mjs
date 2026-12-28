@@ -1,0 +1,6 @@
+// the result page on several screens, with pictures and what stands how high in the panel:  SH=90 node land.mjs 844x390-el …
+import { kit } from '../app/test/photo-kit.mjs'; const K = await kit(), OUT = new URL('../out/', import.meta.url).pathname.slice(1), wait = ms => new Promise(r => setTimeout(r, ms));
+for (const a of process.argv.slice(2)) { const [s, lang] = a.split('-'), [w, h] = s.split('x').map(Number), p = await K.open({ w, h, lang, dark: lang === 'en', touch: w < 1000 }); await K.shot(p, 'lythwood_lounge_3'); await wait(400);
+  const r = await p.js("const P=document.querySelector('#panel');return {scroll:P.scrollHeight-P.clientHeight,h:P.clientHeight,L:[...P.children,...document.querySelectorAll('#scr>*')].map(e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return (e.id||'')+'.'+e.className+' '+Math.round(r.top)+'–'+Math.round(r.bottom)+' m '+c.marginTop+'/'+c.marginBottom+' '+e.textContent.slice(0,40)})}"); console.log(a, JSON.stringify(r, null, 1));
+  const b = await p.send('Page.captureScreenshot', { format: 'png' }); (await import('node:fs')).writeFileSync(OUT + 'land-' + a + '.png', Buffer.from((b.result || b).data, 'base64')); await p.end(); }
+K.end(); setTimeout(() => process.exit(), 300);

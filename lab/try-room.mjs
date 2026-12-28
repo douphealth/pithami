@@ -1,0 +1,22 @@
+// whole room: plan with doors, windows, furniture beside the panorama
+import fs from 'node:fs'; import { createRequire } from 'node:module'; const sharp = createRequire('C:/Users/Papal/claude-tools/wr/')('sharp');
+import { turn } from '../app/site/js/scan-geo.js'; import { room } from '../app/site/js/scan-room.js'; import { walls, onWall } from '../app/site/js/geom.js';
+import { sheets } from './sheets.mjs'; import { compare } from '../app/test/scan-kit.mjs';
+const ROOT = new URL('..', import.meta.url).pathname.slice(1), set = process.argv[2] || 'pano2', O = ROOT + 'out/' + set + '/', it = JSON.parse(fs.readFileSync(O + 'items.json')), RAD = Math.PI / 180, F32 = f => { const b = fs.readFileSync(f); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+const names = process.argv[3] ? process.argv[3].split(',') : [...new Set(it.map(t => t.id.slice(0, -3)))], rows = [];
+for (const nm of names) {
+  const F = it.filter(t => t.id.startsWith(nm + '_')).map(t => ({ W: 512, H: 512, lab: fs.readFileSync(O + t.id + '.lab'), fx: t.f / t.w, fy: t.f / t.h, R: turn(t.yaw * RAD, t.pitch * RAD, t.roll * RAD), p: [0, 0, 150], dep: F32(O + t.id + '.dav2').map(v => v * 0.58), dw: t.dav2[0], dh: t.dav2[1] }));
+  globalThis.DBG = []; const t0 = performance.now(), r = room(F, { arm: 0, sd: { arm: 0 } }); if (!r.ok) { console.log(nm, 'no', r.why); continue; } const d = r.draft;
+  console.log(nm, (performance.now() - t0 | 0) + 'ms', 'scale ×' + r.size.k.toFixed(3), '±' + (r.size.sd * 100).toFixed(1) + '%', r.size.votes?.join(', '), '| h', d.h.toFixed(0), '| walls', d.sides.map(s => s.cm.toFixed(0) + '±' + s.err.toFixed(0)).join(' '));
+  { const T = JSON.parse(fs.readFileSync(ROOT + 'app/test/pano/' + nm + '.json')), c = compare(d.poly.map(p => [p[0], -p[1]]), T.poly, { free: true }); console.log('    against the panorama: shape', c.iou, 'lengths x' + c.scale); console.log('    ' + globalThis.DBG.filter(s => /^pick/.test(s)).join()); }
+  console.log('    cook', r.plan.dbg.cook|0, 'sleep', r.plan.dbg.sleep|0, 'holes', r.plan.holes.filter(h=>h.leaf!==undefined).map(h=>h.kind+' leaf'+h.leaf+' past'+h.past+' h'+h.h.toFixed(0)).join(', ')); console.log('   ', d.openings.map(o => `${o.kind}@${o.wall} at${o.at.toFixed(0)} w${o.w.toFixed(0)} h${o.h.toFixed(0)} s${o.sill.toFixed(0)}`).join('; ')); console.log('   ', d.items.map(i => `${i.kind} ${i.w}×${i.d}×${i.h}`).join('; '));
+  await sheets(r, ROOT + 'lab/sheet-' + nm + '.jpg');
+  const X = Math.max(...d.poly.map(p => p[0])), Y = Math.max(...d.poly.map(p => p[1])), s = 520 / Math.max(X, Y), px = v => 40 + v * s, W = walls(d.poly); let g = `<path d="M${d.poly.map(p => px(p[0]) + ' ' + px(p[1])).join('L')}Z" fill="#fff8e8" stroke="#333" stroke-width="7"/>`;
+  for (const o of d.openings) { const a = onWall(W[o.wall], o.at), b = onWall(W[o.wall], o.at + o.w); g += `<path d="M${px(a[0])} ${px(a[1])}L${px(b[0])} ${px(b[1])}" stroke="${o.kind === 'window' || o.kind === 'balcony' ? '#3af' : o.kind === 'door' ? '#2a2' : '#fa0'}" stroke-width="9"/>`; }
+  for (const i of d.items.slice().sort((a, b) => b.w * b.d - a.w * a.d)) g += `<g transform="translate(${px(i.x)} ${px(i.y)}) rotate(${i.r})"><rect x="${-i.w * s / 2}" y="${-i.d * s / 2}" width="${i.w * s}" height="${i.d * s}" fill="#e8b98a" fill-opacity=".6" stroke="#844"/><path d="M${-i.w * s / 2} ${i.d * s / 2}H${i.w * s / 2}" stroke="#d00" stroke-width="2.5"/></g><text x="${px(i.x)}" y="${px(i.y)}" font-size="15" text-anchor="middle">${i.kind}</text>`;
+  const cam = r.plan.cams[0].p; g += `<circle cx="${px(cam[0] * r.size.k)}" cy="${px(cam[1] * r.size.k)}" r="5" fill="red"/>`;
+  const PW = 1500, PH = 750, b0 = to => ((Math.atan2(to[0], to[1]) / (2 * Math.PI) + 1) % 1) * PW; void b0;
+  const pic = await sharp(ROOT + 'photos/pano_' + nm + '.jpg', { limitInputPixels: false }).resize(PW, PH).toBuffer();
+  rows.push(await sharp({ create: { width: PW + 620, height: 640, channels: 3, background: '#fff' } }).composite([{ input: await sharp(pic).extract({ left: 0, top: 90, width: PW, height: 600 }).toBuffer(), left: 0, top: 0 }, { input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="610" height="630">${g}</svg>`), left: PW + 5, top: 0 }]).jpeg({ quality: 82 }).toBuffer());
+}
+await sharp({ create: { width: 2120, height: rows.length * 645, channels: 3, background: '#fff' } }).composite(rows.map((b, i) => ({ input: b, left: 0, top: i * 645 }))).jpeg({ quality: 80 }).toFile(ROOT + 'lab/room-' + set + '.jpg');

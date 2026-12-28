@@ -1,0 +1,7 @@
+import { serve, open } from './chrome.mjs'; const S=await serve(), B=await open(), p=await B.newPage(); p.on('console',m=>console.log('  ·',m.text().slice(0,300))); p.on('pageerror',e=>console.log('  !',e.message));
+await p.goto(S.at+'/lab/lab.html'); await p.waitForFunction('window.ready');
+const gpu=process.argv[2]==='gpu', th=+process.argv[3]||1;
+console.log(gpu?'GPU':'WASM x'+th, JSON.stringify(await p.evaluate((g,t)=>call('start',{gpu:g,threads:t}),gpu,th)));
+const N=[['seg','/models/pp-mobileseg-b/pp-mobileseg-base.onnx',null,[[1,3,512,512]]],['dav2','/models/dav2-metric-indoor-s/model.onnx',null,[[1,3,210,280],[1,3,392,518]]],['da3','/models/da3-small/model.onnx','/models/da3-small/model.onnx_data',[[1,1,3,280,364]]]];
+for(const [n,u,d,L] of N){ try{ console.log(n,JSON.stringify(await p.evaluate((u,d,g)=>call('load',{url:u,data:d,gpu:g}),u,d,gpu))); for(const dims of L) console.log('  ',dims.join('x'),await p.evaluate(async dims=>{const x=()=>Float32Array.from({length:dims.reduce((a,b)=>a*b)},()=>Math.random()-.5);const o=[];for(let i=0;i<3;i++){const r=await call('run',{x:x(),dims});o.push(Math.round(r.ms));if(i==2)o.push(Object.entries(r.R).map(([k,v])=>k+':'+v.d.join('x')).join(' '))}return o.join(' ')},dims)); }catch(e){console.log(n,'ERR',e.message.slice(0,400))} }
+await B.close(); S.s.close(); process.exit(0);

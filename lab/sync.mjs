@@ -1,0 +1,14 @@
+// node sync.mjs pull   main → my copy (cam/app), all files that differ, and the sheet helper's three files that main does not have yet. What main held is written down (sync.json)
+// node sync.mjs push   my own files of round 2 → main, but only where main still holds what was pulled: nobody's work is written over
+// node sync.mjs state  what differs now, and what somebody changed in main since the pull
+import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto';
+const HERE = new URL('.', import.meta.url).pathname.slice(1), MINE = path.resolve(HERE, '../app'), MAIN = path.resolve(HERE, '../../main/app'), SHEET = path.resolve(HERE, '../../sheet/app/site/js'), BOOK = HERE + 'sync.json';
+const OWN = ['site/js/cam.js', 'site/js/screens/cam.js', 'site/js/words-cam.js', 'site/cam.css', 'site/js/cam-room.js', 'site/js/scan.js', 'test/cam-app.mjs', 'test/cam-real.mjs', 'test/scan-xr.js', 'test/scan-phone.js', 'test/scan-brain.js'];
+const sum = f => fs.existsSync(f) ? createHash('sha1').update(fs.readFileSync(f)).digest('hex') : '', all = (d = '') => fs.readdirSync(path.join(MAIN, d), { withFileTypes: true }).flatMap(e => { const r = d ? d + '/' + e.name : e.name; return e.isDirectory() ? all(r) : /^(site|test)\//.test(r) ? [r] : []; });
+const put = (a, b) => { fs.mkdirSync(path.dirname(b), { recursive: true }); fs.writeFileSync(b, fs.readFileSync(a)); }, book = fs.existsSync(BOOK) ? JSON.parse(fs.readFileSync(BOOK)) : {}, what = process.argv[2];
+if (what === 'pull') {
+  const keep = process.argv.includes('keep'); let n = 0; for (const r of all()) { const h = sum(path.join(MAIN, r)); if (keep && OWN.includes(r)) { if (book[r] !== h) console.log('CHANGED IN MAIN, not taken:', r); continue; } book[r] = h; if (h !== sum(path.join(MINE, r))) { put(path.join(MAIN, r), path.join(MINE, r)); n++; console.log('taken', r); } }
+  for (const f of ['scale.js', 'sheet.js', 'sheet-worker.js']) if (!fs.existsSync(path.join(MAIN, 'site/js', f)) && sum(path.join(SHEET, f)) !== sum(path.join(MINE, 'site/js', f))) { put(path.join(SHEET, f), path.join(MINE, 'site/js', f)); console.log('from the sheet helper', f); } fs.writeFileSync(BOOK, JSON.stringify(book)); console.log(n + ' files');
+} else if (what === 'push') {
+  for (const r of OWN) { const now = sum(path.join(MAIN, r)), mine = sum(path.join(MINE, r)); if (now === mine) continue; if (book[r] !== now) { console.log('NOT WRITTEN, main has changed since:', r); continue; } put(path.join(MINE, r), path.join(MAIN, r)); book[r] = mine; console.log('written', r); } fs.writeFileSync(BOOK, JSON.stringify(book));
+} else for (const r of all()) { const now = sum(path.join(MAIN, r)); if (book[r] !== now) console.log('changed in main since the pull:', r); if (now !== sum(path.join(MINE, r))) console.log('differs from mine:', r); }

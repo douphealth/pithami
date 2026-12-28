@@ -5,27 +5,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../site
 const walk = (d = '') => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + e.name + '/') : [d + e.name]).sort();
 /* everything app.js needs at once: these are asked for together, not one after the other */
 const seen = new Set(), follow = f => { if (seen.has(f)) return; seen.add(f); for (const m of read(f).matchAll(/^\s*(?:import|export)\s[^;]*?from\s*'(\.[^']+)'|^import\s*'(\.[^']+)'/gm)) follow(path.posix.join(path.posix.dirname(f), m[1] || m[2])); }; follow('js/app.js');
-import {generate} from './site-pages.mjs';
-import {modelFiles} from '../site/js/model-integrity.js';
-const digest = (v,enc='hex') => crypto.createHash('sha256').update(v).digest(enc);
-for (const [f,hash] of Object.entries(modelFiles))
-  if (digest(fs.readFileSync(path.join(ROOT,f))) !== hash) throw Error('Missing or changed model: '+f);
-const mods = [...seen].filter(f=>f!=='js/app.js').map(f=>'<link rel="modulepreload" href="/'+f+'">').join('\n');
-const pages = generate(read('../test/shell.html').replace('<!-- modules -->',mods));
-const keys = walk().filter(f=> !/^(?:_headers|sw\.js|share\.jpg|robots\.txt|sitemap\.xml|see\/)|\.(?:html|json)$/.test(f));
-const sri = v => 'sha256-'+digest(v,'base64');
-const entries = keys.map(f=>[f,sri(fs.readFileSync(path.join(ROOT,f)))]);
-const worker = read('sw.js').replace(/const V = '[^']*'/,"const V = 'VERSION'").replace(/FILES = \{[\s\S]*?\n\}/,'FILES = TABLE');
-const V = 'pithami2-'+digest(JSON.stringify([worker,pages,entries])).slice(0,10);
-for (const f of Object.keys(pages)) if (f.endsWith('.html')) {
-  pages[f] = pages[f].replace('</head>','<meta name="version" content="'+V+'">\n</head>');
-  entries.push([f,sri(pages[f])]);
-}
-pages['sw.js']=worker.replace("'VERSION'","'"+V+"'").replace('FILES = TABLE','FILES = {\n'+entries.map(([key,h])=>"  '"+key+"': '"+h+"'").join(',\n')+'\n}');
-for (const [name,text] of Object.entries(pages)) {
-  const file=path.join(ROOT,name);
-  if (fs.existsSync(file) && read(name)===text) continue;
-  if (check) throw Error('Stale '+name);
-  fs.mkdirSync(path.dirname(file),{recursive:true}); fs.writeFileSync(file,text);
-}
-console.log(V,entries.length,'offline assets,',seen.size,'initial modules,',Object.keys(modelFiles).length,'on-demand files');
+const LINKS = /(?:<link rel="modulepreload" href="[^"]*">\r?\n?)+/, PAGES = ['index.html', 'el/index.html', 'en/index.html'].filter(f => fs.existsSync(path.join(ROOT, f)) && LINKS.test(read(f))), html = {}; if (!PAGES.includes('index.html')) throw new Error('index.html has no list of modules');
+for (const f of PAGES) html[f] = read(f).replace(LINKS, () => [...seen].filter(q => q !== 'js/app.js').map(q => '<link rel="modulepreload" href="/' + q + '">').join('\n') + '\n').replace(/<meta name="version" content="[^"]*">\r?\n/, '');
+const hash = b => 'sha256-' + crypto.createHash('sha256').update(b).digest('base64'), files = walk().filter(f => !PAGES.includes(f) && !/^(_headers|_redirects|sw\.js|share\.jpg|robots\.txt|sitemap\.xml)$|\.json$|^see\/|^js\/vendor\/ort\/ort-gpu/.test(f)), list = files.map(f => [f, hash(fs.readFileSync(path.join(ROOT, f)))]);
+const V = 'pithami2-' + crypto.createHash('sha256').update(JSON.stringify(html) + JSON.stringify(list)).digest('hex').slice(0, 10); for (const f of PAGES) { html[f] = html[f].replace('<link rel="manifest"', () => '<meta name="version" content="' + V + '">\n<link rel="manifest"'); list.push([f, hash(html[f])]); } list.sort((a, b) => a[0] < b[0] ? -1 : 1);
+const sw = read('sw.js').replace(/const V = '[^']*'/, "const V = '" + V + "'").replace(/FILES = \{[\s\S]*?\n\}/, () => 'FILES = {\n' + list.map(([f, h]) => "  '" + f + "': '" + h + "'").join(',\n') + '\n}');
+const same = PAGES.every(f => html[f] === read(f)) && sw === read('sw.js'); if (check) { console.log(same ? 'up to date ' + V : 'NOT up to date: run stamp.mjs'); process.exit(same ? 0 : 1); } for (const f of PAGES) fs.writeFileSync(path.join(ROOT, f), html[f]); fs.writeFileSync(path.join(ROOT, 'sw.js'), sw); console.log(V, list.length, 'files,', seen.size, 'at the start,', PAGES.join(' '));

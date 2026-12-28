@@ -1,0 +1,3 @@
+/* Spoils the clean pictures of a set as a phone would and makes them as small as the page does, once, so that the other tests are quick: node snap-prep.mjs <set> */
+import fs from 'node:fs'; import path from 'node:path'; import { list, read, shrink, spoil, write } from './snap-lib.mjs';
+const [set = 'a'] = process.argv.slice(2), t0 = Date.now(); let n = 0; for (const s of list(set)) { if (s.ready) continue; if (Date.now() - t0 > 160e3) { console.log('run again'); break; } write(s.file, shrink(spoil(read(s.file), s.i), 1000), 94); const { file, ...r } = s; fs.writeFileSync(file.replace('.jpg', '.json'), JSON.stringify({ ...r, ready: true })); n++; } console.log(n, 'done');

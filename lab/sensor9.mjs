@@ -1,0 +1,5 @@
+// size error per depth camera: node sensor9.mjs <tag> <mode> <parts>
+import fs from 'node:fs'; const [tag, mode, n] = process.argv.slice(2), A = []; for (let i = 0; i < +n; i++) A.push(...JSON.parse(fs.readFileSync(new URL(`../cache/b9-${tag}-sun-${mode}.${i}of${n}.json`, import.meta.url))));
+const G = {}, q = (a, p) => { a = a.slice().sort((x, y) => x - y); return a[Math.min(a.length - 1, p * a.length | 0)]; }; let shown = 0;
+for (const r of A) { const j = JSON.parse(fs.readFileSync(new URL('../../data/sun/' + r.id + '.json', import.meta.url))); if (!shown++) console.log(Object.keys(j).join(' '), '|', JSON.stringify(j).slice(0, 300)); const s = j.sensor || j.src || (j.path || j.name || j.from || '?').split('/').slice(1, 3).join('/'); (G[s] ??= []).push(r); }
+for (const s in G) { const g = G[s].map(r => r.g), m = q(g, 0.5); console.log(s.padEnd(34), g.length, 'photos, middle', (100 * m).toFixed(1) + ' %, around it', (100 * q(g.map(v => Math.abs(v - m)), 0.5)).toFixed(1), '/', (100 * q(g.map(v => Math.abs(v - m)), 0.9)).toFixed(1)); }

@@ -1,0 +1,5 @@
+// self time and total time per function of a .cpuprofile:  node prof.mjs file
+import fs from 'node:fs'; const P = JSON.parse(fs.readFileSync(process.argv[2])), by = new Map(P.nodes.map(n => [n.id, n])), self = new Map(); P.samples.forEach((s, i) => self.set(s, (self.get(s) || 0) + P.timeDeltas[i]));
+const nm = n => n.callFrame.functionName + ' ' + n.callFrame.url.split('/').at(-1) + ':' + (n.callFrame.lineNumber + 1), S = {}, T = {}, sum = n => { let t = self.get(n.id) || 0; for (const c of n.children || []) t += sum(by.get(c)); n.t = t; return t; }; sum(P.nodes[0]);
+for (const n of P.nodes) S[nm(n)] = (S[nm(n)] || 0) + (self.get(n.id) || 0); const walk = (n, on) => { const k = nm(n), first = !on.has(k); if (first) { T[k] = (T[k] || 0) + n.t; on.add(k); } for (const c of n.children || []) walk(by.get(c), on); if (first) on.delete(k); }; walk(P.nodes[0], new Set());
+const top = (o, h) => { console.log(h); for (const [k, v] of Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 16)) console.log((v / 1000).toFixed(0).padStart(7), 'ms', k); }; top(S, 'self'); top(T, 'total');

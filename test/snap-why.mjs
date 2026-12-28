@@ -1,0 +1,12 @@
+/* Where does the reader lose the right box? node snap-why.mjs <set> [from] [to] */
+import { list, photo, truth, errors } from './snap-lib.mjs'; import { gradient, segments, directions, table, search, boxes } from '../site/js/snap-worker.js'; import { F0, inView, box } from '../site/js/snap-geo.js';
+const [set = 'at', from = 0, to = 50] = process.argv.slice(2), C = {}; const add = k => { C[k] = (C[k] || 0) + 1; };
+for (const s of list(set)) {
+  if (s.i < +from || s.i >= +to) continue; const p = photo(s), t = truth(s), G = gradient(p.data, p.w, p.h), L = segments(G), D = directions(L, s.tell ? Math.exp(t.q[0]) : F0, !!s.tell), near = h => { let y = h.q[1] - t.q[1]; if (y > 0.8) y -= Math.PI / 2; if (y < -0.8) y += Math.PI / 2; return Math.abs(h.q[0] - t.q[0]) < 0.12 && Math.abs(y) < 0.03 && Math.abs(h.q[2] - t.q[2]) < 0.03 && Math.abs(h.q[3] - t.q[3]) < 0.02; }, k = D.slice(0, 3).findIndex(near);
+  if (k < 0) { add('1 turn or lens wrong'); console.log(s.i, 'turn', D.slice(0, 3).map(h => h.q.slice(0, 4).map((v, i) => (v - t.q[i]).toFixed(2)).join(' ')).join(' | ')); continue; }
+  const h = D[k], T = table(G, L, h.q), B = box(t.q), V = inView(t.q, t.hx, t.hy); let best = [9], bd = 9, bc = 9, ba = 9, bb = 9; const flip = Math.abs(h.q[1] - t.q[1]) > 0.8; const S = search(T, 160, (d, c, A, X) => { const q = [...h.q.slice(0, 4), 0, 0, Math.log(c), Math.log(d)]; for (const [a] of A) for (const [b] of X) { q[4] = Math.log(a); q[5] = Math.log(b); const e = errors(q, t).raw; if (e < best[0]) best = [e, a, b, c, d]; } if (!flip) { bd = Math.min(bd, Math.abs(d / B.d - 1)); bc = Math.min(bc, Math.abs((c + 1) / (B.c + 1) - 1)); } });
+  if (best[0] > 0.06) { add('2 not among all boxes'); console.log(s.i, 'pool', (best[0] * 100).toFixed(1), 'd', (bd * 100).toFixed(1), 'c', (bc * 100).toFixed(1), flip ? 'flip' : '', 'sees', [V.L && 'L', V.B && 'B', V.R && 'R', V.C && 'C', V.F && 'F'].filter(Boolean).join('')); continue; }
+  const K = Math.min(...S.map(x => errors([...h.q.slice(0, 4), Math.log(x.a), Math.log(x.b), Math.log(x.c), Math.log(x.d)], t).raw)); if (K > 0.06) { add('3 lost in the first look'); console.log(s.i, 'first look: pool', (best[0] * 100).toFixed(1), 'kept', (K * 100).toFixed(1)); continue; }
+  const X = boxes(G, L, D), e = errors(X[0].q, t).raw; if (e > 0.06) { add('4 judged wrongly'); console.log(s.i, 'judged', (e * 100).toFixed(1), 'though', (K * 100).toFixed(1), 'at place', X.findIndex(x => errors(x.q, t).raw < 0.06)); } else add('5 right');
+}
+console.log(set, C);

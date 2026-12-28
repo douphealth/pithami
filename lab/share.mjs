@@ -1,0 +1,2 @@
+import fs from 'node:fs'; const O = new URL('file:///' + process.argv[2].replace(/\\/g,'/') + '/'); const S = {3:'f',28:'f',5:'c'};
+for (const f of fs.readdirSync(O).filter(f => f.endsWith('.lab'))) { const l = fs.readFileSync(new URL(f, O)); let a = 0, b = 0; for (const v of l) if (S[v] === 'f') a++; else if (S[v] === 'c') b++; console.log(f.replace('.lab',''), 'floor', (a / l.length * 100).toFixed(1), 'ceiling', (b / l.length * 100).toFixed(1)); }

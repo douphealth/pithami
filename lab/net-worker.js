@@ -1,0 +1,8 @@
+// runs in a module worker: one net at a time
+let ort, s, name;
+onmessage = async e => { const { id, op, a } = e.data; try { postMessage({ id, ok: await OP[op](a) }); } catch (x) { postMessage({ id, err: String(x && x.message || x) }); } };
+const OP = {
+  async start({ gpu, threads }) { ort = await import(gpu ? '/ort/ort.jspi.min.mjs' : '/ort/ort.wasm.min.mjs'); ort.env.wasm.wasmPaths = '/ort/'; ort.env.wasm.numThreads = threads || 1; ort.env.logLevel = 'error'; let ad = null; if (gpu) { const A = await navigator.gpu?.requestAdapter(); ad = A && { v: A.info?.vendor, a: A.info?.architecture, f16: A.features.has('shader-f16') }; } return { iso: self.crossOriginIsolated, susp: 'Suspending' in WebAssembly, ad }; },
+  async load({ url, data, gpu, opt }) { if (s) await s.release(); const t = performance.now(); const o = { executionProviders: [gpu ? 'webgpu' : 'wasm'], graphOptimizationLevel: 'all', ...opt }; if (data) o.externalData = [{ path: data.split('/').pop(), data: new Uint8Array(await (await fetch(data)).arrayBuffer()) }]; const b = new Uint8Array(await (await fetch(url)).arrayBuffer()); const t1 = performance.now(); s = await ort.InferenceSession.create(b, o); return { fetch: t1 - t, make: performance.now() - t1, i: s.inputNames, o: s.outputNames }; },
+  async run({ x, dims, out, half }) { const t = performance.now(); const r = await s.run({ [s.inputNames[0]]: half ? new ort.Tensor('float16', Float16Array.from(x), dims) : new ort.Tensor('float32', x, dims) }); const R = {}; for (const k in r) { if (out && !out.includes(k)) continue; R[k] = { d: r[k].dims, v: Float32Array.from(r[k].data) }; } return { ms: performance.now() - t, R }; },
+};

@@ -1,0 +1,4 @@
+// how long until the files are kept, and what goes wrong:  PITHAMI=http://127.0.0.1:9500/ node sw-time.mjs
+import { phone } from '../app/test/phone.mjs'; const p = await phone(); await p.visit(); const t = Date.now(); let last = '';
+for (let i = 0; i < 90; i++) { const s = await p.js("return navigator.serviceWorker.getRegistration().then(async r=>JSON.stringify({r:!!r,i:!!(r&&r.installing),w:!!(r&&r.waiting),a:!!(r&&r.active),state:document.readyState,idle:!!window.pithami&&window.pithami.ready,keys:(await caches.keys()).map(k=>k),n:(await Promise.all((await caches.keys()).map(async k=>(await (await caches.open(k)).keys()).length)))}))"); if (s !== last) { console.log(((Date.now() - t) / 1000).toFixed(1), s); last = s; } if (/"a":true/.test(s)) break; await new Promise(r => setTimeout(r, 400)); }
+console.log('errors', p.errors); await p.end(); process.exit();

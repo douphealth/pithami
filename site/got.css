@@ -49,3 +49,8 @@
 @media (max-height: 700px) and (max-width: 559px) { #gt-ruler { width: 48px; height: 48px; padding: 0; border-radius: 50%; } #gt-ruler span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } [data-screen="got"] #scr:not([hidden]) { gap: 8px; } .gt-trust { gap: 6px; font-size: .95rem; } [data-screen="got"] .hint { font-size: .95rem; } }
 @media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) { [data-screen="got"] #word { font-size: 1.4rem; } [data-screen="got"] #scr:not([hidden]) { gap: 6px; } .gt-trust { font-size: .9rem; } .gt-help { gap: 8px; } .gt-seg { padding: 0; } [data-screen="got"] #scr .b, .gt-foot .b.soft, .gt-foot .b.ic { min-height: 45px; } [data-screen="got"] #scr > .b.main, .gt-foot .b { padding-top: 6px; padding-bottom: 6px; } }
 @media (max-width: 17rem) { .gt-in { grid-auto-flow: row; } .gt-help { grid-template-columns: minmax(0, 1fr); } }
+
+.gt-chk{margin:0 0 12px;padding-left:20px}.gt-chk li{margin:6px 0}
+
+/* the TV that was found in the photo: the way out sits under the sizes */
+.gt-tv .links{margin:8px 0 0;justify-content:flex-start}

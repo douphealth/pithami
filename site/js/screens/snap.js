@@ -22,6 +22,7 @@ import { viewFrom } from '../view.js';
 import { bounds } from '../geom.js';
 import { load, camera, lose, source } from '../photo-cam.js';
 import { words } from '../words-snap.js';
+import { corners as sureOf, weak } from '../corner-sure.js';
 
 addWords(words);
 let E = null, made = null, note = null, halt = null, WORK = [], fresh4 = '', only = ''; // only: why the nets did not see this photo ('net': no download, 'hand': the person said no). E: what the nets saw in this photo; made: the box that belongs to the room on the result page; note: a question about loading; WORK: the steps of the work that are shown
@@ -175,6 +176,10 @@ const choose = shoot => { shot = shoot; if (shoot) file.setAttribute('capture', 
 function forget() { const d = D, p = P; D = P = null; N.dropDraft(); show(); say(t('sn_forgot'), [t('sn_back'), () => { D = d; P = p; keep(true); show(); }], 8000); setTimeout(() => { if (D !== d) N.dropPic(); }, 8300); }
 
 /* ---------- the box ---------- */
+/* How much of each edge the photo shows, for the box as it stands: what the reader said, or else asked once for this very box. null while that is on its way */
+let seen = null, asking = '', retag = null;
+const supNow = () => { if (!D || !D.q) return null; if (D.sup && Object.keys(D.sup).length) return D.sup; const k = JSON.stringify(D.q); if (seen && seen.key === k) return seen.sup; if (asking !== k && P && !D.lost) { asking = k; const p = P; N.more(P, 'support', { q: D.q }).catch(e => { console.warn('support', e); return {}; }).then(sup => { if (asking === k) asking = ''; if (!D || P !== p || JSON.stringify(D.q) !== k) return; seen = { key: k, sup }; if (retag) retag(); if (B) B.ask(); }); } return null; };
+const sures = () => D.lost ? [0, 1, 2, 3].map(() => ({ level: 'guess', sure: 0 })) : sureOf(D.q, supNow(), ...half(), D.pins);
 /* moves to another box in a quarter of a second */
 function glide(q) { delete D.checked; cancelAnimationFrame(ease); const a = D.q, t0 = performance.now(); D.q = q; if (A.calm || a.every((v, i) => Math.abs(v - q[i]) < 0.003)) { live = null; B.ask(); return; } const go = () => { const k = clamp((performance.now() - t0) / 240, 0, 1), e = k * (2 - k); live = k < 1 ? a.map((v, i) => v + (q[i] - v) * e) : null; if (B) B.ask(); if (live) ease = requestAnimationFrame(go); }; go(); }
 /* what the person put right stays; everything else is looked for anew around it */
@@ -225,12 +230,16 @@ const VIEW = {
       else byHand();
     },'main');
     next.disabled = true;
-    const checks = points.map((p,i) => h('label',null,h('input',{type:'checkbox',disabled:!!D.lost,on:{change(e){
+    /* beside each corner: how well the photo itself shows it */
+    const tags = points.map((p,i) => h('small',{cls:'sn-sure',id:'sn-sure'+i})), first = h('p',{cls:'hint sn-first',role:'status'});
+    retag = () => { if (!D || step() !== 'box' || !tags[0].isConnected) return; const L = sures(); tags.forEach((e,i) => { e.className = 'sn-sure ' + L[i].level; e.textContent = L[i].level === 'wait' ? '' : t('sn_c_' + L[i].level); }); const w = weak(L); first.textContent = L.some(c => c.level === 'wait') ? '' : D.lost ? '' : w.length ? t('sn_c_first', { list: w.map(i => t('corner' + i)).join(', ') }) : t('sn_c_all'); };
+    const checks = points.map((p,i) => h('div',{cls:'sn-corner'},h('label',null,h('input',{type:'checkbox',disabled:!!D.lost,'aria-describedby':'sn-sure'+i,on:{change(e){
       if (key !== JSON.stringify(D.q)) { show(); return; }
       if (e.target.checked) checked.add(i); else checked.delete(i);
       next.disabled = !valid();
-    }}}),' ',t('corner'+i)));
-    add(el, h('p',{cls:'accuracy'},t('previewSize')),
+    }}}),' ',t('corner'+i)),tags[i]));
+    /* a photo that went through a chat app has lost what the camera wrote about its lens: the sizes are less sure, and the person can do something about it */
+    add(el, h('p',{cls:'accuracy'},t('previewSize')), !D.f && !D.example && D.shot === 'file' ? h('p',{cls:'hint sn-nolens'},t('sn_nolens')) : null, first,
       h('fieldset',{cls:'sn-check'},h('legend',null,t('four')),checks),
       foot(D.ways.length > 1 ? btn(t('sn_try'), other, 'soft') : null, next),
       links(btn(t('manualSize'),()=>A.go('size'),'text'),btn(t('sn_chain'),()=>{
@@ -238,6 +247,7 @@ const VIEW = {
         D.checked=key; pending=null;
         if (D.H && !same(D.hq || D.q, D.q)) { if (D.u.holes && D.u.holes.back.length) carry(); else D.H = null; } to('holes');
       },'text')));
+    retag();
   },
   holes() {
     if (!D.H) { seek(); return; } const o = D.H[D.sel]; if (o) {
@@ -305,8 +315,8 @@ const seg = (c, a, b) => { c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stro
 function plane(q, L) { const T = G.turn(q), z = p => -(T[6] * p[0] + T[7] * p[1] + T[8] * p[2]) - 0.05, o = []; L.forEach((p, i) => { const r = L[(i + 1) % L.length], a = z(p), b = z(r); if (a >= 0) o.push(p); if (a * b < 0) { const k = a / (a - b); o.push(p.map((v, j) => v + (r[j] - v) * k)); } }); return o.map(p => G.see(q, ...p, T)).filter(Boolean).map(xy); }
 const wallShape = (q, w) => { const { a, b, c, d } = G.box(q); return plane(q, w === 'F' ? [[-a, -1, -d], [b, -1, -d], [b, -1, 1], [-a, -1, 1]] : w === 'B' ? [[-a, c, -d], [b, c, -d], [b, -1, -d], [-a, -1, -d]] : [[w === 'L' ? -a : b, c, -d], [w === 'L' ? -a : b, c, 1], [w === 'L' ? -a : b, -1, 1], [w === 'L' ? -a : b, -1, -d]]); };
 function lines(c, V, big, soft) {
-  const q = live || D.q, E = G.edges(q, ...half()), set = k => D.pins.some(p => p.e === k || p.k && (k[0] === 'V' ? (p.k[0] < 0 ? 'L' : 'R') === k[1] : p.k[1] === (k[0] === 'C' ? 1 : 0) && (k[1] === 'B' || (p.k[0] < 0 ? 'L' : 'R') === k[1]))); c.save(); frame(c, V); if (big === 1 && !soft) { shape(c, V, wallShape(q, 'F')); c.fillStyle = 'rgba(255,206,31,.17)'; c.fill(); } c.lineCap = 'round';
-  for (const pass of [0, 1]) for (const e of E) { const a = V.px(xy(e.p)), b = V.px(xy(e.r)), weak = !set(e.id) && D.sup && D.sup[e.id] !== undefined && D.sup[e.id] < 0.3; c.setLineDash(weak && pass && big === 1 ? [9, 7] : []); c.lineWidth = big > 1 ? (pass ? 1.5 : 3) : (pass ? 3 : 6) * (soft ? 0.7 : 1); c.strokeStyle = pass ? '#FFCE1F' : big > 1 ? 'rgba(23,51,47,.55)' : '#17332F'; c.globalAlpha = soft ? 0.55 : 1; seg(c, a, b); } c.restore();
+  const q = live || D.q, SUP = supNow(), E = G.edges(q, ...half()), set = k => D.pins.some(p => p.e === k || p.k && (k[0] === 'V' ? (p.k[0] < 0 ? 'L' : 'R') === k[1] : p.k[1] === (k[0] === 'C' ? 1 : 0) && (k[1] === 'B' || (p.k[0] < 0 ? 'L' : 'R') === k[1]))); c.save(); frame(c, V); if (big === 1 && !soft) { shape(c, V, wallShape(q, 'F')); c.fillStyle = 'rgba(255,206,31,.17)'; c.fill(); } c.lineCap = 'round';
+  for (const pass of [0, 1]) for (const e of E) { const a = V.px(xy(e.p)), b = V.px(xy(e.r)), weak = !set(e.id) && SUP && SUP[e.id] !== undefined && SUP[e.id] < 0.3; c.setLineDash(weak && pass && big === 1 ? [9, 7] : []); c.lineWidth = big > 1 ? (pass ? 1.5 : 3) : (pass ? 3 : 6) * (soft ? 0.7 : 1); c.strokeStyle = pass ? '#FFCE1F' : big > 1 ? 'rgba(23,51,47,.55)' : '#17332F'; c.globalAlpha = soft ? 0.55 : 1; seg(c, a, b); } c.restore();
 }
 const dots = (c, V, r = 12) => hands().forEach((q, i) => { const p = V.px([q.x, q.y]); knob(c, p[0], p[1], q.e ? r - 2 : r, B.held && B.held.id === q.id || held === i && document.activeElement === B.cv); });
 const PAINT = {
@@ -314,7 +324,8 @@ const PAINT = {
     if (D && !D.q) return; if (D) { lines(c, V, 1, true); return; } const p = (x, y) => V.px([25 + x, 25 + y]), poly = L => { c.beginPath(); L.forEach((q, i) => i ? c.lineTo(...p(...q)) : c.moveTo(...p(...q))); c.closePath(); }, k = V.s; c.save(); c.fillStyle = A.dark ? '#CFE2DC' : '#17332F'; poly([[-15, -15], [435, -15], [435, 345], [-15, 345]]); c.fill(); c.fillStyle = A.dark ? '#24322F' : '#FCF6EC'; poly([[0, 0], [420, 0], [420, 330], [0, 330]]); c.fill(); poly([[392, 300], [0, 262], [0, 0], [330, 0]]); c.fillStyle = 'rgba(255,206,31,.5)'; c.fill(); tape(c, p(0, 3), p(420, 3), '', { thick: 13, size: 11, px: k, dpr: V.dpr });
     c.lineWidth = 3.5; c.strokeStyle = '#FFCE1F'; c.beginPath(); c.arc(...p(0, 0), 17, 0, 7); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = A.dark ? '#E8F2EE' : '#17332F'; c.beginPath(); c.arc(...p(0, 0), 20, 0, 7); c.stroke(); const m = p(392, 300); knob(c, ...m, Math.max(11, 19 * k)); c.font = `700 ${Math.max(15, 24 * k)}px ${NUM}`; c.textAlign = 'right'; c.fillStyle = A.dark ? '#E8F2EE' : '#17332F'; c.fillText(t('sn_you'), m[0] - Math.max(18, 30 * k), m[1] + 7 * k); c.restore();
   },
-  box(c, V, big) { lines(c, V, big); if (big === 1) dots(c, V, A.wide ? 11 : 13); },
+  box(c, V, big) { lines(c, V, big); if (big !== 1) return; dots(c, V, A.wide ? 11 : 13); if (B.held || live || D.lost) return;
+    /* a mark at every corner that the photo does not show clearly: these want a look first */ const L = sures(), T = G.turn(D.q), [hx, hy] = half(); [[-1, 1], [1, 1], [1, 0], [-1, 0]].forEach(([s, up], i) => { if (L[i].level !== 'guess' && L[i].level !== 'part') return; const p = G.corner(D.q, s, up, T); if (!p || Math.abs(p[0]) > hx || Math.abs(p[1]) > hy) return; const z = V.px(xy(p)); plate(c, z[0], z[1] + (up ? 30 : -30), '?', 15, L[i].level === 'part'); }); },
   holes(c, V, big) {
     lines(c, V, big, true); if (!D.H) return; c.save(); frame(c, V); D.H.forEach((o, i) => { const p = pane(o); if (p.some(q => !q)) return; const sel = i === D.sel; shape(c, V, p); if (big === 1) { c.fillStyle = o.on ? (sel ? 'rgba(255,206,31,.36)' : 'rgba(255,206,31,.2)') : 'rgba(23,51,47,.12)'; c.fill(); } c.setLineDash([]); c.lineJoin = 'round'; c.lineWidth = big > 1 ? 3 : 6; c.strokeStyle = 'rgba(23,51,47,.9)'; c.stroke(); c.lineWidth = big > 1 ? 1.5 : 3; c.strokeStyle = o.on ? '#FFCE1F' : '#FCFAF4'; if (!o.on) c.setLineDash([6, 6]); c.stroke(); c.setLineDash([]); if (big === 1 && !(B.held && B.moved)) { const m = V.px([p.reduce((a, q) => a + q[0], 0) / 4, p.reduce((a, q) => a + q[1], 0) / 4]), w = Math.abs(V.px(p[1])[0] - V.px(p[0])[0]); if (w > 34) plate(c, m[0], m[1], o.on ? thing(o.kind) : w > 70 ? t('sn_maybe', { kind: thing(o.kind) }) : '?', w > 84 ? 14 : 12, !o.on); } }); c.restore(); if (big === 1) dots(c, V, 11);
   },

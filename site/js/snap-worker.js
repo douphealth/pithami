@@ -210,6 +210,8 @@ export const jobs = {
   take({ data, w, h, f }) { const G = gradient(data, w, h), L = segments(G), D = directions(L, f || F0, !!f); K = { G, L, D, f, B: null, w, h }; return 1; },
   /* onto the edges next to it, nothing else */
   near({ q }) { if (!K) throw new Error('empty'); return snug(q); },
+  /* how much of each edge of q the photo shows, 0 to 1. q itself is not moved: this is for telling the person which corners to look at (corner-sure.js) */
+  support({ q }) { if (!K) throw new Error('empty'); return pull(K.G, q, { reach: [4] }).sup; },
   /* rectangles that could be doors and windows on the walls of q */
   holes({ q }) { if (!K) throw new Error('empty'); const F = frames(K.G, K.L, q); return { list: choose(F).map(({ side, door, u0, u1, y0, y1, sure }) => ({ side, door, u0, u1, y0, y1, sure })), lines: F.lines }; },
   /* the whole room: walls, doors, windows, furniture and centimetres, out of what the nets saw (brain.js) and the lines found here. box: the walls stay as the person has put them */

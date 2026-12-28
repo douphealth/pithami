@@ -19,6 +19,9 @@ import { facts } from './answer.js';
 import { gap, grow } from '../view.js';
 import { settle } from '../settle.js';
 import { rescale } from '../scale.js';
+import { check } from '../tape-check.js';
+import { SIZES, widthOf, heightOf } from '../tv-size.js';
+import { edges as tvEdges, raw as tvRaw } from '../tv-find.js';
 import { plot, lies } from '../photo-marks.js';
 import { PhotoRoom } from '../photo-room.js';
 import { keepView, readView, dropView } from '../photo-keep.js';
@@ -64,7 +67,7 @@ async function exact() {
 const carries = () => !D.byHand && D.known.every(q => q.t !== 'side' || box4() && X.d.poly.length === 4);
 function anewWith() {
   const me = D, was = sums(), L = me.known.filter(q => q.t !== 'eye'), d = X.d, lines = me.lines.map(l => ({ ...l, a: l.a.slice(0, 2), b: l.b.slice(0, 2) })), take4 = carries(), mode = me.mode; hush(); give(d); X = { me: D, on: 'done' }; D.flown = me.flown;
-  if (take4) { D.lines = lines; for (const q of L) known(q.t === 'h' ? { t: 'dim', key: 'h', i: -1 } : q.t === 'line' ? { t: 'line', id: q.id } : { t: 'dim', key: 's', i: q.id }, q.cm); } if (mode !== 'photo') D.mode = mode; remember(); app.draw(); app.undoButtons(); const now = sums(); if (now !== was) say(t('gt_xDone', { a: was }), null, 6000);
+  if (take4) { const tvq = lines.some(l => l.tv) ? screen() : null; D.lines = lines.map(l => !l.tv ? l : tvq ? { ...l, a: tvq.a, b: tvq.b, tv: { raw: tvq.raw, own: tvq.own } } : { ...l, tv: undefined }); for (const q of L) known(q.t === 'h' ? { t: 'dim', key: 'h', i: -1 } : q.t === 'line' ? { t: 'line', id: q.id } : { t: 'dim', key: 's', i: q.id }, q.cm); } if (mode !== 'photo') D.mode = mode; remember(); app.draw(); app.undoButtons(); const now = sums(); if (now !== was) say(t('gt_xDone', { a: was }), null, 6000);
 }
 /** the bar and the time that is left */
 function bar() { const b = $('#gt-xbar'), l = $('#gt-xleft'); if (b) b.value = X.v; if (l) { const s = left(); if (l.textContent !== s) l.textContent = s; } }
@@ -114,13 +117,27 @@ function refit() {
   const ws = walls(D.room.poly); D.sides = D.first.sides.map((s, i) => { const cm = ws[i].len, own = s.own * K; return pin.has(i) ? { ...s, cm, err: 0, own: 0 } : { ...s, cm, own, err: Math.hypot(own, cm * err) }; }); sight();
 }
 function known(s, cm) {
-  const q = key(s), W = walls(D.seen.poly), g = q.t === 'line' ? gapOf(D.lines.find(l => l.id === q.id)) : null, now = g ? g.cm : q.t === 'h' ? D.seen.h : W[q.id].len, raw = now / D.k, own = g ? Math.hypot(g.own / Math.max(1, g.cm), 0.4 / Math.max(20, cm)) : q.t === 'h' ? D.first.hown / Math.max(1, raw) : D.first.sides[q.id].own / Math.max(1, raw);
+  const q = key(s), W = walls(D.seen.poly), l = q.t === 'line' ? D.lines.find(l => l.id === q.id) : null, g = l ? gapOf(l) : null, now = g ? g.cm : q.t === 'h' ? D.seen.h : q.t === 'side' ? W[q.id].len : 0, /* a screen the app found itself was read as a whole (js/tv-find.js), not as two dots */ raw = l && l.tv ? l.tv.raw : now / D.k, own = l && l.tv ? l.tv.own : g ? Math.hypot(g.own / Math.max(1, g.cm), 0.4 / Math.max(20, cm)) : q.t === 'h' ? D.first.hown / Math.max(1, raw) : D.first.sides[q.id].own / Math.max(1, raw);
   if (!(raw > 1)) return; D.known = [...D.known.filter(k => k.t !== q.t || k.id !== q.id), { ...q, raw, own: clamp(own, 0.004, 0.4), cm }]; refit();
 }
 const forget = s => { const q = key(s); if (!D.known.some(k => k.t === q.t && k.id === q.id)) return; D.known = D.known.filter(k => k.t !== q.t || k.id !== q.id); refit(); };
 /* The height of the person says how high the lens was, and with it how large everything in the photo is: held before the face it is at nine tenths of the height, give or take a hand. Asked once, one tap, kept on this phone */
 /* only if the photo itself looks as if it was taken near the eyes: a phone held low, on a table or up on a shelf would make the whole room wrong */ const canStand = (tall = 172) => { if (!(D.how === 'photo' ? D.floor : D.how === 'round') || D.trust.by !== 'guess' || !D.cam || lost()) return false; const r = 0.9 * tall / D.cam.eye[1]; return r > 0.68 && r < 1.48; };
 function stand(tall) { D.known = [...D.known.filter(k => k.t !== 'eye'), { t: 'eye', id: 'eye', raw: D.cam.eye[1] / D.k, own: 0.055, cm: 0.9 * tall }]; refit(); }
+/* ---------- a TV in the photo ----------
+   A screen is found by itself (js/tv-find.js) and the person only says how many inches it is: a ruler that hung in the room already. The line down the middle of the screen
+   is then one of the person's own lengths like any other: it can be dragged, typed over, taken away, and it is weighed with the doubt that is its own. */
+let TVF = { id: '', q: null };
+function screen() {
+  /* a photo of its own, or the first of a round with the app's camera: both come with what the nets saw */ if (!D || D.how !== 'photo' && D.how !== 'round' || !D.photo || !D.view0 || !D.view0.lab || !D.view0.dep) return null; if (TVF.id === D.id) return TVF.q; TVF = { id: D.id, q: null };
+  try { const v = D.view0, c = document.createElement('canvas'); c.width = Math.min(900, D.photo.width); c.height = Math.round(D.photo.height * c.width / D.photo.width); const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(D.photo, 0, 0, c.width, c.height); const d = g.getImageData(0, 0, c.width, c.height); c.width = c.height = 1;
+    const e = tvEdges(v.lab, v.W, v.H, { data: d.data, w: d.width, h: d.height }), r = e && e.sure >= 0.5 ? tvRaw(v, { poly: D.seen.poly.map(p => p.map(q => q / D.k)), h: D.seen.h / D.k }, e) : null; if (r) TVF.q = r; } catch (e) { console.warn('tv', e); }
+  return TVF.q;
+}
+const tvAsk = () => D.mode === 'photo' && !D.noTv && D.first.trust.by === 'guess' && !D.lines.some(l => l.tv) && !D.known.some(k => k.t !== 'eye') && !!screen();
+const tvSay = (d, was) => { const p = Math.round(Math.abs(D.k / was - 1) * 100); say(t(p < 1 ? 'gt_tvSame' : D.k > was ? 'gt_tvUp' : 'gt_tvDown', { n: d, p }), null, 7000); };
+function tvPick(d) { const q = screen(); if (!q) return; const id = newId('l'), was = D.k; act(() => { D.lines = [...D.lines, { id, a: q.a, b: q.b, tv: { raw: q.raw, own: q.own } }]; known({ t: 'line', id }, Math.round(heightOf(d))); }); panel(); show(); tvSay(d, was); }
+const tvCard = () => h('div', { cls: 'gt-tall gt-tv', role: 'group', 'aria-label': t('gt_tvSeenH') }, h('p', { cls: 'gt-why' }, h('b', null, t('gt_tvSeenH')), ' ', t('gt_tvSeenS')), h('div', { cls: 'gt-chips' }, SIZES.map(d => { const b = btn(d + '″', () => tvPick(d), 'soft'); b.dataset.tv = d; return b; })), h('div', { cls: 'links' }, btn(t('gt_tvNo'), () => { act(() => { D.noTv = true; }); remember(); panel(); show(); }, 'text')));
 const TALL = [155, 160, 165, 170, 175, 180, 185, 190];
 const tallCard = () => h('div', { cls: 'gt-tall', role: 'group', 'aria-label': t('gt_tallH') }, h('p', { cls: 'gt-why' }, h('b', null, t('gt_tallH')), ' ', t('gt_tallS')), h('div', { cls: 'gt-chips' }, TALL.map(v => { const b = btn(unit() === 'ft' ? short(v) : String(v), () => { kept().tall = v; save(); act(() => stand(v)); panel(); show(); say(t('gt_tallOk'), null, 3500); }, 'soft'); b.dataset.tall = v; return b; })));
 /* two of the person's own lengths that cannot both be right */
@@ -172,7 +189,7 @@ function photoOn() {
   R = new PhotoRoom(host, D.photo, state, {
     pick(ref) { choose(ref); },
     point(p) { if (!gap(D.view, place(own(p)), place(own(p)), D.seen)) { say(t('gt_noDepth'), null, 5000); return; } if (!first) { first = own(p); panel(); R.ask(); return; } const a = first; if (Math.hypot((a[0] - p[0]) * D.view.w, (a[1] - p[1]) * D.view.h) < 6) return; first = null; const id = newId('l'); act(() => { D.lines = [...D.lines, { id, a, b: own(p) }]; }); sel = { t: 'line', id }; panel(); R.ask(); buzz(); },
-    move(id, e, p, phase) { if (phase === 'start') { start(); sel = { t: 'line', id }; } D.lines = D.lines.map(l => l.id === id ? { ...l, [e]: own(p) } : l); if (phase === 'end') { /* a typed length whose ends moved says something else about the room */ const k = D.known.find(q => q.t === 'line' && q.id === id); if (k) { known({ t: 'line', id }, k.cm); show(); } end(); panel(); } else if (phase === 'start') panel(); else numbers(); R.ask(); },
+    move(id, e, p, phase) { if (phase === 'start') { start(); sel = { t: 'line', id }; } D.lines = D.lines.map(l => l.id === id ? { ...l, [e]: own(p), tv: undefined } : l); if (phase === 'end') { /* a typed length whose ends moved says something else about the room */ const k = D.known.find(q => q.t === 'line' && q.id === id); if (k) { known({ t: 'line', id }, k.cm); show(); } end(); panel(); } else if (phase === 'start') panel(); else numbers(); R.ask(); },
     box(id, p, phase) { if (phase === 'start') start(); if (p) patch(id, p); if (phase === 'end') { end(); numbers(); show(); } else numbers(); R.ask(); },
     zoom(yes) { const b = $('#gt-whole'); if (yes && !b) { const w = btn(t('r_whole'), () => R && R.whole(), 'ic', 'whole'); w.id = 'gt-whole'; $('#over').prepend(w); } else if (!yes && b) b.remove(); }
   }); R.cv.setAttribute('aria-label', t('gt_canvas'));
@@ -248,8 +265,8 @@ function panel() {
   if (tool === 'lines') lineCard(); else if (sel && there(sel)) { add(el, seg()); (sel.t === 'dim' ? dimCard : pieceCard)(); } else { sel = null; plainCard(); } if (had && $('#' + had) && had !== 'gt-x') $('#' + had).focus({ preventScroll: true }); numbers();
 }
 function plainCard() {
-  const none = lost(), poor = D.doubt === 'dark' || D.doubt === 'blur', x = !none && !poor && !D.looking ? exactCard() : null, tall = !none && !poor && !x && canStand() ? tallCard() : null, n = (D.looking || tall || x) && !poor ? null : next(), plans = !none && D.room.items.some(i => ROOMY.has(role(i)) && !i.lock) ? btn(t('gt_plans'), () => take('plans'), 'main') : null, keep = none ? btn(t('gt_bAgain'), () => anew('new'), 'main', 'camera') : btn(t('gt_keep'), () => take(), plans ? 'soft' : 'main'), send = btn(t('gt_send'), share, 'ic', 'send'), more = btn(t('gt_more'), others, 'ic', 'more'); if (plans) plans.id = 'gt-plans'; keep.id = 'gt-keep'; send.id = 'gt-send'; more.id = 'gt-more'; const go = n && btn(t(n[1]), n[2], 'soft'); if (go) go.id = 'gt-next';
-  add(el, seg(), tall, x, h('div', { cls: 'gt-trust' }, h('p', { id: 'gt-trust' }), D.looking && !n ? h('p', { cls: 'gt-why', role: 'status' }, t(D.coming ? 'gt_look2' : 'gt_look')) : n ? h('div', { cls: 'gt-help' }, h('p', { cls: 'gt-why' }, t(n[0])), go) : null), plans, foot(D.photo && D.view && !none ? send : null, more, keep));
+  const none = lost(), poor = D.doubt === 'dark' || D.doubt === 'blur', x = !none && !poor && !D.looking ? exactCard() : null, tvc = !none && !poor && !x && tvAsk() ? tvCard() : null, tall = !none && !poor && !x && !tvc && canStand() ? tallCard() : null, n = (D.looking || tall || tvc || x) && !poor ? null : next(), plans = !none && D.room.items.some(i => ROOMY.has(role(i)) && !i.lock) ? btn(t('gt_plans'), () => keepAsk('plans'), 'main') : null, keep = none ? btn(t('gt_bAgain'), () => anew('new'), 'main', 'camera') : btn(t('gt_keep'), () => keepAsk(), plans ? 'soft' : 'main'), send = btn(t('gt_send'), share, 'ic', 'send'), more = btn(t('gt_more'), others, 'ic', 'more'); if (plans) plans.id = 'gt-plans'; keep.id = 'gt-keep'; send.id = 'gt-send'; more.id = 'gt-more'; const go = n && btn(t(n[1]), n[2], 'soft'); if (go) go.id = 'gt-next';
+  add(el, seg(), tvc, tall, x, h('div', { cls: 'gt-trust' }, h('p', { id: 'gt-trust' }), D.looking && !n ? h('p', { cls: 'gt-why', role: 'status' }, t(D.coming ? 'gt_look2' : 'gt_look')) : n ? h('div', { cls: 'gt-help' }, h('p', { cls: 'gt-why' }, t(n[0])), go) : null), plans, foot(D.photo && D.view && !none ? send : null, more, keep));
   /* the same for a screen reader: everything that was measured, as a list to choose from */ if (D.mode === 'photo') { const it = (text, ref) => h('li', null, h('button', { type: 'button', on: { click: () => choose(ref) } }, text)), W = walls(D.room.poly); add(el, h('ul', { cls: 'vh', 'aria-label': t('gt_list') }, box4() ? [it(t('length') + ' ' + wave(0) + long(W[0].len), sideRef(0)), it(t('width') + ' ' + wave(1) + long(W[1].len), sideRef(1))] : W.map(w => it(t('gt_wall') + ' ' + (w.i + 1) + ' ' + wave(w.i) + long(w.len), sideRef(w.i))), it(t('height') + ' ' + wave(-1) + long(D.room.h), { t: 'dim', key: 'h', i: -1 }), D.room.items.map(i => it(`${thing(i.kind)}${ask(i)} ${rough(i) ? '~' : ''}${num(i.w)} × ${num(i.d)} × ${num(i.h)} ${t('cm')}`, { t: 'item', id: i.id })), D.room.openings.map(o => it(`${thing(o.kind)} ${num(o.w)} × ${num(o.h)} ${t('cm')}`, { t: 'open', id: o.id })), D.lines.map((l, i) => it(t('gt_line', { n: i + 1 }) + ' ' + lineText(l), { t: 'line', id: l.id })))); }
 }
 const shutB = () => btn(t('close'), () => choose(null), 'ic', 'close'), pm = e => t('gt_pm', { e: Math.max(1, Math.round(e)) });
@@ -274,7 +291,11 @@ function rename(s) {
 function lineCard() {
   const l = sel && sel.t === 'line' && D.lines.find(q => q.id === sel.id), done = btn(t('done'), () => measuring(false), l || D.lines.length && !first ? 'main' : 'soft'); done.id = 'gt-done'; if (!l) { add(el, h('div', { cls: 'gt-ask' }, h('p', { cls: 'gt-big', role: 'status' }, t(first ? 'gt_m2' : 'gt_m1')), h('p', { cls: 'hint' }, t('gt_mS'))), foot(first ? btn(t('gt_stop'), () => { first = null; panel(); R.ask(); }, 'soft') : null, done)); return; }
   const g = gapOf(l), k = knownOf(sel), id = l.id, q = tapeBox({ id: 'gt-x', label: t('gt_exact'), value: k ? k.cm : g ? g.cm : 100, steps: true, min: 5, max: 2000, start, end: () => { const was = base; end(); if (was && was !== snap()) after({ t: 'line', id }); }, on: v => { const b = base; load(b); known({ t: 'line', id }, v); show(); } }); boxes.x = q; const bin = btn(t('gt_del'), () => { act(() => { D.lines = D.lines.filter(z => z.id !== id); forget({ t: 'line', id }); }); sel = null; panel(); show(); }, 'ic', 'bin'); bin.id = 'gt-bin';
-  add(el, h('div', { cls: 'gt-top' }, h('p', { cls: 'gt-name' }, h('b', { id: 'gt-now' }), ' ', h('small', { id: 'gt-pm' })), bin), q.el, h('p', { cls: 'hint' }, t(k ? 'gt_mPull' : 'gt_exactS')), foot(btn(t('gt_another'), () => { sel = null; first = null; panel(); R.ask(); }, 'soft', 'plus'), done));
+  /* a TV screen is the one thing in the house whose size everybody knows. The number on the box is its diagonal, what the person taps is its width,
+     so the width is worked out from the diagonal before it puts the room right; for a line that runs from the top of the screen to its bottom, the height. */
+  const up = Math.abs((l.b[1] - l.a[1]) * D.view.h) > Math.abs((l.b[0] - l.a[0]) * D.view.w), tv = d => { const was = D.k; act(() => known({ t: 'line', id }, Math.round((up ? heightOf : widthOf)(d)))); tvSay(d, was); panel(); show(); };
+  const tvRow = h('div', { cls: 'gt-tall', role: 'group', 'aria-label': t('gt_tvH') }, h('p', { cls: 'gt-why' }, h('b', null, t('gt_tvH')), ' ', t('gt_tvS')), h('div', { cls: 'gt-chips' }, SIZES.map(d => btn(d + '″', () => tv(d), 'soft'))));
+  add(el, h('div', { cls: 'gt-top' }, h('p', { cls: 'gt-name' }, h('b', { id: 'gt-now' }), ' ', h('small', { id: 'gt-pm' })), bin), q.el, tvRow, h('p', { cls: 'hint' }, t(k ? 'gt_mPull' : 'gt_exactS')), foot(btn(t('gt_another'), () => { sel = null; first = null; panel(); R.ask(); }, 'soft', 'plus'), done));
 }
 /* the numbers of the card that is open, while something is pulled or typed */
 function numbers() {
@@ -296,6 +317,23 @@ async function share() {
   try {
     const m = await import('../photo-sheet.js'), n = await import('./menu.js'), [l, w] = dims(), make = () => m.sheet({ pic: D.photo, M: marks(), room: D.room, lines: state().lines, word: thing, num, long, short: cm => metres(cm), unsure: vague, rough, ask, title: t('gt_h'), sums: sums(), trust: trust() + (vague(-1) || D.sides.some((s, i) => vague(i)) || D.room.items.some(i => rough(i)) ? ' ' + t('gt_wave') : ''), legend: t(unit() === 'ft' ? 'gt_legendFt' : 'gt_legend'), brand: plain() ? '' : t('brand') }), go = async () => { const blob = await make(); n.send(blob, `pithami-${metres(l)}x${metres(w)}.jpg`.replace(/,/g, '.').replace(/[′″\s]/g, ''), 'sendPic', () => go().catch(app.lost)); }; await go();
   } catch (e) { app.lost(e); }
+}
+
+/* A size that only the picture gave is a guess, however good it looks. Before such a room goes into the person's rooms, where furniture is checked against it to the centimetre,
+   one tape measure is asked for: one true length puts the whole room right. Whoever only wants a rough idea can say so and go on. Asked every time, never decided silently. */
+const unchecked = () => !lost() && D.trust.by === 'guess' && !D.known.some(k => k.t !== 'eye' && tells(k)) && !D.sides.every(s => s.err === 0);
+/* The tape and the photo do not agree, or two tapes do not agree with each other: said in plain words with both numbers, and nothing is kept before the person has answered */
+const nameOf = q => q.t === 'h' ? t('height') : q.t === 'line' ? t('gt_line', { n: D.lines.findIndex(l => l.id === q.id) + 1 }) : box4() ? t(q.id % 2 ? 'width' : 'length') : t('gt_wall') + ' ' + (q.id + 1), refOf = q => q.t === 'h' ? { t: 'dim', key: 'h', i: -1 } : q.t === 'line' ? { t: 'line', id: q.id } : sideRef(q.id);
+function tapeAsk(bad, next) {
+  const row = b => h('li', null, b.kind === 'apart' ? t('gt_chkApart', { a: nameOf(b.a), x: long(b.a.cm), b: nameOf(b.b), y: long(b.b.cm), p: b.pct }) : t('gt_chkFar', { a: nameOf(b.a), x: long(b.a.cm), y: long(b.was), p: b.pct }));
+  const fix = btn(t('gt_chkFix'), () => { shut(true); choose(refOf(bad[0].a)); focus('gt-x'); }, 'main', 'ruler'), on = btn(t('gt_chkKeep'), () => { shut(true); take(next); }, 'text'); fix.id = 'gt-chk-fix'; on.id = 'gt-chk-keep';
+  sheet(t('gt_chkH'), [h('p', null, t('gt_chkP')), h('ul', { cls: 'gt-chk' }, bad.slice(0, 3).map(row)), h('div', { cls: 'menu' }, fix, on)]);
+}
+function keepAsk(next) {
+  if (D.coming) { take(next); return; } if (!unchecked()) { const bad = lost() ? [] : check(D.known.filter(tells), D.first.trust.err); if (bad.length) tapeAsk(bad, next); else take(next); return; }
+  const w = D.sides.map((s, i) => ({ ...s, i })).filter(s => s.err > 0).sort((a, b) => b.cm - a.cm)[0], off = w ? t('gt_gateOff', { e: unit() === 'ft' ? short(Math.max(1, Math.round(w.err))) : Math.max(1, Math.round(w.err)) + '\u00a0' + t('cm'), m: long(w.cm) }) : '';
+  const go = btn(t('gt_bType'), () => { shut(true); type(); }, 'main', 'ruler'), on = btn(t('gt_gateKeep'), () => { shut(true); take(next); }, 'text'); go.id = 'gt-gate-type'; on.id = 'gt-gate-keep';
+  sheet(t('gt_gateH'), [h('p', null, t('gt_gateP')), off ? h('p', { cls: 'hint' }, off) : null, h('div', { cls: 'menu' }, go, on)]);
 }
 
 /* into the person's rooms. The same draft kept twice changes the same room, as long as nothing was done with it */

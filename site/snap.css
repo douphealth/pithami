@@ -18,3 +18,12 @@
 .sn-check legend {font-weight:700}
 .sn-check label {display:flex;align-items:center;gap:6px;font-size:.88rem;min-height:44px;cursor:pointer}
 .sn-check input {height:20px;width:20px}
+.sn-corner {display:flex;flex-direction:column;min-width:0}
+.sn-corner label {min-height:36px}
+.sn-sure {font-size:.78rem;font-weight:700;line-height:1.2;margin:-2px 0 6px 26px;min-height:1em;overflow-wrap:anywhere}
+.sn-sure.clear,.sn-sure.set {color:#1F6B4F}
+.sn-sure.part {color:#8A5A00}
+.sn-sure.guess,.sn-sure.out {color:#A8321E}
+.sn-first {margin:2px 0 6px;text-align:center;min-height:1.3em}
+@media (prefers-color-scheme: dark) {.sn-sure.clear,.sn-sure.set {color:#8FD9B6} .sn-sure.part {color:#FFCE1F} .sn-sure.guess,.sn-sure.out {color:#FF9E8A}}
+.sn-nolens {margin:2px 0 6px;text-align:center}

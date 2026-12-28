@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Pithami | What fits in your room?</title>
-<meta name="description" content="Check furniture dimensions, ceiling height and door clearance. Plan your room in 2D and 3D.">
+<meta name="description" content="Check furniture against your room dimensions. Try a scaled layout in 2D and preview it in 3D.">
 <link rel="canonical" href="https://pithami.pages.dev/en/">
 <link rel="alternate" hreflang="en" href="https://pithami.pages.dev/en/">
 <link rel="alternate" hreflang="el" href="https://pithami.pages.dev/el/">
 <link rel="alternate" hreflang="x-default" href="https://pithami.pages.dev/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Pithami | What fits in your room?">
-<meta property="og:description" content="Check furniture dimensions, ceiling height and door clearance. Plan your room in 2D and 3D.">
+<meta property="og:description" content="Check furniture against your room dimensions. Try a scaled layout in 2D and preview it in 3D.">
 <meta property="og:url" content="https://pithami.pages.dev/en/">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="el_GR">
@@ -23,12 +23,14 @@
 <meta name="theme-color" content="#10211E" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="format-detection" content="telephone=no">
-<meta name="version" content="pithami2-4e7cf68319">
+<meta name="version" content="pithami2-c804612faf">
 <link rel="manifest" href="/app.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <script src="/js/boot.js"></script>
 <link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/start.css">
+<link rel="stylesheet" href="/quick-fit.css">
 <script type="module" src="/js/app.js"></script>
 <link rel="modulepreload" href="/js/store.js">
 <link rel="modulepreload" href="/js/fit.js">
@@ -56,27 +58,33 @@
 <link rel="modulepreload" href="/js/status.js">
 <link rel="modulepreload" href="/js/screens/better.js">
 <link rel="modulepreload" href="/js/screens/home.js">
-<link rel="modulepreload" href="/js/demo-home.js">
+<link rel="modulepreload" href="/js/screens/trial.js">
+<link rel="modulepreload" href="/js/quick-fit.js">
+<link rel="modulepreload" href="/js/quick-drawing.js">
 </head>
 <body>
-<div id="app" data-screen="size" data-state="none">
+<div id="app" class="fit-start" data-screen="home" data-state="none">
 <header id="top">
 <button type="button" class="b ic" id="b-back" hidden></button>
 <b id="brand"><svg viewBox="0 0 34 24" aria-hidden="true"><path fill="#FFCE1F" d="M4 3h29v18H4z"/><path fill="none" stroke="#1B1A12" stroke-width="1.6" d="M9 3v6M14 3v9M19 3v6M24 3v9M29 3v6"/><path fill="none" stroke="#8A9391" stroke-width="3" d="M2.500 1v22"/></svg><span>Pithami</span></b>
 <span class="grow"></span>
-<button type="button" class="b ic" id="b-undo" disabled></button><button type="button" class="b ic" id="b-redo" disabled></button>
+<button type="button" class="b ic" id="b-undo" hidden disabled></button><button type="button" class="b ic" id="b-redo" hidden disabled></button>
 <button type="button" class="b text" id="b-lang"><span>Ελληνικά</span></button>
 <button type="button" class="b ic" id="b-more" hidden></button>
 </header>
-<link rel="stylesheet" href="/start.css">
-<div id="head"><h1 id="word"><span>What fits in your room?</span></h1><p id="sub"><span>Enter dimensions or explore a room below.</span></p></div>
+
+<div id="head"><h1 id="word">Will it fit?</h1><p id="sub">Pick a piece. Tap or drag to place it.</p></div>
 <section id="stage">
-<svg id="first" viewBox="-30 -86 974 1030" aria-hidden="true"><path class="w" d="M-14-14H928V932H-14z"/><path class="f" d="M0 0H540V420H0zM554 0H914V420H554zM0 434H914V564H0zM0 578H380V918H0zM394 578H584V918H394zM598 578H914V918H598z"/><path fill="#FFCE1F" d="M0-80H540V-24H0z"/></svg>
+<svg id="first" viewBox="-35 -52 380 354" aria-hidden="true">
+<rect width="320" height="260" fill="#ead1b3" stroke="#293d39" stroke-width="7"/>
+<rect x="46" y="82.5" width="228" height="95" rx="8" fill="#446c61"/>
+<path d="M66 107H254M66 88V173M128 88V173M191 88V173M254 88V173" fill="none" stroke="#bbd3bf"/>
+</svg>
 <canvas id="plan" tabindex="0" role="application"></canvas>
 <div id="over"></div>
 </section>
 <main id="panel">
-<section id="start"><a href="/en/furniture-fit/">Will the furniture fit?</a><a href="/en/door-clearance/">Will it fit through the door?</a><details><summary>More tools</summary><nav><a href="/en/room-planner/">Plan a room in 2D and 3D</a> · <a href="/en/paint-flooring/">How much paint and flooring?</a> · <a href="/en/floor-plan/">Use an existing floor plan</a> · <a href="/en/photo-estimate/">Estimate a room from a photo (beta)</a> · <a href="/en/room-scan/">Scan a room with your phone</a></nav></details></section>
+<section id="start"><p>Example · 320 × 260 cm room with a 228 × 95 cm sofa</p><button class="b main" type="button" id="b-fit">Use my measurements</button><a href="/en/furniture-fit/">How to measure your room and furniture</a></section>
 <section id="size" hidden>
 <div class="pair">
 <div class="tb"><label for="len"><span>Length</span></label><div class="band"><span class="mid"><input id="len" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" maxlength="9" value="4.20" size="4"><span class="u" aria-hidden="true">m</span></span></div></div>

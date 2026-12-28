@@ -1,0 +1,254 @@
+import { $, h, add, icon, btn, sheet, shut } from '../dom.js';
+import { t, lang, thing } from '../words.js';
+import { S, touched, openRoom, meta } from '../store.js';
+import { choices, limits, units, readLength, preset, measure, place, asRoom } from '../quick-fit.js';
+import { paintTrial } from '../quick-drawing.js';
+import { roads, shot, kept, units as applyPlannerUnit } from '../start-kit.js';
+
+const tr = (en, el) => lang() === 'el' ? el : en;
+const room = () => tr('Room', 'Δωμάτιο');
+const edit = () => tr('Measurements', 'Διαστάσεις');
+const title = () => tr('Will it fit?', 'Χωράει;');
+const unitName = u => u === 'cm' ? t('cm') : u === 'm' ? tr('m','μ.') : tr('in','ίντσες');
+const num = (n, digits) => {
+  const value = String(+n.toFixed(digits));
+  return lang() === 'el' ? value.replace('.', ',') : value;
+};
+let trial = preset(), u = 'cm', dispose;
+const steps=[];
+const dimensions = v => num(v / units[u], u === 'cm' ? 1 : 3);
+const size = (n, gap = false) => {
+  const v = n / units[u];
+  if (!gap || u !== 'in') return dimensions(n) + ' ' + unitName(u);
+  return (v > 0 && v < .1 ? '<0.1' : num(Math.floor(v*10+1e-8)/10,1)) + '″';
+};
+const dims = (w,d,h) => [w,d,h].filter(v => v != null).map(dimensions).join(' × ') + ' ' + unitName(u);
+
+export function tools(A) {
+  const more = h('details', {cls:'q-lab'}, h('summary',null,tr('Experimental estimates','Πειραματικές εκτιμήσεις')),
+    h('p',null,tr('Camera results can be wrong. Check every dimension with a tape before buying.',
+      'Η κάμερα μπορεί να κάνει λάθος. Επιβεβαίωσε κάθε διάσταση με μετροταινία πριν αγοράσεις.')),
+    shot(A,true), roads(A,['way','furnish','materials','trace']));
+  const guides = h('details',{cls:'q-lab'},h('summary',null,t('guideLink')),
+    h('nav',{'aria-label':t('guideLink')},[
+      ['furniture-fit','st_fit'],['door-clearance','st_way'],['room-planner','st_furnish'],
+      ['paint-flooring','st_materials'],['floor-plan','st_trace'],['photo-estimate','photoGuide'],['room-scan','st_scan']
+    ].map(([slug,label])=>h('a',{href:'/'+lang()+'/'+slug+'/'},t(label)))));
+  sheet(t('moreTools'), [
+    btn(tr('Detailed room plan','Αναλυτική κάτοψη'), () => A.go('size'), 'soft q-full','plan'),
+    roads(A,['scan']), guides, more
+  ]);
+}
+
+function describe(m) {
+  const free = [];
+  if (m.across < 0) free.push(size(-m.across)+tr(' too wide',' επιπλέον σε πλάτος'));
+  if (m.depth < 0) free.push(size(-m.depth)+tr(' too deep',' επιπλέον σε βάθος'));
+  if (m.height != null && m.height < 0) free.push(size(-m.height)+tr(' too tall',' επιπλέον σε ύψος'));
+  if (free.length) return [
+    m.rotate ? tr('Rotate 90° to fit','Γύρισέ το 90° για να χωρέσει') :
+    m.diagonal ? tr('Only fits diagonally','Χωράει μόνο διαγώνια') :
+    tr('Doesn’t fit','Δεν χωράει'), free.join(' · ')];
+  const label = m.state === 'tight' ? tr('Tight fit','Οριακά') :
+    m.height == null ? tr('Fits on the floor','Χωράει στο δάπεδο') : tr('Fits these dimensions','Χωράει σε αυτές τις διαστάσεις');
+  return [label, tr('Space left','Περισσεύουν')+' '+size(m.across)+tr(' across',' σε πλάτος')+
+    ' · '+size(m.depth)+tr(' in depth',' σε βάθος')+(m.height == null ? '' : ' · '+size(m.height)+tr(' above',' σε ύψος'))];
+}
+
+function measurements(onApply, first) {
+  const draft = { ...trial };
+  let unit = u;
+  const fields = {}, errors = h('p',{cls:'q-error',role:'alert',id:'q-error'});
+  const factor = () => units[unit];
+  const format = n => n == null ? '' : num(n / factor(), unit === 'cm' ? 1 : 3);
+  const keys = ['W','D','H','w','d','h'];
+  const col = key => t(({w:'width',d:'depth',h:'height'})[key.toLowerCase()]);
+  const name = key => (key === key.toUpperCase() ? room() : thing(trial.kind)) + ' · ' + col(key);
+  function input(key) {
+    const field = fields[key] = h('input', {id:'q-'+key, type:'text', inputmode:'decimal', autocomplete:'off',
+      maxlength:'10', value:format(draft[key]), enterkeyhint:key === 'h'?'done':'next',
+      'aria-label':name(key)+' ('+unitName(unit)+')', 'aria-describedby':'q-error',
+      placeholder:key.toLowerCase()==='h'?tr('Optional','Προαιρετικό'):null});
+    field.addEventListener('focus',()=>field.select());
+    field.addEventListener('input',()=>{ field.removeAttribute('aria-invalid'); errors.textContent=''; });
+    field.addEventListener('keydown',e=>{
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const f=fields[keys[keys.indexOf(key)+1]];
+      if (f) f.focus(); else apply();
+    });
+    return h('label',null,col(key),field);
+  }
+  function read() {
+    for (const k of keys) {
+      const field=fields[k];
+      if (field.value === format(draft[k])) continue; // no drift when changing display units
+      const value=readLength(field.value,k,unit);
+      if (Number.isNaN(value)) {
+        const [lo,hi]=limits[k].map(format);
+        errors.textContent=name(k)+' · '+lo+'–'+hi+' '+unitName(unit);
+        field.setAttribute('aria-invalid','true'); field.focus(); return false;
+      }
+      draft[k]=value;
+    }
+    errors.textContent='';
+    return true;
+  }
+  function apply() {
+    if (!read()) return;
+    if ((draft.H == null) !== (draft.h == null)) {
+      errors.textContent=tr('Enter both heights or leave both blank.','Συμπλήρωσε και τα δύο ύψη ή άφησέ τα κενά.');
+      const field=fields[draft.H==null?'H':'h'];
+      field.setAttribute('aria-invalid','true'); field.focus(); return;
+    }
+    u=unit;
+    const resized = draft.W !== trial.W || draft.D !== trial.D;
+    const target = { ...draft, entered:true, custom:true };
+    trial = resized ? place(target) : place(target,draft.x,draft.y,false);
+    shut(true); onApply();
+  }
+  const opts = h('div',{cls:'q-units',role:'group','aria-label':tr('Units','Μονάδες')},
+    Object.keys(units).map(k=>h('button',{type:'button','aria-pressed':String(k===unit),on:{click:e=>{
+      if(k===unit || !read()) return;
+      unit=k;
+      for(const key of keys) {
+        fields[key].value=format(draft[key]);
+        fields[key].setAttribute('aria-label',name(key)+' ('+unitName(unit)+')');
+      }
+      for(const b of opts.children) b.setAttribute('aria-pressed',String(b===e.currentTarget));
+    }}},unitName(k))));
+  const group = (title, names) => h('fieldset', null, h('legend',null,title),h('div',{cls:'q-inputs'},names.map(input)));
+  const body = h('div',{cls:'q-edit'},opts,
+    h('p',null,tr('Replace the examples with the clear room size and the widest points of your furniture.',
+      'Βάλε τις καθαρές διαστάσεις του δωματίου και τις μέγιστες διαστάσεις του επίπλου.')),
+    group(room(),keys.slice(0,3)),group(thing(trial.kind),keys.slice(3)),errors,
+    btn(tr('Check these sizes','Έλεγχος διαστάσεων'), apply,'main q-full','check'));
+  sheet(edit(),body);
+  if (first) fields[first].focus();
+}
+
+const paths = {
+  sofa:'M4 13V9Q4 6 7 6H21Q24 6 24 9V13M6 17V13H22V17M6 13Q6 10 2 11V19H26V11Q22 10 22 13M5 19V21M23 19V21M14 6V13',
+  bed:'M3 19V5H25V19M3 19H25M2 21V12H26V21M6 12V8H12V12M16 12V8H22V12',
+  desk:'M2 10H26V13H2ZM4 13V21M24 13V21M16 13V21H24M16 17H24M8 3H18V8H8ZM13 8V10',
+  wardrobe:'M5 21V3H23V21ZM14 3V21M11 10V14M17 10V14M7 21V23M21 21V23'
+};
+function glyph(kind) {
+  const s = icon('whole'); s.setAttribute('viewBox','0 0 28 26');
+  s.firstChild.setAttribute('d',paths[kind]); return s;
+}
+
+function plan(A) {
+  const r = asRoom(trial);
+  // A new planner follows the trial units. Leave an existing planner preference alone.
+  if (!kept().unit && !S.rooms.some(touched)) {
+    kept().unit = u === 'in' ? 'ft' : 'm';
+    applyPlannerUnit();
+  }
+  // Reuse only the untouched shell. Never replace a measured room, even by accident.
+  if (!touched(S.room)) r.id = S.room.id;
+  A.use(r); openRoom(r.id); S.sel = r.items[0].id;
+  meta().mine = 1; meta().real = true;
+  A.go('answer');
+}
+
+export function endTrial() {
+  dispose?.(); dispose = null;
+  $('#app').classList.remove('fit-start');
+  $('#trial')?.remove();
+  $('#b-tools')?.remove();
+}
+
+export function startTrial(A, el) {
+  endTrial();
+  $('#app').classList.add('fit-start');
+  A.head({ word:title(), sub:tr('Pick a piece. Tap or drag to place it.', 'Διάλεξε έπιπλο. Πάτησε ή σύρε για να το τοποθετήσεις.') });
+  const toolsButton=btn(tr('Tools','Εργαλεία'),()=>tools(A),'text','more');
+  toolsButton.id='b-tools'; $('#top').append(toolsButton);
+  const cv=h('canvas',{id:'q-plan',tabindex:'0',role:'application','aria-describedby':'q-help'});
+  const badge=h('span',{id:'q-note'}), undo=btn(tr('Undo move','Αναίρεση κίνησης'),()=>{ if (steps.length) {trial=steps.pop();render();} },'ic','undo');
+  const keep = state => { if(steps.length>=30) steps.shift(); steps.push(state); };
+  const rotate=()=>{ keep(trial);trial=place({...trial,r:(trial.r+90)%360},trial.x,trial.y,false);render(); };
+  const turn=btn(tr('Rotate 90°','Στροφή 90°'),rotate,'soft','turn');
+  turn.id='q-rotate';
+  const center=btn(tr('Center','Κέντρο'),()=>{keep(trial);trial=place(trial);render();},'soft','whole');
+  const actions=h('div',{cls:'q-actions'},undo,turn,center);
+  const stage=h('div',{id:'trial'},badge,cv,actions,
+    h('span',{cls:'vh',id:'q-help'},tr('Arrow keys move 1 cm. Shift moves 5 cm. R rotates.','Μετακίνηση με βέλη ανά 1 εκ., με Shift ανά 5 εκ. Στροφή με R.')));
+  $('#stage').append(stage);
+  const presets=h('div',{cls:'q-presets',role:'group','aria-label':tr('Furniture','Έπιπλα')},
+    choices.map(kind => h('button',{type:'button','data-piece':kind,on:{click:()=>{
+      if(trial.kind===kind) return;
+      keep(trial); trial=preset(kind,trial); render();
+    }}},glyph(kind),h('span',null,thing(kind)))));
+  const change=first=>{const before=trial;measurements(()=>{keep(before);render();},first);};
+  const row=key=>h('button',{type:'button',on:{click:()=>change(key)}},h('span'),h('b'),icon('back'));
+  const space=row('W'), item=row('w');
+  const check=h('div',{id:'q-result',role:'status','aria-live':'polite','aria-atomic':'true'});
+  const limit=h('p',{cls:'q-limit'});
+  const main=btn('',()=>trial.custom ? plan(A) : change(),'main','ruler');
+  main.id='b-fit';
+  add(el,presets,h('div',{cls:'q-dims'},space,item), check, main, limit);
+
+  let v, gesture, frame=0;
+  const draw=()=>{ frame=0; v=paintTrial(cv,trial,size,A.dark); };
+  function render() {
+    const p=trial, m=measure(p);
+    for(const b of presets.children) b.setAttribute('aria-pressed',String(b.dataset.piece===p.kind));
+    badge.textContent=!p.entered ? tr('Example room','Παράδειγμα δωματίου') :
+      p.custom ? tr('Your dimensions','Οι διαστάσεις σου') : tr('Sample furniture','Ενδεικτικό έπιπλο');
+    space.firstChild.textContent=room(); space.children[1].textContent=dims(p.W,p.D,p.H);
+    item.firstChild.textContent=thing(p.kind); item.children[1].textContent=dims(p.w,p.d,p.h);
+    const [label,detail]=describe(m);
+    check.dataset.fit=m.state;
+    check.replaceChildren(icon(m.state==='fits'?'check':'alert'),h('div',null,h('strong',null,label),h('p',null,detail)));
+    limit.textContent=m.height==null ? tr('Floor only. Height, doors and access are unchecked.','Μόνο δάπεδο. Δεν ελέγχθηκαν ύψος, πόρτες και πρόσβαση.') :
+      tr('Doors, assembly and walking space are unchecked.','Δεν ελέγχθηκαν πόρτες, συναρμολόγηση και χώρος κίνησης.');
+    main.replaceChildren(icon(p.custom?'plan':'ruler'),h('span',null,p.custom ?
+      tr('Continue in 2D','Συνέχεια σε κάτοψη') : tr('Use my measurements','Βάλε τις διαστάσεις σου')));
+    undo.disabled=!steps.length;
+    cv.setAttribute('aria-label',[badge.textContent,space.children[1].textContent,thing(p.kind),
+      item.children[1].textContent,p.r+'°',tr('Left','Αριστερά')+' '+size(p.x-m.w/2),
+      tr('Top','Πάνω')+' '+size(p.y-m.d/2)].join(', '));
+    if(!frame) frame=requestAnimationFrame(draw);
+  }
+  cv.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey) return;
+    if(e.code==='KeyR'){e.preventDefault(); rotate();return;}
+    const dir=({ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]})[e.key];
+    if(!dir) return;
+    e.preventDefault(); if(!e.repeat) keep(trial);
+    const step=e.shiftKey?5:1;
+    trial=place(trial,trial.x+step*dir[0],trial.y+step*dir[1],false);render();
+  });
+  const at=e=>{const b=cv.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top];};
+  cv.addEventListener('pointerdown',e=>{
+    if(!v || e.button || !e.isPrimary || gesture) return;
+    const [x,y]=at(e), hit=Math.abs(x-v.X)<=Math.max(v.halfW,22) && Math.abs(y-v.Y)<=Math.max(v.halfD,22);
+    if(!hit && (x<v.x || x>v.x+v.w || y<v.y || y>v.y+v.d)) return;
+    cv.setPointerCapture(e.pointerId);
+    gesture={id:e.pointerId,x,y,hit,ox:hit?x-v.X:0,oy:hit?y-v.Y:0,prev:trial};
+  });
+  function move(e,up) {
+    const g=gesture;
+    if(!g || g.id!==e.pointerId) return;
+    const [x,y]=at(e);
+    if(!g.moved && Math.hypot(x-g.x,y-g.y)<5 && (!up || g.hit)) return;
+    g.moved=true;
+    trial=place(trial,(x-v.x-g.ox)/v.s,(y-v.y-g.oy)/v.s);
+    if(!frame) frame=requestAnimationFrame(draw);
+  }
+  cv.addEventListener('pointermove',e=>move(e,false));
+  cv.addEventListener('pointerup',e=>{
+    if(gesture?.id!==e.pointerId) return;
+    move(e,true);
+    if(gesture.moved) keep(gesture.prev);
+    gesture=null; render();
+  });
+  const cancel=e=>{if(gesture?.id===e.pointerId){trial=gesture.prev;gesture=null;render();}};
+  cv.addEventListener('pointercancel',cancel);cv.addEventListener('lostpointercapture',cancel);
+  const observer=typeof ResizeObserver==='function' ? new ResizeObserver(()=>{if(!frame) frame=requestAnimationFrame(draw);}) : null;
+  observer?.observe(cv); if(!observer) window.addEventListener('resize',draw);
+  dispose=()=>{observer?.disconnect();window.removeEventListener('resize',draw);cancelAnimationFrame(frame);};
+  render();
+}

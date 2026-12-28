@@ -2,7 +2,7 @@
 export const en = {
   st_h: 'What fits in your room?', st_s: 'Enter dimensions or explore a room below.', st_fit: 'Does it fit?', st_fitMore: 'Enter room and furniture dimensions',
   st_snap: 'Photograph the room', st_snapMore: 'Plan, 3D and sizes', st_phone: 'Measure with the phone', st_fromPhoto: 'From a photo of the room',
-  st_scan: 'Measure my whole room', st_furnish: 'Furnish my room', st_way: 'Will it come through the door?', st_trace: 'I have a floor plan', st_materials: 'How much paint and floor?', st_see: '{room}: see it furnished', st_roads: 'What else you can do',
+  st_scan: 'Phone scan · estimate (beta)', st_furnish: 'Furnish my room', st_way: 'Will it come through the door?', st_trace: 'I have a floor plan', st_materials: 'How much paint and floor?', st_see: '{room}: see it furnished', st_roads: 'What else you can do',
   st_n_living: 'Living room', st_n_bedroom: 'Bedroom', st_n_kids: 'Child’s room', st_n_office: 'Work room', st_n_dining: 'Dining room', st_n_kitchen: 'Kitchen', st_n_bath: 'Bathroom', st_n_studio: 'One-room flat', st_n_hall: 'Hall', st_t_bath: 'Bath', st_t_kids: 'Child',
 
   st_h_kinds: 'Which room?', st_s_kinds: 'You get it furnished at once.', st_other: 'Other room', st_take: 'Use this room', st_takeInto: 'Put this in my room', st_takeSome: 'Use these pieces', st_takeEmpty: 'Use the empty room', st_working: 'Furnishing…', st_versions: 'Three ways to furnish it', st_sizes: 'Usual sizes', st_usualSize: '{a} by {b}',
@@ -19,7 +19,7 @@ export const en = {
 export const el = {
   st_h: 'Τι χωράει στο δωμάτιό σου;', st_s: 'Βάλε διαστάσεις ή διάλεξε δωμάτιο.', st_fit: 'Χωράει;', st_fitMore: 'Βάλε διαστάσεις χώρου και επίπλου',
   st_snap: 'Φωτογράφισε το δωμάτιο', st_snapMore: 'Κάτοψη, 3D και διαστάσεις', st_phone: 'Μέτρα με το κινητό', st_fromPhoto: 'Από φωτογραφία του χώρου',
-  st_scan: 'Μέτρα όλο το δωμάτιο', st_furnish: 'Έπιπλωσέ μου το δωμάτιο', st_way: 'Περνάει από την πόρτα;', st_trace: 'Έχω κάτοψη', st_materials: 'Πόση μπογιά και πάτωμα;', st_see: '{room}: δες το επιπλωμένο', st_roads: 'Τι άλλο μπορείς να κάνεις',
+  st_scan: 'Σάρωση με κινητό · δοκιμαστική εκτίμηση', st_furnish: 'Έπιπλωσέ μου το δωμάτιο', st_way: 'Περνάει από την πόρτα;', st_trace: 'Έχω κάτοψη', st_materials: 'Πόση μπογιά και πάτωμα;', st_see: '{room}: δες το επιπλωμένο', st_roads: 'Τι άλλο μπορείς να κάνεις',
   st_n_living: 'Σαλόνι', st_n_bedroom: 'Υπνοδωμάτιο', st_n_kids: 'Παιδικό', st_n_office: 'Γραφείο', st_n_dining: 'Τραπεζαρία', st_n_kitchen: 'Κουζίνα', st_n_bath: 'Μπάνιο', st_n_studio: 'Γκαρσονιέρα', st_n_hall: 'Είσοδος', st_t_bath: 'Μπάνιο', st_t_kids: 'Παιδικό',
 
   st_h_kinds: 'Ποιο δωμάτιο;', st_s_kinds: 'Το βλέπεις αμέσως επιπλωμένο.', st_other: 'Άλλο δωμάτιο', st_take: 'Κράτα αυτό το δωμάτιο', st_takeInto: 'Βάλ’ τα στο δωμάτιό μου', st_takeSome: 'Κράτα αυτά τα έπιπλα', st_takeEmpty: 'Κράτα το άδειο', st_working: 'Το επιπλώνω…', st_versions: 'Τρεις τρόποι να επιπλωθεί', st_sizes: 'Συνηθισμένα μεγέθη', st_usualSize: '{a} επί {b}',

@@ -43,9 +43,9 @@ async function page(mobile,opts={}) {
 }
 async function launch(p) {
   await p.goto(origin+'/en/');
-  await p.waitForSelector('#b-fit');
+  await p.waitForSelector('#q-plan');
   assert.equal(await p.locator('h1').count(),1);
-  assert.match(await p.locator('h1').innerText(),/What fits in your room/);
+  assert.match(await p.locator('h1').innerText(),/Will it fit\?/);
   assert(await p.locator('#live[role=status][aria-live=polite][aria-atomic=true]').count());
   assert(!await p.evaluate(()=>performance.getEntriesByType('resource').some(e=>/\/(see|views\.js|brain-worker\.js|screens\/snap\.js)/.test(new URL(e.name).pathname))));
 }
@@ -57,7 +57,8 @@ async function sync(p) {
 }
 const go=(p,name)=>p.evaluate(s=>{pithami.app.go(s)},name);
 async function room(p) {
-  await p.locator('#b-fit').click();
+  await p.locator('#b-tools').click();
+  await p.getByRole('button',{name:'Detailed room plan'}).click();
   await p.locator('#room-h').fill('220');
   await p.locator('#room-h').press('Tab');
   await p.locator('#ceiling-edit input[type=checkbox]').check();
@@ -110,7 +111,16 @@ async function photo() {
     const f=new File([await new Promise(r=>c.toBlob(r))],'wall.png',{type:'image/png'});
     pithami.app.photoIn(f);
   });
-  await p.getByText(/Load \d+ MB\?/).first().waitFor();
+  // Some decoders reject uniform images before a model is even offered.
+  const refused = p.getByRole('button',{name:'Review the corners'});
+  const consent = p.getByText(/Load \d+ MB\?/).first();
+  await refused.or(consent).first().waitFor();
+  if (await refused.isVisible()) {
+    assert.match(await p.locator('body').innerText(),/Wall boundaries unknown/);
+    assert(!hits.some(([,u])=>u.startsWith('/see/')));
+    await refused.click();
+  }
+  await consent.waitFor();
   await p.getByText('Go on without it',{exact:true}).click();
   await p.locator('.sn-check').waitFor();
   assert.match(await sync(p),/Walls unconfirmed.*unknown/);

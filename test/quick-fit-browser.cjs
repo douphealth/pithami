@@ -13,7 +13,7 @@ async function run(){
   try {
     for(const [width,height] of [[320,640],[390,844],[844,390],[1366,800]]) {
       const touch=width<1000;
-      const c=await b.newContext({viewport:{width,height},isMobile:touch,hasTouch:touch,locale:'en-GB',
+      const c=await b.newContext({viewport:{width,height},isMobile:touch,hasTouch:touch,locale:touch?'en-US':'en-GB',
         serviceWorkers:'block',reducedMotion:'reduce'});
       const p=await c.newPage();
       p.setDefaultTimeout(10000);
@@ -57,19 +57,23 @@ async function run(){
       await press('#b-lang');
       await bounds();
       assert.equal(await p.locator('html').getAttribute('lang'),'el');
+      await fit.click();
+      assert.deepEqual(await p.locator('.q-units button').allTextContents(),['εκ.','μ.','ίντσες']);
+      await p.keyboard.press('Escape');
       await press('#b-lang');
       assert.equal(await room(),shell);
       console.log('PASS',width+'x'+height,'first trial ready at',ms+'ms on loopback, both languages, rotate, drag and undo');
       if (width===320||width===844) { await c.close(); continue; }
 
       await press('[data-piece=wardrobe]'); await fit.click();
+      assert.deepEqual(await p.locator('.q-units button').allTextContents(),['cm','m','in']);
       const fill=(k,s)=>p.locator('#q-'+k).fill(s);
       await fill('W','0'); await press('.q-full');
       assert.equal(await p.locator('#q-W').getAttribute('aria-invalid'),'true');
       await fill('W','320'); await fill('H','220'); await press('.q-full');
       assert.match(await p.locator('#q-error').innerText(),/both heights/);
       await fill('h','240'); await fill('w','120'); await fill('d','55');
-      await press('.q-units button:nth-child(2)');
+      await p.getByRole('button',{name:'m',exact:true}).click();
       assert.equal(await p.locator('#q-H').inputValue(),'2.2');
       await fill('h','2,4'); await press('.q-units button:nth-child(3)');
       await press('.q-units button:first-child');

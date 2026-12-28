@@ -3,13 +3,13 @@ import { t, lang, thing } from '../words.js';
 import { S, touched, openRoom, meta } from '../store.js';
 import { choices, limits, units, readLength, preset, measure, place, asRoom } from '../quick-fit.js';
 import { paintTrial } from '../quick-drawing.js';
-import { roads, shot } from '../start-kit.js';
+import { roads, shot, kept, units as applyPlannerUnit } from '../start-kit.js';
 
 const tr = (en, el) => lang() === 'el' ? el : en;
 const room = () => tr('Room', 'Δωμάτιο');
 const edit = () => tr('Measurements', 'Διαστάσεις');
 const title = () => tr('Will it fit?', 'Χωράει;');
-const unitName = u => u === 'cm' ? t('cm') : u === 'm' ? t('m') : tr('in','ίντσες');
+const unitName = u => u === 'cm' ? t('cm') : u === 'm' ? tr('m','μ.') : tr('in','ίντσες');
 const num = (n, digits) => {
   const value = String(+n.toFixed(digits));
   return lang() === 'el' ? value.replace('.', ',') : value;
@@ -140,6 +140,11 @@ function glyph(kind) {
 
 function plan(A) {
   const r = asRoom(trial);
+  // A new planner follows the trial units. Leave an existing planner preference alone.
+  if (!kept().unit && !S.rooms.some(touched)) {
+    kept().unit = u === 'in' ? 'ft' : 'm';
+    applyPlannerUnit();
+  }
   // Reuse only the untouched shell. Never replace a measured room, even by accident.
   if (!touched(S.room)) r.id = S.room.id;
   A.use(r); openRoom(r.id); S.sel = r.items[0].id;

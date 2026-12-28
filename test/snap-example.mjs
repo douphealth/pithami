@@ -1,0 +1,10 @@
+/* The example has to be the best case: sure of itself, right, with door and window found. node snap-example.mjs → also pictures in pics/ */
+import path from 'node:path'; import { kit, wait, HERE } from './snap-kit.mjs';
+const K = await kit(), { ok, near } = K;
+try {
+  for (const [w, h, touch, lang] of [[390, 844, true, 'el'], [1280, 800, false, 'en']]) {
+    await K.visit({ width: w, height: h, touch, lang }); /* with a room of the person's own, which must not matter */ await K.p.js("const r=window.pithami.app.S.room;r.poly=[[0,0],[460,0],[460,381],[0,381]]"); await K.hit(lang === 'el' ? 'Δείξε μου ένα' : 'Show me an'); await K.at('box'); const k = `${w}x${h}`, D = await K.S('()=>({q:D.q,sure:D.sure,n:Object.values(D.sup),w:D.w,h:D.h})'), B = D.q.slice(4).map(Math.exp); await K.p.shot(path.join(HERE, '../pics', `11-example-${w}.png`));
+    const V = await K.S("()=>D.q[1]"), [far, side] = [B[3], V > 0 ? B[1] : B[0]], a = [far, side].map(v => v * 150).sort((x, y) => x - y); console.log(k, 'sure', D.sure.toFixed(2), 'the far walls are', a.map(Math.round).join(' and '), 'cm away (true: 328 and 398), ceiling', Math.round((B[2] + 1) * 150), '(265)'); ok(D.sure >= 0.6, k + ': not sure enough'); ok(near(a[0], 328, 14) && near(a[1], 398, 16) && near((B[2] + 1) * 150, 265, 9), k + ': wrong'); ok(D.w > D.h === w > h, k + ': lies the wrong way'); ok(!/not certain|σίγουρο/.test(await K.sub()), k + ': says it is not certain');
+    await K.main(); await K.at('holes'); const H = await K.S('()=>D.H.filter(o=>o.on).map(o=>o.kind)'); console.log('  found:', H.join(', ')); ok(H.includes('door') && H.includes('window') && H.length === 2, k + ': door and window'); await K.p.shot(path.join(HERE, '../pics', `12-example-openings-${w}.png`)); await K.main(); await K.at('back'); await K.hit('.sn-two .b'); if (await K.S("()=>D.step") === 'back') await K.main(); await K.at('size'); console.log('  ', await K.word(), '|', await K.sub()); await wait(100); ok(!K.p.errors.filter(e => !/favicon/.test(e)).length, k + ': ' + K.p.errors.join(' | '));
+  }
+} finally { await K.end(); } console.log(`${K.n - K.bad} of ${K.n} right`); process.exit(K.bad ? 1 : 0);

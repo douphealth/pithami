@@ -1,0 +1,21 @@
+/* node big-pack.mjs <folder with w and t.json (4 bits, 16-bit scales; lab/big-make.mjs)>
+   The large distance net (Depth Anything 3 Metric Large, Apache 2.0) → site/see/big-*.bin, js/big-files.js, and its fingerprints in js/model-integrity.js.
+   Every part holds whole tables and is packed by itself, so a phone unpacks one after the other and never holds all of them.
+   Kinds: 0 bytes as they are (weights in 4 bits), 1 16-bit numbers, 2 one byte each with a 32-bit scale for every row (the head) */
+import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url'; import { graph, STEPS } from '../site/js/big-graph.js';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), SITE = path.join(HERE, '../site'), IN = process.argv[2], T = JSON.parse(fs.readFileSync(path.join(IN, 't.json'))), fd = fs.openSync(path.join(IN, 'w'), 'r'), POS = fs.readFileSync(path.join(IN, '../pos.bin')), MOST = 10.5e6;
+const read = n => { const [o, l] = T[n], b = Buffer.alloc(l); fs.readSync(fd, b, 0, l, o); return b; }, half = b => Float32Array.from(new Float16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)));
+for (const f of fs.readdirSync(path.join(SITE, 'see'))) if (/^big-/.test(f)) fs.rmSync(path.join(SITE, 'see', f));
+const PARTS = [], TAB = [], SHA = {}; let raw = 0, worst = 0, no = 0;
+for (let s = 0; s < STEPS.length; s++) {
+  const need = []; graph(s, { gw: 24, gh: 32 }, (n, type, dims) => { if (!need.some(q => q[0] === n)) need.push([n, type, dims]); }); let L = [], size = 0; const mine = [], shut = () => { if (!L.length) return; const b = Buffer.concat(L), z = zlib.deflateRawSync(b, { level: 9, memLevel: 9 }), h = crypto.createHash('sha256').update(z).digest('hex'), f = `see/big-${++no}-${h.slice(0, 8)}.bin`; fs.writeFileSync(path.join(SITE, f), z); SHA[f] = h; PARTS.push([f, z.length, b.length, s]); raw += b.length; L = []; size = 0; };
+  for (const [n, type, dims] of need) {
+    const count = dims.reduce((a, b) => a * b, 1); let b, kind = 1, rows = 1; if (n === 'table') { const a = new Float32Array(POS.buffer.slice(POS.byteOffset, POS.byteOffset + POS.length)); b = Buffer.from(new Float16Array(a).buffer); }
+    else { b = read(n); if (type === 2) kind = 0; else if (count > 20000 && n.startsWith('head.')) { kind = 2; rows = dims[0]; const x = half(b), k = count / rows, o = Buffer.alloc(rows * 4 + count); let e = 0, a = 0; for (let r = 0; r < rows; r++) { let m = 0; for (let i = 0; i < k; i++) m = Math.max(m, Math.abs(x[r * k + i])); const q = Math.fround(m / 127) || 1; o.writeFloatLE(q, r * 4); for (let i = 0; i < k; i++) { const v = Math.round(x[r * k + i] / q); o.writeInt8(Math.max(-127, Math.min(127, v)), rows * 4 + r * k + i); e += (v * q - x[r * k + i]) ** 2; a += x[r * k + i] ** 2; } } worst = Math.max(worst, Math.sqrt(e / a)); b = o; } }
+    if (kind === 1 && b.length !== 2 * count || kind === 0 && b.length !== count) throw Error('size of ' + n); if (size && size + b.length > MOST) { shut(); mine.push(0); } mine.push([n, kind, count, rows]); L.push(b); size += b.length;
+  } shut(); TAB.push(mine);
+}
+fs.closeSync(fd); const sum = PARTS.reduce((s, p) => s + p[1], 0);
+fs.writeFileSync(path.join(SITE, 'js/big-files.js'), `/* Written by test/big-pack.mjs; do not edit by hand. The large distance net: its parts [file, bytes, bytes unpacked, step], and for every step its tables [name, kind, numbers, rows]; 0: the next part begins. */\nexport const BYTES = ${sum};\nexport const PARTS = [\n${PARTS.map(p => '  ' + JSON.stringify(p)).join(',\n')}\n];\nexport const TABLES = [\n${TAB.map(p => '  ' + JSON.stringify(p)).join(',\n')}\n];\n`);
+const MI = path.join(SITE, 'js/model-integrity.js'); let m = fs.readFileSync(MI, 'utf8').replace(/\s*"see\/big-[^"]*": "[0-9a-f]*",/g, ''); m = m.replace(/(modelFiles\s*=\s*\{)/, (q, a) => a + Object.entries(SHA).map(([f, h]) => `\n  "${f}": "${h}",`).join('')); fs.writeFileSync(MI, m);
+console.log(PARTS.length, 'parts,', (sum / 1e6).toFixed(1), 'MB packed,', (raw / 1e6).toFixed(1), 'MB unpacked, largest', (Math.max(...PARTS.map(p => p[1])) / 1e6).toFixed(1), 'MB; head rounded by at most', (100 * worst).toFixed(2), '%');

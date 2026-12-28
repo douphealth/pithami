@@ -1,0 +1,10 @@
+/* A whole turn with the phone, "as it is", in a real browser: node real-turn.mjs name [folder for pictures]   (case: node real-turn-case.mjs name) */
+import { writeFileSync, mkdirSync } from 'node:fs'; import { serve } from './real-server.mjs';
+const PORT = 8893; process.env.EXTRAS = 'http://127.0.0.1:' + PORT + '/'; const { page, wait, ok, done } = await import('./extras-kit.mjs'), id = process.argv[2], OUT = process.argv[3]; if (OUT) mkdirSync(OUT, { recursive: true });
+const s = await serve(PORT); let p = null; const rest = () => p.until('return T.v&&!T.v.stage.raf', 40000), shot = async n => { if (!OUT) return; const r = await p.send('Page.captureScreenshot', { format: 'jpeg', quality: 82 }); writeFileSync(OUT + '/' + n + '.jpg', Buffer.from(r.data, 'base64')); };
+try {
+  p = await page({ width: 390, height: 844, dpr: 2 }, 'id=' + id); await p.until('return T.ready||T.bad', 110000); ok(!(await p.js('return T.bad')), 'the turn is worked out in the page ' + (await p.js('return T.bad') || '')); ok(await p.js('return T.real===true'), 'the photo comes first'); await rest(); await shot('turn-above');
+  const q = await p.js('const R=T.R;return{ms:Math.round(T.ms),tri:R.things.reduce((s,t)=>s+(t.good?t.i.length/3:0),0),a:[R.shell.tex.w,R.shell.tex.h],b:[R.tex.w,R.tex.h],n:R.things.filter(t=>t.good).length,used:R.used}'); console.log('       ' + JSON.stringify(q)); ok(q.tri <= 150000 && Math.max(...q.a, ...q.b) <= 4096, 'within the limits of a phone');
+  await p.js('T.v.stand(true)'); await wait(1500); await rest(); await shot('turn-in'); await p.js('T.v.stage.me.yaw+=2.1;T.v.stage.touch()'); await rest(); await shot('turn-in2'); await p.js('T.v.stand(false)'); await wait(1300); await rest();
+  const k = await p.js('const n=await T.Q.save("turn",T.R),R=await T.Q.load("turn");await T.Q.drop("turn");return[n,R&&R.things.length]'); ok(k[0] > 0 && k[0] <= 3e6 && k[1] === q.n, 'kept in ' + (k[0] / 1e6).toFixed(2) + ' MB'); ok(!p.bad().length, 'no error on the page ' + p.bad().join(' | '));
+} catch (e) { ok(false, String(e && e.stack || e)); } finally { if (p) await p.close(); s.close(); done(); }

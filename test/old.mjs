@@ -1,0 +1,1 @@
+﻿const { phone, wait } = await import('./phone.mjs'); const p = await phone({ w: 320, h: 568, lang: 'en', dpr: 1.5 }); await p.visit('http://127.0.0.1:8847/'); await wait(700); await p.pic('got-pics/old-320.jpg'); await p.size(360, 640); await wait(500); await p.pic('got-pics/old-360.jpg'); await p.end(); process.exit(0);

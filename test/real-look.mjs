@@ -1,0 +1,8 @@
+/* Pictures of "as it is" in Chrome: node real-look.mjs id outfolder [w h dark lang]   → <id>-above, -low, -in, -drawing .jpg */
+import { writeFileSync, mkdirSync } from 'node:fs'; import { serve } from './real-server.mjs';
+const PORT = 8893; process.env.EXTRAS = 'http://127.0.0.1:' + PORT + '/'; const { page, wait } = await import('./extras-kit.mjs'), [id, out, w = '390', h = '844', dark = '', lang = 'el'] = process.argv.slice(2); mkdirSync(out, { recursive: true });
+const s = await serve(PORT), p = await page({ width: +w, height: +h, dpr: 2, dark: !!+dark }, 'id=' + id + '&lang=' + lang), rest = () => p.until('return T.v&&!T.v.stage.raf', 30000), shot = async n => { const r = await p.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 }); writeFileSync(out + '/' + id + '-' + n + '.jpg', Buffer.from(r.data, 'base64')); };
+try {
+  await p.until('return T.ready||T.bad', 60000); console.log(id, await p.js('return {bad:T.bad||0,ms:Math.round(T.ms),fit:T.R&&T.R.fit,good:T.R&&T.R.good,shown:T.real,things:T.R&&T.R.things.map(t=>(t.kind||t.id)+" "+t.q),tri:T.R&&T.R.things.filter(t=>t.good).reduce((s,t)=>s+t.i.length/3,0)}'));
+  await rest(); await wait(200); await shot('above'); await p.js('const s=T.v.stage;Object.assign(s.to,{yaw:s.to.yaw+0.7,pitch:0.45,zoom:0.7});s.touch()'); await wait(900); await rest(); await shot('low'); await p.js('T.v.stand(true)'); await wait(1300); await rest(); await shot('in'); await p.js('T.v.stand(false)'); await wait(1200); await p.js('Object.assign(T.v.stage.to,{pitch:0.74,zoom:1});T.v.stage.touch();[...document.querySelectorAll(".x3-one")][1].click()'); await wait(900); await rest(); await shot('drawing'); console.log('errors', p.bad());
+} finally { await p.close(); s.close(); }

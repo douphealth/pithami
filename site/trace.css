@@ -16,3 +16,7 @@
 [data-screen="trace"] .links { margin-top: -4px; } [data-screen="trace"] .band.wait { outline: 3px dashed var(--ink); outline-offset: -3px; } [data-screen="trace"] .mid input::placeholder { color: rgba(27,26,18,.62); opacity: 1; }
 @media (max-width: 379px) { .tr-one .b.soft { padding: 0 9px; } .tr-one .plate { font-size: 1.2rem; } .tr-foot2 .b { font-size: 1.05rem; } } @media (max-width: 345px) { .tr-foot2 .b.soft { padding: 0 6px; font-size: 1rem; } .tr-foot2 .b.soft svg { display: none; } }
 @media (min-width: 560px) and (orientation: landscape), (min-width: 900px) { .tr-kinds { flex-wrap: wrap; margin-left: 0; padding-left: 0; overflow: visible; } }
+
+.gt-tall{margin:2px 0 10px;padding:12px;border-radius:14px;background:var(--soft,rgba(127,150,145,.14))}.gt-tall p{margin:0 0 8px}.gt-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.gt-chips button{min-height:46px;padding:0;font-size:17px;justify-content:center}
+/* small screens: the main button stays in sight */ @media (max-height:740px){.gt-tall{margin:0 0 6px;padding:8px 10px}.gt-tall p{margin:0 0 6px}.gt-chips{gap:6px}.gt-chips button{min-height:44px}.gt-tall~.gt-trust{display:none}}
+@media (max-height:600px){.gt-tall{margin:0 0 4px;padding:6px 8px}.gt-tall p{margin:0 0 4px;font-size:14px;line-height:1.25}.gt-chips{gap:4px;grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}}

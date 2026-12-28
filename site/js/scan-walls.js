@@ -6,7 +6,7 @@
 //     dep: the distances of the net with its bending taken out, cm straight ahead
 // How: 1 which way is up and how the walls run (lines of the picture, the phone, the depth), 2 upright planes that could be walls, from everything that speaks for one,
 // 3 the cheapest row of planes from left to right through the picture, 4 all numbers together so that floor, walls, edges and lines agree; and 3 and 4 once more.
-import { edges, atlas, turn, solve as linear, inverse, corners, FLOOR, CEIL, TALL } from './scan-geo.js';
+import { edges, atlas, turn, solve as linear, inverse, corners, indoors, FLOOR, CEIL, TALL } from './scan-geo.js';
 
 const RAD = Math.PI / 180, BIN = 0.8 * RAD;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; };
@@ -32,6 +32,9 @@ export function silver(p) {
 
 /* what the net is wrong about in every picture of a kind: ln(true / net) = c0 + c1 ln(z / 2.5 m) + c2 (u − ½) + c3 (v − ½). Middle and spread, measured on rooms with true depth (lab/walls-learn.mjs) */
 export const USUAL = { c: [-0.03, 0.13, 0, 0], s: [0.14, 0.16, 0.08, 0.11] };
+/* the same for the large net of the second look (big.js), and how far a single dot, a whole wall lie off with each of the two. Learnt on 92 rooms with true distances (lab/learn9.mjs), judged on others */
+const QUICK = { c: USUAL.c, s: USUAL.s, dot: 0.04, wall: 0.055, cost: 0.055 }, EXACT = { c: [0.04, 0.06, 0.01, 0], s: [0.06, 0.09, 0.045, 0.05], dot: 0.03, wall: 0.035, cost: 0.045 };
+const trustIn = q => { USUAL.c = q.c; USUAL.s = q.s; TRUST.dot = q.dot; TRUST.wall = q.wall; COST.dot = q.cost; };
 const phi = q => [1, q.k, q.u - 0.5, q.v - 0.5];
 
 /** the dots of the net: { a: ray (right, up, 1), z: cm, k: ln(z / 250), n: the way the surface looks (towards the lens), l: name, t: kind, u, v } */
@@ -120,6 +123,20 @@ function ceiling(A, E, M) {
 /** every dot in the room: d: its direction (1 straight ahead), y: cm straight ahead after the bending is out, x: place, m: the way it looks */
 function place(A, M) { const { R, c } = M; for (const q of A) { q.d = by(R, q.a); q.m = by(R, q.n); q.y = q.z * Math.exp(c[0] + c[1] * q.k + c[2] * (q.u - 0.5) + c[3] * (q.v - 0.5)); q.x = [q.d[0] * q.y, q.d[1] * q.y, q.d[2] * q.y + M.h]; q.b = Math.atan2(q.d[0], q.d[1]); q.hr = Math.hypot(q.d[0], q.d[1]); } }
 
+/** What stands before the wall, whatever the names call it: a tree, a pile of boxes, a screen. A wall is as far away at the foot as at the top, so where plain wall is seen higher up, all that is clearly
+    nearer below it is a thing. Such dots only say "the wall is behind me", and the edge of the floor at their foot is not the foot of the wall. → for every bearing how far the wall above things is */
+export const BEFORE = { near: 0.87, cm: 10, bin: 1.5 * RAD, least: 3, on: 1 };
+export function things(A, M) {
+  const N = new Map(), far = new Map(); for (const q of A) { q.t = KIND[q.l]; if ((q.t === 'w' || q.t === 'g') && Math.abs(q.m[2]) < 0.6 && q.hr > 0.2) { const j = Math.round(q.b / BEFORE.bin); (N.get(j) || N.set(j, []).get(j)).push(q); } } if (!BEFORE.on) return far;
+  const over = new Map(); for (const [j, L] of N) { L.sort((a, b) => b.x[2] - a.x[2]); const k = Math.max(BEFORE.least, Math.ceil(0.3 * L.length)); if (L.length < BEFORE.least) continue; const T = L.slice(0, k), r = med(T.map(q => q.y * q.hr)), z = T[T.length - 1].x[2]; over.set(j, { r, z }); }
+  for (const [j, L] of N) { // the wall over the things: the bearing itself, or the bearings beside it when they agree
+    const S = [-2, -1, 0, 1, 2].map(i => over.get(j + i)).filter(Boolean); if (S.length < 2) continue; const r = med(S.map(s => s.r)), lim = r * BEFORE.near - BEFORE.cm, own = over.get(j); let n = 0;
+    for (const q of L) if (q.y * q.hr < lim && (!own || q.x[2] < own.z || own.r > lim)) { q.t = 'o'; n++; } if (n > 1) far.set(j, lim); }
+  return far;
+}
+/** the edges at the foot of such things are edges of things */
+function feet(E, far, M) { if (far.size) for (const e of E) { if (e.up || e.sort !== 0) continue; const j = Math.round(e.az / BEFORE.bin), lim = Math.max(far.get(j) || 0, far.get(j - 1) || 0, far.get(j + 1) || 0); if (lim && M.h / Math.tan(-e.el) < lim) { e.sort = 1; e.w *= 0.5; } } }
+
 /* ---------- 2 planes that could be walls ---------- { nx, ny, d, q: 0 right 1 ahead 2 left 3 behind, −1 slanting, s: how much speaks for it } */
 function planes(A, E, M) {
   const C = [], add = (nx, ny, q, d, s, why) => { if (!(d > 25 && d < 1400)) return; const o = C.find(c => c.nx * nx + c.ny * ny > 0.995 && Math.abs(Math.log(c.d / d)) < 0.022); if (o) { o.s += s; return; } C.push({ nx, ny, q, d, s, why }); };
@@ -136,13 +153,14 @@ function planes(A, E, M) {
   for (let q = 0; q < 4; q++) axis([1, 0, -1, 0][q], [0, 1, 0, -1][q], q, 7);
   // a slanting wall: many dots that look the same way, clearly off the two directions
   const h = new Float64Array(72); for (const a of W) { const t = Math.atan2(-a.m[0], -a.m[1]); let off = Math.abs(wrap(t * 4)) / 4; if (off > 17 * RAD) h[((Math.round(t / (5 * RAD)) % 72) + 72) % 72]++; }
-  const S = []; for (let i = 0; i < 72; i++) { const v = h[i] + h[(i + 1) % 72] + h[(i + 71) % 72]; if (v > 0.045 * all && h[i] >= h[(i + 1) % 72] && h[i] > h[(i + 71) % 72]) S.push([v, i]); } S.sort((a, b) => b[0] - a[0]);
-  for (const [, i] of S.slice(0, 2)) { const c = Math.sin(i * 5 * RAD), s = Math.cos(i * 5 * RAD), L = W.filter(a => -(a.m[0] * c + a.m[1] * s) > 0.97 * Math.hypot(a.m[0], a.m[1])), x = L.reduce((v, a) => v - a.m[0], 0), y = L.reduce((v, a) => v - a.m[1], 0), k = Math.hypot(x, y) || 1; axis(x / k, y / k, -1, 2); }
+  const S = []; for (let i = 0; i < 72; i++) { const v = h[i] + h[(i + 1) % 72] + h[(i + 71) % 72]; if (v > SLANT.part * all && h[i] >= h[(i + 1) % 72] && h[i] > h[(i + 71) % 72]) S.push([v, i]); } S.sort((a, b) => b[0] - a[0]);
+  for (const [, i] of S.slice(0, 2)) { const c = Math.sin(i * 5 * RAD), s = Math.cos(i * 5 * RAD), L = W.filter(a => -(a.m[0] * c + a.m[1] * s) > 0.97 * Math.hypot(a.m[0], a.m[1])), x = L.reduce((v, a) => v - a.m[0], 0), y = L.reduce((v, a) => v - a.m[1], 0), k = Math.hypot(x, y) || 1, z = L.map(a => a.x[2]); if (part(z, 0.9) - part(z, 0.1) < SLANT.tall || part(z, 0.95) < Math.min(SLANT.top, part(W.map(a => a.x[2]), 0.95) - 25)) continue; axis(x / k, y / k, -1, 2); }
   C.sort((a, b) => b.s - a.s); return C.slice(0, 44);
 }
 
 /* ---------- 3 the row of walls through the picture ----------
    Every bearing sees one wall, closed or through an opening in it. What it costs: dots of plain wall that are not on it, furniture and floor behind it, edges in another place. */
+export const SLANT = { part: 0.07, tall: 90, top: 200, more: 2 };
 const rho = e => { e *= e; return e / (1 + e / 5); };
 export const COST = { dot: 0.055, edge: 0.8 * RAD, top: 1.1 * RAD, corner: 3.2, jump: 7.5, open: 2.2, gap: 0.35 };
 function row(A, E, M, C) {
@@ -182,7 +200,7 @@ function row(A, E, M, C) {
     const w = new Float64Array(S); let m = 1e9, mi = 0; for (let a = 0; a < S; a++) { const c = v[a] + (a >= n ? 3 : 0); if (c < m) { m = c; mi = a; } }
     for (let s = 0; s < S; s++) {
       const j = s % n, o = s >= n; let x = v[s], f = s; const put = (y, k) => { if (y < x) { x = y; f = k; } }; put(v[o ? j : j + n] + COST.open, o ? j : j + n); if (o) { w[s] = x + open[i * n + j]; from[i * S + s] = f; continue; } put(m + COST.jump + thin[(mi % n) * n + j], mi);
-      for (let a = 0; a < n; a++) { if (a === j) continue; const d = Math.abs(meet[a * n + j] - i); if (d > 3) continue; const t = COST.corner + (d > 1.3 ? (d - 1.3) * 1.2 : 0) + (C[a].q < 0 || C[j].q < 0 ? 1 : 0); put(v[a] + t, a); put(v[a + n] + t + 1.5, a + n); }
+      for (let a = 0; a < n; a++) { if (a === j) continue; const d = Math.abs(meet[a * n + j] - i); if (d > 3) continue; const t = COST.corner + (d > 1.3 ? (d - 1.3) * 1.2 : 0) + (C[a].q < 0 || C[j].q < 0 ? SLANT.more : 0); put(v[a] + t, a); put(v[a + n] + t + 1.5, a + n); }
       w[s] = x + shut[i * n + j]; from[i * S + s] = f;
     } v = w;
   }
@@ -247,7 +265,7 @@ function close(Q, P, A, M) {
   const face = w => Math.atan2(w.nx, w.ny); let sum = 0; for (let i = 1; i < L.length; i++) sum += wrap(face(L[i]) - face(L[i - 1])); let left = 2 * Math.PI - sum; if (left < 0.6 || left > 2.6 * Math.PI) return null;
   for (const q of A) if ((q.t === 'f' || q.t === 'o') && q.y * q.hr < 1200) { const i = (q.b - Q.lo) / BIN | 0; if (i < 0 || i >= Q.N) continue; const w = Q.way[i]; if (w >= Q.n) continue; const p = P[Q.atOf.get(w)]; if (q.x[0] * p.nx + q.x[1] * p.ny < p.d) seen.push([q.x[0], q.x[1], 0]); }
   const far = (nx, ny) => part(seen.map(p => p[0] * nx + p[1] * ny), 0.985), last = face(L.at(-1)); let a = last; for (let g = 0; g < 4; g++) { let next = (Math.floor(a / (Math.PI / 2) + 1e-6) + 1) * Math.PI / 2; if (next - a < 0.45) next += Math.PI / 2; if (next > last + left - 0.45) break; const nx = Math.round(Math.sin(next)), ny = Math.round(Math.cos(next)), back = ny < -0.5; L.push(line(nx, ny, Math.max(back ? 45 : 60, far(nx, ny) + (back ? 0 : 6)), { made: true })); a = next; }
-  if (L.length < 3) return null; const poly = corners(L); if (!poly || !whole(poly)) return null; const S = slits(L, poly); return S || { walls: L, poly };
+  if (L.length < 3) return null; const poly = corners(L); if (!poly || !whole(poly)) return null; return tidy(slits(L, poly) || { walls: L, poly });
 }
 /** no room has a slit as wide as a hand and as deep as an arm: there one looked past a door leaf or a thing. The walls left and right of it become one, or one step when they are not in line */
 const SLIT = 45;
@@ -260,6 +278,25 @@ function slits(L, poly) {
     const keep = cut.line ? [one] : a.d < b.d ? [a, W[(i + 1) % n], b] : [a, W[(i + k - 1) % n], b], rest = []; for (let j = k + 1; j < n; j++) rest.push(W[(i + j) % n]); const N = [...keep, ...rest], Q = N.length > 2 && corners(N); if (!Q || !whole(Q)) break; W = N; P = Q; some = { walls: W, poly: P };
   } return some;
 }
+/** What one photo says about a room is rough: a tail narrower than a passage and longer than wide is a look past a thing or through a gap, and a step as deep as a hand is one wall measured twice.
+    Both go, and the room stays whole; a niche, a chimney or an L stays. The way goes by the smallest first */
+export const TIDY = { on: 1, wide: 85, deep: 1.2, step: 20, part: 0.05 };
+function tidy(o) {
+  if (!TIDY.on) return o; let W = o.walls, P = o.poly; const no = new Set();
+  for (let go = 0; go < 12; go++) {
+    const n = W.length; if (n <= 4) break; const len = i => { const a = P[i % n], b = P[(i + 1) % n]; return Math.hypot(a[0] - b[0], a[1] - b[1]); }, dot = (a, b) => a.nx * b.nx + a.ny * b.ny; let best = null;
+    for (let i = 0; i < n; i++) {
+      const a = W[(i + n - 1) % n], c = W[(i + 1) % n], w = W[i], l = len(i); if (no.has(w)) continue;
+      if (dot(a, c) > 0.99) { const lim = Math.max(TIDY.step, TIDY.part * Math.min(500, Math.abs(a.d), Math.abs(c.d))); if (l < lim && (!best || l < best.l)) best = { l, i, w, k: 'step' }; }
+      else if (dot(a, c) < -0.99 && l < TIDY.wide) { const x = len(i + n - 1), y = len(i + 1), m = Math.min(x, y); if (m > TIDY.deep * l && (!best || l < best.l)) best = { l, i, w, k: 'tail', first: x <= y }; }
+    }
+    if (!best) break; const { i } = best; let N;
+    if (best.k === 'step') { const a = W[(i + n - 1) % n], c = W[(i + 1) % n], wa = a.made || a.step ? 0.1 : a.n + 1, wc = c.made || c.step ? 0.1 : c.n + 1, big = wa >= wc ? a : c, one = { ...big, d: (a.d * wa + c.d * wc) / (wa + wc), n: (a.n || 0) + (c.n || 0), foot: (a.foot || 0) + (c.foot || 0), edge: (a.edge || 0) + (c.edge || 0), open: [...(a.open || []), ...(c.open || [])] }; if (a.from !== undefined && c.to !== undefined) { one.from = a.from; one.to = c.to; } N = [one]; for (let j = 2; j < n - 1; j++) N.push(W[(i + j) % n]); }
+    else { const out = best.first ? [i, (i + n - 1) % n] : [i, (i + 1) % n]; N = W.filter((_, j) => !out.includes(j)); }
+    const Q = N.length > 3 && corners(N); if (!Q || !whole(Q)) { no.add(best.w); continue; } W = N; P = Q;
+  }
+  return { walls: W, poly: P };
+}
 /** a room with an inside, no walls that cross, the lens in it */
 export function whole(P) {
   let a = 0; const n = P.length; for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; if (Math.abs(p[0]) > 3000 || Math.abs(p[1]) > 3000) return false; a += p[0] * q[1] - q[0] * p[1]; } if (a > -8000) return false;
@@ -269,7 +306,8 @@ export function whole(P) {
 
 /* ---------- the way in ---------- */
 export function solve(p, K = {}) {
-  p = { ...p, lab: silver(p) };
+  trustIn(p.sharp ? EXACT : QUICK);
+  p = { ...p, lab: indoors(silver(p), p.W, p.H) };
   const S = Math.max(p.w, p.h), tell = !!p.f, f0 = p.f0 || p.f || 0.77; K = { ...K, lens: p.f || 0.76, ferr: p.ferr }; const lines = strokes(p.L), tries = [];
   const base = dots(p, (p.f || 0.76) * S / p.w, (p.f || 0.76) * S / p.h); if (base.length < 200) return { ok: false, why: 'few' };
   for (const a of aims(p, base, lines, K)) {
@@ -277,7 +315,7 @@ export function solve(p, K = {}) {
     const k = a.f / f0, g = (p.f || 0.76) / a.f, A = base.map(q => ({ ...q, a: [q.a[0] * g, q.a[1] * g, 1], z: q.z * k, k: q.k + Math.log(k), n: unit([q.n[0], q.n[1], q.n[2] * g]) }));
     const M = start(p, A, a, K); const F = () => ({ R: M.R, fx: M.f * S / p.w, fy: M.f * S / p.h, lab: p.lab, W: p.W, H: p.H }); let Q = null, C = null, P = null, E = null;
     for (let round = 0; round < 3; round++) {
-      if (round < 2) E = edges(F(), 0, atlas()); if (!round) ceiling(A, E, M); const old = P; C = planes(A, E, M); if (old) for (const q of old) { const i = C.findIndex(c => c.nx * q.nx + c.ny * q.ny > 0.995 && Math.abs(Math.log(c.d / q.d)) < 0.022); if (i >= 0) C[i] = { ...C[i], ...q, s: C[i].s }; else C.push({ ...q, s: 1 }); } if (!C.length) break;
+      const far = things(A, M); if (round < 2) E = edges(F(), 0, atlas()); feet(E, far, M); if (!round) ceiling(A, E, M); const old = P; C = planes(A, E, M); if (old) for (const q of old) { const i = C.findIndex(c => c.nx * q.nx + c.ny * q.ny > 0.995 && Math.abs(Math.log(c.d / q.d)) < 0.022); if (i >= 0) C[i] = { ...C[i], ...q, s: C[i].s }; else C.push({ ...q, s: 1 }); } if (!C.length) break;
       Q = row(A, E, M, C); const r = settle(A, E, lines, M, C, Q, K, tell); P = r.P; for (const c of Q.chain) c.at = r.at.get(c.j); Q.atOf = r.at;
     }
     if (!Q || !P) continue; for (const c of Q.chain) c.p = P[c.at]; const room = close(Q, P, A, M); if (!room) { tries.push({ no: 'open', cost: Q.total }); continue; }

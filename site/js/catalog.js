@@ -76,6 +76,8 @@ export const KINDS = {
   pendant: K('small', [12, 160, 45], [12, 160, 45], [10, 150, 80], { up: 190, sky: 1, flat: 1, fixed: 1, disc: 1, role: 'rug', as: 'lamp' }),
   curtain: K('small', [40, 700, 180], [5, 28, 12], [50, 350, 240], { up: 0, sky: 1, flat: 1, back: 1, fixed: 1, role: 'small', as: 'other' }),
   plant: K('small', [14, 130, 45], [14, 130, 45], [15, 260, 140], { disc: 1, role: 'small' }),
+  xmas: K('small', [30, 220, 100], [30, 220, 100], [40, 300, 190], { disc: 1, role: 'small', as: 'plant' }),
+  thing: K('small', [10, 400, 60], [10, 300, 50], [10, 300, 100], { role: 'free', as: 'other' }),
   rug: K('small', [50, 450, 230], [50, 450, 160], [1, 4, 1], { flat: 1, role: 'rug' }),
   roundrug: K('small', [50, 450, 200], [50, 450, 200], [1, 4, 1], { flat: 1, disc: 1, role: 'rug', as: 'rug' }),
   changer: K('play', [50, 120, 75], [45, 85, 55], [75, 115, 95], { use: 75, back: 1, role: 'wall', as: 'dresser' }),
@@ -105,7 +107,7 @@ export const KINDS = {
   shower: K('bath', [65, 180, 90], [65, 130, 90], [180, 220, 200], { use: 60, back: 1, fixed: 1, role: 'wall', sizes: [[80, 80], [90, 90], [120, 80]] })
 };
 /* the numbers of the newer kinds in a link: only ever add at the end */
-['sofabed', 'recliner', 'side', 'vitrine', 'wallshelf', 'walltv', 'fireplace', 'stove', 'radiator', 'aircon', 'speaker', 'oval', 'extend', 'bar', 'stool', 'bunk', 'kidbed', 'vanity', 'clothesrail', 'standing', 'cornerdesk', 'office', 'filing', 'oven', 'dishwasher', 'usfridge', 'wallunit', 'dryer', 'pendant', 'curtain', 'roundrug', 'changer', 'highchair', 'toybox', 'mat', 'bike', 'treadmill', 'hallunit', 'pram', 'bicycle', 'bistro', 'lounger', 'parasol', 'planter', 'bbq', 'rack', 'doublebasin', 'bidet', 'towelrail', 'cornerbath'].forEach((k, i) => { KINDS[k].n = i + 1; });
+['sofabed', 'recliner', 'side', 'vitrine', 'wallshelf', 'walltv', 'fireplace', 'stove', 'radiator', 'aircon', 'speaker', 'oval', 'extend', 'bar', 'stool', 'bunk', 'kidbed', 'vanity', 'clothesrail', 'standing', 'cornerdesk', 'office', 'filing', 'oven', 'dishwasher', 'usfridge', 'wallunit', 'dryer', 'pendant', 'curtain', 'roundrug', 'changer', 'highchair', 'toybox', 'mat', 'bike', 'treadmill', 'hallunit', 'pram', 'bicycle', 'bistro', 'lounger', 'parasol', 'planter', 'bbq', 'rack', 'doublebasin', 'bidet', 'towelrail', 'cornerbath', 'xmas', 'thing'].forEach((k, i) => { KINDS[k].n = i + 1; });
 /* the eight pictures of screen 3, then what "other" opens */
 export const PICK = ['sofa', 'bed', 'wardrobe', 'desk', 'dining', 'tv', 'armchair', 'other'];
 export const GROUPS = ['living', 'dining', 'bedroom', 'work', 'kitchen', 'bath', 'small', 'play', 'hall', 'out'];

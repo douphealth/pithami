@@ -115,7 +115,9 @@ const D = {
   shower(w, d) { box(-w / 2, -d / 2, w, d, 3, P.white); box(-w / 2 + 4, -d / 2 + 4, w - 8, d - 8, 2, P.glass, 0.7); oval(0, 0, 3.4, 3.4, P.metal, 0.9); oval(-w / 2 + 16, -d / 2 + 16, 9, 9, P.metal, 0.9); }
 };
 more(D, { box, oval, line, turned, rnd, grain, cushion, seat, cup, knobs, fronts, couch, ink, rr, sat: it => sat(it), get c() { return c; }, get u() { return u; }, get P() { return P; }, get still() { return still; } });
-D.shelf = D.bookcase; D.chest = D.dresser; D.single = D.bed; D.other = D.box; D.sofa2 = D.sofa;
+/* a Christmas tree from above: tiers of branches, a star */
+D.xmas = (w, d) => { const r = Math.min(w, d) / 2; for (let k = 0; k < 4; k++) { const R = r * (1 - k * 0.24), n = 18 - 3 * k; c.beginPath(); for (let i = 0; i <= 2 * n; i++) { const a = (i / n + k * 0.13) * Math.PI, q = i % 2 ? R * 0.84 : R; c[i ? 'lineTo' : 'moveTo'](Math.sin(a) * q, -Math.cos(a) * q); } c.closePath(); ink(k % 2 ? P.leaf : P.leaf2, 0.8); } for (let i = 0; i < 9; i++) turned(0, 0, i * 137.5, () => oval(0, -r * (0.3 + 0.07 * i), Math.max(1.6, r * 0.05), Math.max(1.6, r * 0.05), i % 2 ? '#C8433B' : '#E3B341', 0.5)); oval(0, 0, Math.max(2, r * 0.09), Math.max(2, r * 0.09), '#E3B341', 0.7); };
+D.shelf = D.bookcase; D.chest = D.dresser; D.single = D.bed; D.other = D.thing = D.box; D.sofa2 = D.sofa;
 
 /* one piece, centre at 0,0, back towards the top. px = screen pixels per cm */
 export function piece(ctx, it, px, pal) { c = ctx; u = 1 / px; P = pal; c.lineJoin = 'round'; c.lineCap = 'round'; (D[it.kind] || D.box)(it.w, it.d, it); }

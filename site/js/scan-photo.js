@@ -1,5 +1,6 @@
 // One photo → the room: the names of things, the distances of the depth net and the straight lines of the picture together.
 //   photo({ lab, W, H, dep, dw, dh, w, h, f, D }, o) → like room() in scan-room.js; view: the camera in the room for the screen
+//     sharp: the distances come from the large net (big.js) and are trusted more
 //     lab, dep: from brain.js (dep in metres straight ahead, for the lens f0 it was asked with); w, h: the photo; f: lens in parts of the longer side or 0
 //     boxes (or box): what the finder of things saw, [[u0, v0, u1, v1, class, score, …] …] (Objects365), only for mirrors; may be missing
 //     D: directions of the room from snap-worker.js: [{ q: [ln f, yaw, pitch, roll …], v }]
@@ -41,14 +42,14 @@ function free(p, B, f0, o) {
   // walls that the photo does not show: behind the person, and beside where the picture ends
   const X = W.filter(q => FLOOR[q.l] || PLAIN[q.l]).map(q => q.w), ex = X.map(q => q[0]).sort((a, b) => a - b), ey = X.map(q => q[1]).sort((a, b) => a - b), a = (L, t) => L.length ? L[Math.min(L.length - 1, t * L.length | 0)] : 0, made = [{ q: 0, d: Math.max(60, a(ex, 0.985)) }, { q: 2, d: Math.max(60, -a(ex, 0.015)) }, { q: 1, d: Math.max(80, a(ey, 0.985)) }, { q: 3, d: 45 }];
   F.edges = edges(F, 0, F.map = atlas());
-  const ups = F.edges.filter(e => e.up && e.w > 0.3), q = { photo: true, eye, th: 0, arm: 0, more, walls: () => made, top: 0, ...o, sd: { arm: 0, drift: 0, lean: 0, tilt: 0.5 * RAD, h: eye ? 0.05 : 0.12, H: top0 ? 12 : 80, ...(o.sd || {}) } }; if (!ups.some(e => e.sort === 0)) q.top = top0 || h * 1.78;
+  const ups = F.edges.filter(e => e.up && e.w > 0.3), q = { photo: true, sharp: !!p.sharp, eye, th: 0, arm: 0, more, walls: () => made, top: 0, ...o, sd: { arm: 0, drift: 0, lean: 0, tilt: 0.5 * RAD, h: eye ? 0.05 : 0.12, H: top0 ? 12 : 80, ...(o.sd || {}) } }; if (!ups.some(e => e.sort === 0)) q.top = top0 || h * 1.78;
   const out = outline([F], q); if (!out.ok) return { ok: false, why: out.why }; q.roof = !!(top0 || ups.length > 5); return { ok: true, F, out, q, eye, B };
 }
 /** the walls as a box that somebody else has found (snap-worker.js) or that the person has put right: q of snap-geo.js */
 function boxed(p, B, f0, b, o) {
   const { F, h, eye, top0 } = frame(p, B, f0), { a, b: r, c, d } = box(b), g = o.behind ?? 0.3, H = h * (1 + c), e = o.fixed ? 1 : 0.02 * h * d; F.map = atlas(); F.edges = []; const S = Math.max(p.w, p.h), see = o.see || inView(b, p.w / S / 2, p.h / S / 2), w = (yes, err) => ({ n: yes === false ? 0 : 20, made: false, err });
   const out = { ok: true, th: 0, H, M: { H, tilt: 0, lean: 0, drift: 0, arm: 0, h: 1 }, poly: [[-a, d], [r, d], [r, -g], [-a, -g]].map(q => q.map(v => v * h)), walls: [w(see.B), w(see.R), w(false), w(see.L)], err: [e, e, 0.15 * h, e] };
-  return { ok: true, F, out, q: { photo: true, eye, roof: see.C ?? !!top0, ...o }, eye, B, box: true };
+  return { ok: true, F, out, q: { photo: true, eye, roof: see.C ?? !!top0, sharp: !!p.sharp, ...o }, eye, B, box: true };
 }
 /** how far the finished walls, floor and ceiling lie from the distances that the net sees: 0 = the same shape */
 function off(r) {
@@ -74,7 +75,7 @@ function newer(p, o) {
   const K = { up: p.up, uperr: p.uperr || 1, eye: eye && eye.cm, eyeerr: eye && eye.err, fromBox: worldR }, s = solve(p, K); if (!s.ok) return s; const S = Math.max(p.w, p.h), fx = s.f * S / p.w, fy = s.f * S / p.h, roof = !!s.roof;
   const F = { R: s.R, fx, fy, p: [0, 0, s.h], lab: s.lab, W: p.W, H: p.H, dep: s.dep.map(v => v / 100), dw: p.dw, dh: p.dh, map: atlas(), edges: [] }, H = roof ? s.H : Math.max(255, s.h + 100), no = w => w.made || w.step;
   const out = { ok: true, th: 0, H, M: { H, tilt: 0, lean: 0, drift: 0, arm: 0, h: 1 }, poly: s.poly, walls: s.walls.map(w => ({ ...w, n: no(w) ? 0 : w.n })), err: s.walls.map(w => no(w) ? 0.15 * s.h : Math.max(1.5, w.d * Math.hypot(Math.min(0.3, w.sd), blind(w, s)))) };
-  /* how the net's own metres stand to these centimetres: its vote on the size */ const raw = Math.exp(s.corr[0] - USUAL.c[0]), q = { photo: true, eye: s.floor ? s.h : 0, roof, raw, ...o }; /* the height of the lens says how big everything is, but only where the floor is in the picture */ if (K.eye && s.floor) q.lens = { cm: K.eye, err: K.eyeerr || 2 };
+  /* how the net's own metres stand to these centimetres: its vote on the size */ const raw = Math.exp(s.corr[0] - USUAL.c[0]), q = { photo: true, eye: s.floor ? s.h : 0, roof, raw, sharp: !!p.sharp, ...o }; /* the height of the lens says how big everything is, but only where the floor is in the picture */ if (K.eye && s.floor) q.lens = { cm: K.eye, err: K.eyeerr || 2 };
   return { ok: true, F, out, q, eye: s.floor ? s.h : 0, B: { R: s.R, f: s.f, fx, fy, g: s.g, v: s.l, s: s.g + 0.22 * s.l, own: s.own }, s, fresh: true };
 }
 export function photo(p, o = {}) {

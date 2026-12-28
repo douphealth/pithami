@@ -19,6 +19,10 @@
 @media (min-height: 701px) and (max-width: 559px) { [data-screen="got"] #scr:not([hidden]) { min-height: 15.6rem; } }
  [data-screen="got"] #scr .foot { margin-top: 0; } [data-screen="got"] .hint { margin: 0; }
 .gt-trust { display: grid; gap: 8px; } .gt-trust p { margin: 0; line-height: 1.35; } #gt-trust { font-weight: 600; }
+.gt-exact { display: grid; gap: 8px; } .gt-exact p { margin: 0; line-height: 1.35; } .gt-exact b { color: var(--ink); } .gt-xgo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; } .gt-xgo .b { min-height: 46px; padding: 0 16px; font-size: 1.02rem; }
+.gt-bar { appearance: none; display: block; width: 100%; height: 12px; border: 0; border-radius: 6px; overflow: hidden; background: var(--soft2, rgba(23,51,47,.18)); } .gt-bar::-webkit-progress-bar { background: transparent; } .gt-bar::-webkit-progress-value { background: #FFCE1F; border-radius: 6px; transition: width 1.2s linear; } .gt-bar::-moz-progress-bar { background: #FFCE1F; border-radius: 6px; } @media (prefers-reduced-motion: reduce) { .gt-bar::-webkit-progress-value { transition: none; } }
+@media (max-height: 700px) and (max-width: 559px) { .gt-exact { gap: 4px; font-size: .95rem; } .gt-xgo .b { min-height: 44px; padding: 4px 12px; font-size: 1rem; } }
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) { .gt-exact { gap: 2px; font-size: .9rem; } .gt-xgo .b { min-height: 44px; padding: 4px 12px; font-size: .95rem; } }
 .gt-help { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; } .gt-help .b { min-height: 46px; padding: 0 14px; font-size: 1.02rem; } .gt-why { color: var(--quiet); }
 .gt-foot { display: flex; gap: 8px; align-items: stretch; } .gt-foot .b.main { flex: 1 1 auto; width: auto; min-width: 0; } .gt-foot .b.soft { flex: 1 1 0; min-width: 0; min-height: 54px; } .gt-foot .b.ic { flex: none; width: 54px; height: auto; min-height: 54px; border-radius: 10px; background: var(--soft); }
 

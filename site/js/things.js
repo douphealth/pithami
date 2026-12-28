@@ -18,6 +18,7 @@ import { ray, viewOf } from './view.js';
 import { KINDS, make } from './catalog.js';
 import { walls as wallsOf, onWall, facing, inside } from './geom.js';
 import { FLOOR, CEIL } from './scan-geo.js';
+import { rest } from './unknown.js';
 
 const RAD = Math.PI / 180, clamp = (v, a, b) => v < a ? a : v > b ? b : v, med = L => { const a = L.slice().sort((x, y) => x - y); return a.length ? a[a.length >> 1] : NaN; };
 const cut = (L, q) => L.length ? L[clamp(q * L.length | 0, 0, L.length - 1)] : NaN;
@@ -182,7 +183,7 @@ export function lift(views, room, o = {}) {
   const L = settle(views.length > 1 ? join(all, W, base, views) : all[0], room, o.sure ?? LEAST), beds = L.filter(f => sort2(f.kind) === 'bed' && f.obs.some(c => (c.say[76] || 0) > 1.6 * (c.say[51] || 0))); if (beds.length > 1) { // two beds in one room stand the same way, and are single beds if what is seen of them allows it
     let best = null; for (const r of [base, base + 90]) { const Q = beds.map(f => { const one = judge(f.obs, W, base, 'single', r), two = f.kind === 'bed' ? judge(f.obs, W, base, 'bed', r) : null; return !one || two && one.cost > two.cost + 9 ? two : one; }), sum = Q.reduce((s, q) => s + (q ? q.cost : 99), 0); if (!best || sum < best.sum) best = { Q, sum }; }
     beds.forEach((f, i) => { if (best.Q[i] && best.Q[i].cost < f.cost + 20) Object.assign(f, best.Q[i], { sure: f.sure, rank: f.rank }); }); }
-  turned(L, W, base); let items = gather(L, small, room, W); if (cooks(views, items)) items = kitchen(items, W); items.out = out; return items;
+  turned(L, W, base); let items = gather(L, small, room, W); if (cooks(views, items)) items = kitchen(items, W); items.out = out; try { items = rest(views, items, room, W, base); } catch (e) { console.warn('rest', e); } return items;
 }
 /** a thing that would stand in surer things may stand the other way */
 function turned(L, W, base) {

@@ -95,6 +95,14 @@ const BUILD = {
       for (let i = 1; i <= n; i++) { const t = 0.24 + 0.76 * i / n, k = t * 6, j = Math.min(5, Math.floor(k)), f = k - j, c = P[j].map((v, u) => v + (P[j + 1][u] - v) * f), l = Math.min(r, 33) * (1.05 - 0.45 * t) * (0.85 + R() * 0.3), tip = -46 + 26 * (1 - t) + R() * 14; m.at(c[0], c[1], c[2], () => m.leaf(l, l * 0.5, 0.42, S.leaf), { y: i * 137.5 + q * 50, x: tip }); }
     }
   },
+  /* a Christmas tree: a stand, a trunk, tiers of branches that hang a little, balls and a star */
+  xmas(m, { w, d, h }) {
+    const r = Math.min(w, d) / 2, foot = Math.max(5, h * 0.07), R = rnd(Math.round(h * 7 + w)), n = clampN(Math.round(h / 21), 5, 13), H = h - foot; m.lathe(0, 0, 0, [[0, 0], [r * 0.34, 0], [r * 0.3, foot * 0.45], [r * 0.1, foot * 0.6], [0, foot * 0.6]], S.wood2, 22); m.cyl(0, 0, 0, Math.max(1.8, r * 0.06), foot + H * 0.3, S.wood2, Math.max(1.2, r * 0.04), 10);
+    for (let k = 0; k < n; k++) { const t = k / n, y = foot + H * t, q = r * (1 - t) * (0.98 + R() * 0.05) + 1.5, up = H / n * 1.75, drop = Math.min(foot * 0.7, H / n * 0.32); m.lathe(0, y - drop, 0, [[0, drop * 0.9], [q * 0.55, drop * 0.5], [q, 0], [q * 0.97, drop * 0.55], [q * 0.62, drop + up * 0.3], [q * 0.28, drop + up * 0.68], [0, Math.min(drop + up, h - y + drop - 1)]], S.leaf, 24);
+      const m2 = Math.max(7, Math.round(q * 0.42)); for (let i = 0; i < m2; i++) m.at(0, y + drop * 0.4, 0, () => m.at(0, 0, q * 0.62, () => m.leaf(Math.max(4, q * 0.5), Math.max(3, q * 0.26), 0.25, S.leaf), { x: 74 }), { y: (i + R()) * 360 / m2 }); }
+    m.extra(() => { for (let i = 0; i < Math.round(h / 7); i++) { const t = 0.05 + 0.85 * R(), a = i * 137.5 * Math.PI / 180, q = r * (1 - t) * 0.94 + 1, s = 2.1 + R() * 1.2; m.lathe(Math.sin(a) * q, foot + H * t - s, Math.cos(a) * q, [[0, 0], [s * 0.72, s * 0.3], [s, s], [s * 0.72, s * 1.7], [0, s * 2]], i % 3 ? S.cushA : S.metal, 8); } m.lathe(0, h - 7, 0, [[0, 0], [2.6, 3], [0, 7]], S.metal, 5); });
+  },
+  thing(m, o) { BUILD.other(m, o); },
   rug(m, { w, d, h }) { m.box(0, 0, 0, w, h, d, S.rug, { r: Math.min(0.4, h / 3) }); },
   shoes(m, { w, d, h }) { const k = Math.max(2, Math.round(h / 45)), q = (h - 8) / k; m.box(0, 0, -1.4, w, h, d - 2.8, S.door, { r: 0.6 }); for (let j = 0; j < k; j++) { m.box(0, 4 + q * j, d / 2 - 1.9, w - 3, q - 1, 1.6, S.door, { r: 0.4 }); m.box(0, 4 + q * (j + 0.86), d / 2 - 0.7, 16, 1.2, 1.4, S.metal, { r: 0.4 }); } m.extra(() => vase(m, w * 0.28, h, 0, 18, rnd(8))); },
   coat(m, { w, d, h }) { const b = -d / 2; m.box(0, h - 26, b + 1.4, w, 26, 2, S.wood, { r: 0.5 }); const n = Math.max(3, Math.round(w / 16)); for (let i = 0; i < n; i++) { const x = -w / 2 + w * (i + 0.5) / n; m.tube([[x, h - 18, b + 2], [x, h - 19, b + 8], [x, h - 16, b + 9]], 0.8, S.metal, 6); } m.box(0, 0, 0, w, 4, d, S.wood, { r: 0.8 }); m.box(-w / 2 + 2, 0, b + 1.4, 3, h - 20, 2, S.woodV); m.box(w / 2 - 2, 0, b + 1.4, 3, h - 20, 2, S.woodV); m.box(-w * 0.18, h - 118, b + 11, Math.min(34, w * 0.5), 100, 12, S.fabric, { r: 5, puff: [0, 0, 3] }); m.box(w * 0.26, h - 82, b + 10, Math.min(24, w * 0.34), 64, 9, S.cushA, { r: 4, puff: [0, 0, 2] }); },
@@ -106,6 +114,7 @@ const BUILD = {
   /* any other thing: a plain chest that says nothing it does not know */
   other(m, { w, d, h }) { m.box(0, 0, 0, w, h, d, S.wood, { r: Math.min(2, w / 6, d / 6, h / 6), seg: 2 }); }
 };
+function clampN(v, a, b) { return v < a ? a : v > b ? b : v; }
 BUILD.single = BUILD.bed; BUILD.shelf = BUILD.bookcase;
 more(BUILD, { rnd, legs, pillow, vase, books, front, chair, bowl, around, seat, chairs });
 

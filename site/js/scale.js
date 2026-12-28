@@ -24,6 +24,7 @@ export const USUAL = {
   roof: [262, 0.12, 0.2], // ceilings 240 to 280
   leaf: [204, 0.11, 0.2], door: [204, 0.12, 0.3], // a leaf is 198 to 210 high here, 203 in the US; read out of one photo it comes out between 158 and 234
   net: [0.93, 0.13, 0.05], // the depth net, 1 = right: between 0.77 and 1.14 in 172 rooms
+  exact: [0.985, 0.05, 0.01], // the large net of the second look (big.js): between 0.9 and 1.08 in 88 rooms
   // tops of things as the net sees them: tables between 44 and 95, so they weigh little
   work: [88, 0.12, 0.3], table: [66, 0.15, 0.3], seat: [45, 0.2, 0.3], chair: [45, 0.2, 0.5], bed: [55, 0.25, 0.3], low: [43, 0.2, 0.3], sink: [83, 0.15, 0.4],
 };
@@ -77,7 +78,7 @@ export function guesses(r, o) {
   const L = [], U = o.photo ? USUAL : TURNED, add = ([cm, sd, wild], unit, by, f = 1) => { const v = Math.log(cm / unit); if (isFinite(v)) L.push({ v, sd: sd * f, by, wild }); };
   if (o.eye !== 0 || !r.net.length) add(o.body && !o.photo ? [o.body * 0.936 + 1, U.body, 0.05] : U.held, r.eye, 'held'); if (!o.photo || o.roof) add(U.roof, r.H, 'ceiling');
   if (r.doors.length) { const leaf = r.doors.filter(d => d.leaf), D = leaf.length ? leaf : r.doors; add(leaf.length ? U.leaf : U.door, med(D.map(d => d.h)), 'door', D.length > 1 ? 0.85 : 1); }
-  if (r.net.length) add(U.net, med(r.net), 'depth'); for (const g in r.tops || {}) { const [z, n, part] = r.tops[g]; if (U[g] && n > 150 && part > 0.45) add(U[g], z, g); }
+  if (r.net.length) add(o.photo && o.sharp ? U.exact : U.net, med(r.net), 'depth'); for (const g in r.tops || {}) { const [z, n, part] = r.tops[g]; if (U[g] && n > 150 && part > 0.45) add(U[g], z, g); }
   return L;
 }
 export function size(m, o = {}) {

@@ -23,6 +23,14 @@ deep-*.bin          Weights and structure of Depth-Anything-V2-Metric-Indoor-Sma
                     depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf.
                     CHANGED: rounded to 8 bits with one scale for each row, the small tables to 16 bits, and
                     written in a packed form of our own (test/brain-pack.mjs).
+big-*.bin           Weights and structure of Depth Anything 3 Metric Large (DA3METRIC-LARGE), the larger net of the second,
+                    more careful measurement: how far away every dot of a picture is. Copyright of the authors of
+                    Depth Anything 3 (depth-anything/DA3METRIC-LARGE). Apache License 2.0. Built on DINOv2 of Meta
+                    Platforms, Apache License 2.0. Taken from an ONNX form of the original weights
+                    (Heliosoph/da3metric-large-onnx).
+                    CHANGED: the large tables rounded to 4 bits in blocks of 32, those of the last part to 8 bits
+                    with one scale for each row, the small ones to 16 bits; written in a packed form of our own
+                    (test/big-pack.mjs), with a graph of our own (js/big-graph.js).
 boxes-*.bin         Weights and structure of D-FINE-S (dfine_s_obj365), which finds the things in a picture and gives
                     each a frame and a name. Copyright (c) 2024 The D-FINE Authors. Apache License 2.0.
                     Trained on the Objects365 pictures, which have terms of use of their own. Taken from an ONNX

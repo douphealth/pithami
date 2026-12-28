@@ -17,6 +17,15 @@ export const WALLISH = set(0, 1, 2, 4, 8, 14, 18, 22, 25, 27, 42, 43, 58, 63, 89
 export const TALL = set(10, 24, 35, 44, 49, 50, 55, 62, 99);         // stands before the wall, up to the ceiling perhaps
 export const DOOR = set(14, 58), GLASS = set(8, 2, 4), CLOTH = set(18, 63);
 
+const GREEN = set(4, 17, 66, 72), OUT = set(8, 2, 1, 9, 25, 63, 58, 16, 21, 60, 26);
+export function indoors(lab, W, H) {
+  let any = false; for (let i = 0; i < lab.length; i += 7) if (lab[i] === 4 || lab[i] === 72 || lab[i] === 66) { any = true; break; } if (!any) return lab; const seen = new Uint8Array(W * H), out = lab.slice();
+  for (let s = 0; s < lab.length; s++) { if (seen[s] || !GREEN[lab[s]]) continue; const Q = [s], rim = [0, 0]; let floor = 0; seen[s] = 1;
+    for (let k = 0; k < Q.length; k++) { const i = Q[k], x = i % W, y = i / W | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = x + a, v = y + b; if (u < 0 || v < 0 || u >= W || v >= H) continue; const j = v * W + u; if (GREEN[lab[j]]) { if (!seen[j]) { seen[j] = 1; Q.push(j); } } else { rim[OUT[lab[j]] ? 1 : 0]++; if (b === 1 && (lab[j] === 3 || lab[j] === 28)) floor++; } } }
+    if (floor > 3 || rim[0] > rim[1]) for (const i of Q) out[i] = 17; }
+  return out;
+}
+
 /** camera → world, row by row. yaw clockwise, pitch up, roll = the top of the picture leans to the left for plus. */
 export function turn(yaw, pitch, roll) {
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
@@ -162,7 +171,7 @@ function lines(P, th, c) {
   }
   // slanting walls: pairs of points of one edge, many points near the line
   const by = new Map(); for (const p of P) { const k = p.e.k * 2 + p.e.up; (by.get(k) || by.set(k, []).get(k)).push(p); }
-  const S = []; for (const L of by.values()) for (let i = 0; i + 14 < L.length; i += 7) { const a = L[i], b = L[i + 14]; if (a.e.sort || b.e.sort) continue; const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy); if (l < 40 || l > 500 || Math.abs(b.e.az - a.e.az) > 16 * AZ) continue; let nx = dy / l, ny = -dx / l; if (nx * (a.x - c[0]) + ny * (a.y - c[1]) < 0) { nx = -nx; ny = -ny; } const t = Math.atan2(ny, nx); let off = Math.abs(wrap((t - th) * 4)) / 4; if (off < 9 * RAD) continue; const d = nx * a.x + ny * a.y; if (d - nx * c[0] - ny * c[1] < 25) continue; let s = 0; for (const p of P) { if (p.e.sort) continue; const e = Math.abs(nx * p.x + ny * p.y - d); if (e < 2.5 * Math.max(3, p.sd * 0.6) && Math.hypot(p.x - (a.x + b.x) / 2, p.y - (a.y + b.y) / 2) < l) s += p.w; } if (s > 14) S.push({ t, q: -1, nx, ny, d, s: s / 4 }); }
+  const S = []; for (const L of by.values()) for (let i = 0; i + 14 < L.length; i += 7) { const a = L[i], b = L[i + 14]; if (a.e.sort || b.e.sort || !a.e.up) continue; const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy); if (l < 40 || l > 500 || Math.abs(b.e.az - a.e.az) > 16 * AZ) continue; let nx = dy / l, ny = -dx / l; if (nx * (a.x - c[0]) + ny * (a.y - c[1]) < 0) { nx = -nx; ny = -ny; } const t = Math.atan2(ny, nx); let off = Math.abs(wrap((t - th) * 4)) / 4; if (off < 9 * RAD) continue; const d = nx * a.x + ny * a.y; if (d - nx * c[0] - ny * c[1] < 25) continue; let s = 0; for (const p of P) { if (p.e.sort) continue; const e = Math.abs(nx * p.x + ny * p.y - d); if (e < 2.5 * Math.max(3, p.sd * 0.6) && Math.hypot(p.x - (a.x + b.x) / 2, p.y - (a.y + b.y) / 2) < l) s += p.w; } if (s > 14) S.push({ t, q: -1, nx, ny, d, s: s / 4 }); }
   S.sort((a, b) => b.s - a.s); const K = []; for (const s of S) { if (K.length >= 5) break; if (K.every(k => Math.abs(wrap(k.t - s.t)) > 8 * RAD || Math.abs(k.d - s.d) > 25)) K.push(s); } C.push(...K);
   return C;
 }

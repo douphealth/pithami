@@ -9,7 +9,7 @@
 // Plain sums, no page: runs in a worker (scan-live.js) and in tests.
 import { room } from './scan-room.js';
 import { viewOf } from './view.js';
-import { FLOOR, CEIL, WALLISH, edges, atlas, corners } from './scan-geo.js';
+import { FLOOR, CEIL, WALLISH, edges, atlas, corners, indoors } from './scan-geo.js';
 
 const RAD = Math.PI / 180, TAU = 2 * Math.PI, hyp = Math.hypot, med = L => { const a = L.slice().sort((x, y) => x - y); return a.length ? a[a.length >> 1] : NaN; }, at = (L, t) => L.length ? L[Math.min(L.length - 1, t * L.length | 0)] : 0;
 const PLAIN = new Uint8Array(256); for (const i of [0, 14, 18, 22]) PLAIN[i] = 1; // what lies on the wall: wall, door, curtain, picture
@@ -17,7 +17,7 @@ const PLAIN = new Uint8Array(256); for (const i of [0, 14, 18, 22]) PLAIN[i] = 1
 /** the net's names, 1.5 rows of 512 higher. Half a row needs a map with twice the rows */
 const LOW = 1.5 / 512;
 export function lifted(f) {
-  if (f.lifted) return f; const W = f.W, H = f.H * 2, by = Math.round(LOW * H), lab = new Uint8Array(W * H);
+  if (f.lifted) return f; f = { ...f, lab: indoors(f.lab, f.W, f.H) }; const W = f.W, H = f.H * 2, by = Math.round(LOW * H), lab = new Uint8Array(W * H);
   for (let y = 0; y < H; y++) { const s = Math.min(f.H - 1, (y + by) >> 1) * W; lab.set(f.lab.subarray(s, s + W), y * W); } return { ...f, lab, H, lifted: true, edges: undefined, map: undefined };
 }
 

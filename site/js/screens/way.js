@@ -1,4 +1,6 @@
-import {linkDoor, shipment, cartonKey, validBox, isEntered} from '../delivery.js';
+import {linkDoor, shipment, cartonKey, validBox, isEntered, sure, doubts} from '../delivery.js';
+import {M, DIM, itemM, askWay, soft, stamp} from '../sure.js';
+import {named, askText, span} from '../words-sure.js';
 /* Will it come in? The person puts together the way from the street to the room; the drawing plays how the piece must be turned at each place. */
 import { S, meta, save, saveSoon } from '../store.js';
 import { t, thing } from '../words.js';
@@ -32,10 +34,18 @@ export function solve(it, w = road(), off = w.off || {}) {
   const packed = !!cartons?.length;
   const dimensions = packed ? cartons : [[it.w,it.d,max(1,it.h - (off.legs ? legsOf(it) : 0))]];
   const air = (off.pack && !packed ? min(1,w.air) : w.air) + (w.error || 0);
-  const list = w.list.map(o => off.leaf && ['door','side'].includes(o.kind) ? {...o,w:o.w+4} : o);
-  return {...shipment(list,dimensions,air,once),it,packed,estimate:!!(off.leaf || !packed && (it.guess || off.legs || off.pack) || list.some(o => !isEntered(o,S.room)))};
+  const list = w.list.map(o => off.leaf && ['door','side'].includes(o.kind) ? {...o,w:o.w+4,of:o} : o);
+  /* the sizes of a box come from a label or a page, those of a piece from whoever measured it */
+  const boxes = s => s.map((v,i) => packed ? M(v,'shop',{e:Number.isFinite(w.boxOff) ? w.boxOff : 1}) : {...itemM(it,DIM[i]),v});
+  const all = shipment(list,dimensions,air,sure(once,S.room,boxes)), key = wholeKey(list,dimensions);
+  /* one place after the other is not yet a way: a person who walked it has to say so */
+  const each = all.state === 'fits' && ![].concat(w.whole || []).includes(key);
+  /* for the largest size that comes in, every opening counts with its narrowest reading */
+  const hard = list.map(o => { const D = doubts(o.of || o,S.room); return {...o,...Object.fromEntries(Object.keys(D).map(k => [k,soft(D[k]) ? o[k] : max(1,o[k] - D[k].e)]))}; });
+  return {...all,state:each ? 'unsure' : all.state,each,key,hard,continuous:all.state === 'fits' && !each,it,packed,estimate:!!(off.leaf || !packed && (it.guess || off.legs || off.pack) || list.some(o => !isEntered(o,S.room)))};
 }
 
+const wholeKey = (list,dims) => JSON.stringify([list.map(o => [o.kind,...Object.keys(SIZES[o.kind]).map(k => o[k])]),dims]);
 function editCartons(A,w,it) {
   const key = cartonKey(it), fields = h('div',{cls:'carton-rows'});
   const notice = h('p',{role:'alert',cls:'hint'});
@@ -66,20 +76,25 @@ function editCartons(A,w,it) {
     commit(rows);
   }
   sheet(t('cartons'), [h('p',{cls:'hint'},t('boxHint')),fields,notice,
+    tapeBox({id:'wa-boxoff',label:t('su_boxOff'),value:Number.isFinite(w.boxOff) ? w.boxOff : 1,min:0,max:10,steps:true,on(x){w.boxOff=x;saveSoon();}}).el,
     btn(t('addBox'),()=>{addRow();fields.lastChild.querySelector('input').focus();},'soft','plus'),
     btn(t('wa_use'),use,'main'),btn(t('clearBoxes'),()=>commit([]),'text')]);
 }
-export const deliveryState = state => t(({fits:'wa_yes',tight:'wa_tight',no:'wa_no',none:'wa_noneSub'})[state]);
+export const deliveryState = state => t(({fits:'wa_yes',tight:'wa_tight',no:'wa_no',unsure:'su_unsure',none:'wa_noneSub'})[state]);
 export function limitText(r) {
   if (r.at < 0) return t('wa_noneSub');
   const q = r.all[r.at];
   return t('limit') + ' #' + (r.at+1) + ' · ' + t('wa_'+r.list[r.at].kind) +
-    (r.packed ? ' · ' + t('carton') + ' ' + (q.box+1) : '') + ' · ' + deliveryState(r.state);
+    (r.packed ? ' · ' + t('carton') + ' ' + (q.box+1) : '') + ' · ' + deliveryState(r.each ? 'fits' : r.state);
 }
+/* the name of one length of an obstacle, or of a side of the piece, for "measure …" */
+function question(R) { const r = R.all[R.at], p = askWay(r); if (!p) return null; return {p, i:R.at, text:askText(p,named(p.what === 'item' && !R.packed ? {...p,kind:R.it.kind === 'box' ? 'other' : R.it.kind} : p,null,p.what === 'way' ? {key:label(R.list[R.at],p.key),what:t('wa_'+R.list[R.at].kind)} : null))}; }
 const cm = v => max(1, ceil(v - 0.05)); export const atName = o => t('wa_at' + SHORT[o.kind]);
 export function verdict(R) {
   if (R.at < 0) return { state: 'none', word: t('wa_none'), sub: t('wa_noneSub') }; const r = R.all[R.at], o = R.list[R.at], at = atName(o), n = max(0, floor(r.air + 0.02)); if (R.state === 'no') return { state: 'no', word: t('wa_no'), sub: t(cm(r.lack.cm) === 1 ? 'wa_stuck1' : 'wa_stuck', { at, n: cm(r.lack.cm) }) };
-  if (R.state === 'tight') return { state: 'tight', word: t('wa_tight'), sub: t(n ? 'wa_left' : 'wa_left0', { At: up(at), n }) }; return { state: 'fits', word: t('wa_yes'), sub: n >= R.air + 11 ? t('wa_lots', { n }) : t('wa_least', { at, n }) };
+  const q = R.each ? null : question(R); if (R.each) return { state: 'unsure', word: t('su_each'), sub: t('su_eachS') };
+  if (q && r.exact !== 'tight' || R.state === 'unsure') return { state: R.state, word: t(R.state === 'unsure' ? 'su_unsure' : 'su_tight'), sub: q ? q.text : t('su_L_' + R.state), ask: q };
+  if (R.state === 'tight') return { state: 'tight', word: t('wa_tight'), sub: t(n ? 'wa_left' : 'wa_left0', { At: up(at), n }) }; return { state: 'fits', word: t('su_in'), sub: t('su_inS') };
 }
 /* how it must be turned, in one or two short sentences */
 function howText(R, i) {
@@ -99,14 +114,21 @@ function live(A) { const w = road(); R = solve(chosen(w), w); const v = verdict(
     h('p',{cls:'accuracy',id:'wa-limit'},limitText(R)),
     h('p',{cls:'hint'},t(R.estimate ? 'estimated' : 'entered') + ' · ' + (R.packed ? t('carton') + ' ' + (R.all[i].box+1) : t('assembled')) + ' · ' + R.all[i].s.join(' × ') + ' ' + t('cm') + ' · ' + t('wa_air') + ' ' + R.air + ' ' + t('cm')),
     ...lines(w,i),
+    ...wholeWay(A,w),
     ...(R.packed ? R.loads.map((load,j) => h('p',{cls:'hint'},t('carton') + ' ' + (j+1) + ' · ' + load.s.join(' × ') + ' · ' + deliveryState(load.state) + ' (#' + (load.at+1) + ')')) : []));
   A.head({word:v.word, sub:v.sub, big:true, state:v.state,
     detail:e ? [e.querySelector('#wa-limit').textContent,e.children[1].textContent,t('limitations')].join('. ') : ''});
   if (e) {
     for (const b of document.querySelectorAll('.wa-road [data-i]')) b.classList.toggle('limiting', +b.dataset.i === R.at);
   } }
+/* what no sum can prove: that nothing is missing, and that there is room to turn between two places */
+function wholeWay(A,w) {
+  if (!R.each && !R.continuous) return []; const ways = R.all.map(r => r.way && r.way.up), turns = ways.some((v,i) => i && v !== ways[i-1]) || R.list.length > 1, two = R.s.slice().sort((a,b) => a - b);
+  const box = h('input',{type:'checkbox',id:'wa-whole',checked:!!R.continuous,on:{change:e => { const L = [].concat(w.whole || []).filter(k => k !== R.key); w.whole = (e.target.checked ? [...L,R.key] : L).slice(-12); save(); live(A); document.getElementById('wa-whole')?.focus(); }}});
+  return [h('label',{cls:'su-whole'},box,h('span',null,t('su_whole'))),turns ? h('p',{cls:'hint'},t('su_turn',{n:span(ceil(Math.hypot(two[0],two[1])))})) : null].filter(Boolean);
+}
 const soon = A => { clearTimeout(timer); timer = setTimeout(() => { if (S.screen === 'way') live(A); }, 40); };
-function mark(b, r, on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); let m = b.querySelector('.wa-mark'); if (!m) { m = h('span', { cls: 'wa-mark' }); b.append(m); } m.className = 'wa-mark ' + r.state; m.replaceChildren(icon(r.state === 'no' ? 'close' : r.state === 'tight' ? 'alert' : 'check')); b.setAttribute('aria-label', b.dataset.name + ': ' + t({ no: 'wa_no', tight: 'wa_tight', fits: 'wa_yes' }[r.state])); }
+function mark(b, r, on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); let m = b.querySelector('.wa-mark'); if (!m) { m = h('span', { cls: 'wa-mark' }); b.append(m); } m.className = 'wa-mark ' + r.state; m.replaceChildren(icon(r.state === 'no' ? 'close' : r.state === 'fits' ? 'check' : 'alert')); b.setAttribute('aria-label', b.dataset.name + ': ' + t({ no: 'wa_no', tight: 'wa_tight', fits: 'wa_yes', unsure: 'su_unsure' }[r.state])); }
 function lines(w, i) { if (i < 0) return []; const o = w.list[i], need = needText(R, i), fresh = !Object.keys(o.set).length; return [h('p', { cls: 'wa-say' }, need || howText(R, i)), R.it.guess ? h('p', { cls: 'hint' }, t('wa_pieceGuess')) : need || !fresh ? null : h('p', { cls: 'hint wa-tip' }, t('wa_hint' + SHORT[o.kind]))].filter(Boolean); }
 
 const pic = (it, w, hh, A) => { const cv = h('canvas', { 'aria-hidden': 'true' }); cv.style.width = w + 'px'; cv.style.height = hh + 'px'; pictogram(cv, it.kind === 'box' ? { ...it, kind: 'other' } : it, w, hh, A.dark, S.room.style); return cv; };
@@ -116,7 +138,7 @@ function strip(A, w) {
   w.list.forEach((o, i) => { const cv = h('canvas', { 'aria-hidden': 'true' }); cv.style.width = '64px'; cv.style.height = '46px'; sign(cv, o, 64, 46, A.dark, S.room.style, S.room.floor); const b = h('button', { type: 'button', cls: 'tile', 'data-i': String(i), 'data-name': t('wa_' + o.kind), on: { click: () => { sel = i; more = false; A.draw(); if (show) show.play(); } } }, cv, h('span', null, t('wa_s' + SHORT[o.kind]))); L.push(b); });
   L.push(h('button', { type: 'button', cls: 'tile wa-plus', on: { click: () => adding(A) } }, icon('plus'), h('span', null, t('wa_add')))); return h('div', { cls: 'strip wa-road' }, L);
 }
-function box(A, w, i, k) { const o = w.list[i], [lo, hi] = SIZES[o.kind][k], b = tapeBox({ id: 'wa-' + k, label: label(o, k), value: o[k], min: lo, max: hi, steps: true, on(v) { o[k] = v; if (!o.set[k]) { o.set[k] = 1; const l = document.querySelector('label[for="wa-' + k + '"]'); if (l) l.textContent = label(o, k); } saveSoon(); soon(A); }, end() { save(); live(A); }, wrong(small) { say(t(small ? 'least' : 'most', { cm: small ? lo : hi })); } }).el; if (!o.set[k] && !o.room) b.querySelector('label').append(h('small', null, ' ' + t('wa_usual'))); return b; }
+function box(A, w, i, k) { const o = w.list[i], [lo, hi] = SIZES[o.kind][k], b = tapeBox({ id: 'wa-' + k, label: label(o, k), value: o[k], min: lo, max: hi, steps: true, on(v) { o[k] = v; o.sure = { ...(o.sure || {}), [k]: stamp(v, 'typed', Number.isFinite(o.off) ? { e: o.off } : {}) }; if (!o.set[k]) { o.set[k] = 1; const l = document.querySelector('label[for="wa-' + k + '"]'); if (l) l.textContent = label(o, k); } saveSoon(); soon(A); }, end() { save(); live(A); }, wrong(small) { say(t(small ? 'least' : 'most', { cm: small ? lo : hi })); } }).el; if (!o.set[k] && !o.room) b.querySelector('label').append(h('small', null, ' ' + t('wa_usual'))); return b; }
 function drop(A, w, i) { const o = w.list[i]; w.list.splice(i, 1); sel = null; save(); A.draw(); say(t('wa_removed', { A: t('wa_' + o.kind) }), [t('wa_putBack'), () => { w.list.splice(i, 0, o); sel = i; save(); A.draw(); }], 7000); }
 
 export default {
@@ -125,8 +147,8 @@ export default {
     mount(A); const w = road(); R = solve(chosen(w), w); const i = current(w), o = w.list[i]; add(el, strip(A, w));
     if (o) {
       const move = d => () => { const j = i + d; [w.list[i], w.list[j]] = [w.list[j], w.list[i]]; sel = j; save(); A.draw(); }; add(el, h('div', { cls: 'who wa-who' }, h('b', { cls: 'wa-name' }, t('wa_' + o.kind)), i > 0 ? btn(t('wa_earlier'), move(-1), 'ic', 'back') : null, i < w.list.length - 1 ? btn(t('wa_later'), move(1), 'ic wa-flip', 'back') : null, btn(t('wa_remove'), () => drop(A, w, i), 'ic', 'bin')));
-      if (o.kind === 'lift') add(el, h('div', { cls: 'row wa-pick' }, LIFTS.map(([n, a, d, q]) => btn(String(n), () => { Object.assign(o, { w: a, d, dw: q, set: { w: 1, d: 1, dw: 1 } }); save(); A.draw(); }, 'soft' + (o.w === a && o.d === d && o.dw === q ? ' on' : ''))), h('span', { cls: 'wa-unit' }, t('wa_persons', { n: '' }).trim()))); if (o.kind === 'turn') add(el, h('div', { cls: 'row wa-pick' }, [[false, 'wa_quarter'], [true, 'wa_half']].map(([v, k]) => { const b = btn(t(k), () => { o.back = v; save(); A.draw(); }, 'soft' + (!!o.back === v ? ' on' : '')); b.setAttribute('aria-pressed', !!o.back === v); return b; })));
-      add(el, h('div', { cls: 'pair' }, MAIN[o.kind].concat(more ? MORE[o.kind] || [] : []).map(k => box(A, w, i, k)))); if (MORE[o.kind]) add(el, h('div', { cls: 'links wa-links' }, btn(t(more ? 'wa_lessNums' : 'wa_moreNums'), () => { more = !more; A.draw(); }, 'text')));
+      if (o.kind === 'lift') add(el, h('div', { cls: 'row wa-pick' }, LIFTS.map(([n, a, d, q]) => btn(String(n), () => { Object.assign(o, { w: a, d, dw: q, set: { w: 1, d: 1, dw: 1 }, sure: {} }); save(); A.draw(); }, 'soft' + (o.w === a && o.d === d && o.dw === q ? ' on' : ''))), h('span', { cls: 'wa-unit' }, t('wa_persons', { n: '' }).trim()))); if (o.kind === 'turn') add(el, h('div', { cls: 'row wa-pick' }, [[false, 'wa_quarter'], [true, 'wa_half']].map(([v, k]) => { const b = btn(t(k), () => { o.back = v; save(); A.draw(); }, 'soft' + (!!o.back === v ? ' on' : '')); b.setAttribute('aria-pressed', !!o.back === v); return b; })));
+      add(el, h('div', { cls: 'pair' }, MAIN[o.kind].concat(more ? MORE[o.kind] || [] : []).map(k => box(A, w, i, k)), more ? tapeBox({ id: 'wa-off', label: t('su_plusminus'), value: Number.isFinite(o.off) ? o.off : 0.4, min: 0, max: 30, steps: true, on(v) { o.off = v; o.sure = Object.fromEntries(Object.keys(SIZES[o.kind]).filter(k => o.set[k]).map(k => [k, stamp(o[k], 'typed', { e: v })])); saveSoon(); soon(A); }, end() { save(); live(A); } }).el : null)); if (o) add(el, h('div', { cls: 'links wa-links' }, btn(t(more ? 'wa_lessNums' : 'wa_moreNums'), () => { more = !more; A.draw(); }, 'text')));
       add(el, h('div', { id: 'wa-how' }));
     }
     add(el, h('p',{cls:'hint'},t('limitations')), btn(t('cartons') + (R.packed ? ' (' + R.loads.length + ')' : ''), () => editCartons(A,w,R.it), 'soft carton-edit'));
@@ -147,7 +169,7 @@ function pieces(A) {
 function adding(A) { const w = road(); sheet(t('wa_addTitle'), [h('p', { cls: 'hint' }, t('wa_addHint')), h('div', { cls: 'tiles wa-adds' }, KINDS.map(k => { const o = usual(k), cv = h('canvas', { 'aria-hidden': 'true' }); cv.style.width = '132px'; cv.style.height = '96px'; sign(cv, o, 132, 96, A.dark, S.room.style, S.room.floor); return h('button', { type: 'button', cls: 'tile', on: { click: () => { const at = w.list.length && w.list[w.list.length - 1].room ? w.list.length - 1 : w.list.length; w.list.splice(at, 0, { ...o, set: {} }); sel = at; more = false; save(); shut(true); A.draw(); } } }, cv, h('span', null, t('wa_' + k))); }))]); }
 export function helps(A) {
   const w = road(), it = chosen(w), now = solve(it, w), legs = legsOf(it), wins = S.room.openings.filter(o => o.kind === 'window' || o.kind === 'balcony').sort((a, b) => b.w * b.h - a.w * a.h), has = w.list.some(o => o.kind === 'door' || o.kind === 'side'), again = () => { save(); const y = document.querySelector('.sb').scrollTop; helps(A); document.querySelector('.sb').scrollTop = y; A.draw(); };
-  const row = (k, how) => { const on = !!w.off[k], r = solve(it, w, { ...w.off, [k]: true }), plain = solve(it, w, { ...w.off, [k]: false }), b = h('button', { type: 'button', cls: 'wa-row ' + r.state, 'aria-pressed': on, on: { click: () => { w.off = { ...w.off, [k]: !on }; again(); } } }, h('span', { cls: 'wa-tick' }, on ? icon('check') : null), h('span', { cls: 'wa-tx' }, h('b', null, t('wa_h_' + k)), h('small', null, how)), h('em', null, t(plain.state === 'fits' ? 'wa_then_was' : 'wa_then_' + r.state))); return b; };
+  const row = (k, how) => { const on = !!w.off[k], r = solve(it, w, { ...w.off, [k]: true }), plain = solve(it, w, { ...w.off, [k]: false }), b = h('button', { type: 'button', cls: 'wa-row ' + r.state, 'aria-pressed': on, on: { click: () => { w.off = { ...w.off, [k]: !on }; again(); } } }, h('span', { cls: 'wa-tick' }, on ? icon('check') : null), h('span', { cls: 'wa-tx' }, h('b', null, t('wa_h_' + k)), h('small', null, how)), h('em', null, t(plain.state === 'fits' || plain.each ? 'wa_then_was' : 'wa_then_' + (r.each ? 'fits' : r.state === 'unsure' ? 'tight' : r.state)))); return b; };
   const L = [!now.packed && legs > 0 ? row('legs', t(TABLES.includes(it.kind) ? 'wa_h_legsTable' : 'wa_h_legsHow', { n: TABLES.includes(it.kind) ? 6 : legs })) : null, !now.packed && w.air > 1 ? row('pack', t('wa_h_packHow', { n: w.air })) : null, has ? row('leaf', t('wa_h_leafHow')) : null];
   if (!now.packed && wins.length) { const q = wins[0], s = [it.w, it.d, it.h - (w.off.legs ? legs : 0)], r = pass({ kind: 'door', w: q.w, h: q.h }, s, 5); L.push(h('div', { cls: 'wa-row flat ' + r.state }, h('span', { cls: 'wa-tick' }, icon('window')), h('span', { cls: 'wa-tx' }, h('b', null, t(q.kind === 'window' ? 'wa_h_win' : 'wa_h_balcony')), h('small', null, t(r.state === 'no' ? 'wa_h_winNo' : 'wa_h_winHow', { s: round(q.w) + ' × ' + round(q.h) }))))); }
   if (LOOSE.includes(it.kind)) L.push(h('div', { cls: 'wa-row flat' }, h('span', { cls: 'wa-tick' }, icon('cube')), h('span', { cls: 'wa-tx' }, h('b', null, t('wa_h_loose')), h('small', null, t('wa_h_looseHow')))));

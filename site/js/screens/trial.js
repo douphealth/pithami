@@ -35,7 +35,9 @@ export function tools(A) {
       ['paint-flooring','st_materials'],['floor-plan','st_trace'],['photo-estimate','photoGuide'],['room-scan','st_scan']
     ].map(([slug,label])=>h('a',{href:'/'+lang()+'/'+slug+'/'},t(label)))));
   sheet(t('moreTools'), [
+    btn(tr('Scan my room','Σκανάρισε το δωμάτιό μου'), () => A.go('capture'), 'soft q-full','camera'),
     btn(tr('Detailed room plan','Αναλυτική κάτοψη'), () => A.go('size'), 'soft q-full','plan'),
+    btn(tr('Compare products','Σύγκρινε προϊόντα'), () => A.go('compare'), 'soft q-full','bag'),
     roads(A,['scan']), guides, more
   ]);
 }
@@ -50,6 +52,7 @@ function describe(m) {
     m.diagonal ? tr('Only fits diagonally','Χωράει μόνο διαγώνια') :
     tr('Doesn’t fit','Δεν χωράει'), free.join(' · ')];
   const label = m.state === 'tight' ? tr('Tight fit','Οριακά') :
+    !trial.entered ? tr('Fits in the example','Χωράει στο παράδειγμα') : !trial.custom ? tr('Fits, if yours is this size','Χωράει, αν το δικό σου είναι τόσο') :
     m.height == null ? tr('Fits on the floor','Χωράει στο δάπεδο') : tr('Fits these dimensions','Χωράει σε αυτές τις διαστάσεις');
   return [label, tr('Space left','Περισσεύουν')+' '+size(m.across)+tr(' across',' σε πλάτος')+
     ' · '+size(m.depth)+tr(' in depth',' σε βάθος')+(m.height == null ? '' : ' · '+size(m.height)+tr(' above',' σε ύψος'))];
@@ -188,7 +191,8 @@ export function startTrial(A, el) {
   const limit=h('p',{cls:'q-limit'});
   const main=btn('',()=>trial.custom ? plan(A) : change(),'main','ruler');
   main.id='b-fit';
-  add(el,presets,h('div',{cls:'q-dims'},space,item), check, main, limit);
+  const scan=btn(tr('Scan my room','Σκανάρισε το δωμάτιό μου'),()=>A.go('capture'),'soft','camera'); scan.id='b-capture';
+  add(el,presets,h('div',{cls:'q-dims'},space,item), check, main, scan, limit);
 
   let v, gesture, frame=0;
   const draw=()=>{ frame=0; v=paintTrial(cv,trial,size,A.dark); };

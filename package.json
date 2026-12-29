@@ -4,12 +4,14 @@
   "type": "module",
   "scripts": {
     "stamp": "node test/stamp.mjs",
-    "test": "node test/stamp.mjs --check && node test/reliability.mjs && node test/quick-fit.mjs && node test/tape-check.mjs && node test/tv-size.mjs && node test/tv-find.mjs && node test/corner-sure.mjs",
+    "test": "node test/stamp.mjs --check && node test/reliability.mjs && node test/quick-fit.mjs && node test/tape-check.mjs && node test/tv-size.mjs && node test/tv-find.mjs && node test/corner-sure.mjs && node test/sure.mjs && node test/roomplan.mjs && node test/till.mjs",
     "test:quick": "node test/quick-fit-browser.cjs",
     "test:browser": "node test/reliability-browser.cjs",
     "test:routes": "node test/routes-browser.cjs",
     "test:upgrade:v9": "node test/upgrade-production.cjs --v9",
-    "test:upgrade": "node test/upgrade-production.cjs"
+    "test:upgrade": "node test/upgrade-production.cjs",
+    "test:new": "node test/new-browser.cjs",
+    "test:upgrade:live": "node test/upgrade-production.cjs --live"
   },
   "devDependencies": {
     "playwright": "^1.55.1"

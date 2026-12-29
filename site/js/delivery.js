@@ -1,4 +1,5 @@
 import { pass, SIZES } from './path.js';
+import { wayM, certain, RANK } from './sure.js';
 
 export function linkDoor(o, room) {
   o.set ||= {};
@@ -8,7 +9,10 @@ export function linkDoor(o, room) {
 }
 export const isEntered = (o,room) => Object.keys(SIZES[o.kind]).every(k =>
   o.set?.[k] || (o.room && !room.guess?.door && room.openings.some(q => q.id === o.room && q[k] === o[k] && q.confirmed)));
-const ranks = {fits:0, tight:1, no:2};
+const ranks = RANK;
+/* what each length of an obstacle leaves in doubt, and the check that takes it into account */
+export const doubts = (o,room) => Object.fromEntries(Object.keys(SIZES[o.kind]).map(k => [k,wayM(o,k,room)]));
+export const sure = (test,room,box) => (o,s,air) => certain(test,o,s,air,doubts(o.of || o,room),typeof box === 'function' ? box(s) : box);
 export const worse = (a,b) => !b || ranks[a.state] > ranks[b.state] || a.state === b.state && a.air < b.air;
 export const validBox = s => Array.isArray(s) && s.length === 3 && s.every(v => Number.isFinite(v) && v >= 1 && v <= 2000);
 export const cartonKey = it => it.id || (it.own ? 'own' : 'example');

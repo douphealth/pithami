@@ -190,3 +190,13 @@
   .fit-start #q-result { padding-block:6px; }
   .fit-start #q-result p, .fit-start .q-limit { font-size:.76rem; }
 }
+
+.fit-start #b-capture { width: 100%; min-height: 46px; border-radius: 14px; font: 650 .95rem/1.2 var(--txt); background: var(--soft); color: var(--ink); gap: 10px; }
+/* on a low screen the two ways in share one line, and the note about what was not checked stays in view */
+@media (max-height: 700px) {
+  #app.fit-start #scr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #app.fit-start #scr > * { grid-column: 1 / -1; }
+  #app.fit-start #scr > #b-fit, #app.fit-start #scr > #b-capture { grid-column: auto; padding-inline: 8px; font-size: .88rem; line-height: 1.15; min-height: 48px; gap: 6px; }
+  #app.fit-start #scr > :is(#b-fit, #b-capture) .ico { width: 19px; height: 19px; flex: none; }
+}
+@media (max-height: 700px) and (max-width: 359px) { #app.fit-start #scr > :is(#b-fit, #b-capture) .ico { display: none; } #app.fit-start #scr > .q-limit { font-size: .7rem; line-height: 1.25; } }

@@ -3,13 +3,14 @@ import { S, mark, unmark, save, meta } from '../store.js';
 import { t, one, readSize, metres } from '../words.js';
 import { area, bounds } from '../geom.js';
 import { setSize } from '../fit.js';
+import { noteWalls, confirmRoom, stamp } from '../sure.js';
 import { $, h, btn, tapeBox, say } from '../dom.js';
 import { unit, setUnit, squareFeet } from '../units.js';
 import { kept, units } from '../start-kit.js';
 
 const USUAL = [[300, 300], [400, 350], [500, 400]]; let L, D, base = null, A, quick = null; const boxes = {};
 const dims = () => { const b = bounds(S.room.poly); return [b[2] - b[0], b[3] - b[1]]; }, settled = () => S.room.items.length || !S.room.guess.door, ft = () => unit() === 'ft';
-function set(w, d, guess = false) { const r = setSize(base || S.room, w, d); r.guess = { ...r.guess, size: guess || !!r.guess.size, verified:false }; meta().mine = 1; if ($('#ceiling-edit input[type=checkbox]')) $('#ceiling-edit input[type=checkbox]').checked = false; A.use(r); A.changed(true); live(); }
+function set(w, d, guess = false) { const r = setSize(base || S.room, w, d); r.sure = noteWalls(S.room, r, guess ? 'guess' : 'typed'); r.guess = { ...r.guess, size: guess || !!r.guess.size, verified:false }; meta().mine = 1; if ($('#ceiling-edit input[type=checkbox]')) $('#ceiling-edit input[type=checkbox]').checked = false; A.use(r); A.changed(true); live(); }
 function live() { const [w, d] = dims(); L.set(w); D.set(d); head(); if (quick) for (const b of quick.children) { const on = +b.dataset.w === Math.round(w) && +b.dataset.d === Math.round(d) && S.room.poly.length === 4; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
 function head() { const g = S.room.guess.size, a = area(S.room.poly), n = ft() ? squareFeet(a) : one(a / 1e4), [w, d] = dims(); A.head({ word: t('h_size'), sub: S.room.poly.length !== 4 ? t('s_shape') : ft() ? t(g ? 'st_ftHow' : 'st_areaFt', { n }) : g && w === 420 && d === 340 ? t('s_example') : t(g ? 's_area_about' : settled() ? 's_area' : 's_areaGuest', { n }) }); }
 /* one undo step for a whole number, not for every digit */
@@ -32,10 +33,10 @@ export default {
     if (quick) quick.remove(); quick = h('div', { cls: 'st-row st-usual st-sizes', role: 'group', 'aria-label': t('st_sizes') }, USUAL.map(([w, d]) => { const b = btn(metres(w).replace(/0$/, '') + ' × ' + metres(d).replace(/0$/, ''), () => { if (document.activeElement) document.activeElement.blur(); start(); set(w, d, true); end(); }, 'soft'); b.dataset.w = w; b.dataset.d = d; b.setAttribute('aria-label', t('st_usualSize', { a: metres(w), b: metres(d) })); return b; })); $('#size .pair').after(quick);
     $('#ceiling-edit')?.remove();
     const ceiling = tapeBox({ id:'room-h', label:t('ceiling'), value:S.room.h, min:150, max:900, steps:true,
-      start, on(v) { S.room.h = v; S.room.guess.height = false; S.room.guess.verified = false; meta().mine = 1; check.checked = false; A.changed(true); live(); }, end });
+      start, on(v) { S.room.h = v; S.room.sure = { ...(S.room.sure || {}), h: stamp(v, 'typed') }; S.room.guess.height = false; S.room.guess.verified = false; meta().mine = 1; check.checked = false; A.changed(true); live(); }, end });
     const check = h('input', {type:'checkbox', checked:!!S.room.guess.verified && !S.room.guess.size && S.room.guess.height === false && !S.room.guess.photo,
       on:{change(e) { mark(); const estimated = !e.target.checked;
-        S.room.guess = {...S.room.guess,size:estimated,height:estimated,photo:false,verified:!estimated}; unmark(); A.changed(); live(); }}});
+        S.room.guess = {...S.room.guess,size:estimated,height:estimated,photo:false,verified:!estimated}; if (estimated) delete S.room.sure; else S.room.sure = confirmRoom(S.room); unmark(); A.changed(); live(); }}});
     quick.after(h('div',{id:'ceiling-edit'},ceiling.el,h('label',null,check,' ',t('confirmRoom'))));
     const other = ft() ? 'm' : 'ft', u = btn(t(other === 'ft' ? 'st_ft' : 'st_m'), () => change(other), 'soft'); u.id = 'b-unit'; u.setAttribute('aria-label', t(other === 'ft' ? 'st_toFt' : 'st_toM')); $('#over').append(u); live();
   },

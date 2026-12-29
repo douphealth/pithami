@@ -1,7 +1,7 @@
 /* The page's side of the engine. Every question goes to a worker; if the browser refuses workers, the same code runs here in small bites.
    A newer question of the same kind replaces the older one: the older promise then gives null, which means "forget it".
    If the worker fails at a question, the page tries once itself; if that fails too, the promise is rejected. */
-const run = { fit: null, check: null, layouts: null }, next = { fit: null, check: null, layouts: null }; let page = typeof Worker === 'undefined', serial = 0; const lanes = {};
+const run = { fit: null, check: null, layouts: null, reach: null }, next = { fit: null, check: null, layouts: null, reach: null }; let page = typeof Worker === 'undefined', serial = 0; const lanes = {};
 const clean = v => JSON.parse(JSON.stringify(v));
 
 function lane(name) { // layouts has its own worker, so a long search never holds up an answer
@@ -18,6 +18,8 @@ function ask(name, ...args) {
 }
 export const fit = (room, item) => ask('fit', room, item);
 export const check = room => ask('check', room);
+/* → true: a way was found, false: none, null: the question does not apply */
+export const reach = (room, item) => ask('reach', room, item);
 export const layouts = room => ask('layouts', room);
 /* start the worker before the first question, when the page has nothing else to do */
 export const warm = () => { if (!page) try { lane('fit'); } catch { page = true; } };

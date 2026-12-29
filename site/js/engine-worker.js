@@ -1,10 +1,11 @@
 /* The worker's side of the engine. Also imported by the page itself when a browser refuses workers. */
 import { fitNow, checkNow } from './core.js';
 import { search } from './layouts.js';
+import { reach } from './move-in.js';
 const rest = () => new Promise(r => setTimeout(r));
 /* go(): still wanted? The search stops between two bites as soon as it is not. */
 export async function answer(name, args, go) {
-  if (name === 'fit') return fitNow(...args); if (name === 'check') return checkNow(...args);
+  if (name === 'fit') return fitNow(...args); if (name === 'check') return checkNow(...args); if (name === 'reach') return reach(...args);
   let t = performance.now(), x; for (x of search(...args)) if (!x && performance.now() - t > 25) { await rest(); if (!go()) return null; t = performance.now(); } return x ? x.done : [];
 }
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {

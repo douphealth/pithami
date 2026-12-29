@@ -17,6 +17,7 @@ const W = {
   openingOnly: ['Άνοιγμα {w} × {h} εκ. · {s} με περιθώριο 3 εκ. ανά πλευρά', 'Opening {w} × {h} cm · {s} with 3 cm per side'],
   openingFit: ['περνάει', 'passes'],
   openingTight: ['χωράει μόνο με μικρότερο περιθώριο', 'needs less clearance'],
+  openingBlocked: ['Άνοιγμα {w} × {h} εκ. · δεν περνάει ούτε χωρίς περιθώριο', 'Opening {w} × {h} cm · blocked even at zero clearance'],
   openingNo: ['δεν περνάει ούτε χωρίς περιθώριο', 'blocked even at zero clearance'],
   limitations: ['Κάθε εμπόδιο ελέγχεται χωριστά. Η στροφή ή η αλλαγή θέσης ανάμεσά τους μπορεί να μη γίνεται.', 'Obstacles are tested separately. Turns and changes of orientation between them may be impossible.'],
   limit: ['Περιοριστικό σημείο', 'Limiting obstacle'],

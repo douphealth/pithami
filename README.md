@@ -3,16 +3,35 @@
 Check whether a piece of furniture fits a room. Try an example immediately, enter real dimensions, and continue in the 2D planner. Available in Greek and English with offline use after the shell is cached. Photos stay on the device.
 
 - Live: https://pithami.pages.dev (Cloudflare Pages project `pithami`, direct upload; this repository is not connected to it, so a push does not change the live site)
-- **Rollback**. The pre-change release is Pithami 9, commit `a83fe45d78c2fa1642f2520bdf6eae01c57a496e`, version `pithami2-4e7cf68319`. In Cloudflare Pages, select production deployment `76f96342` and roll back. Revert the corresponding GitHub merge separately. Keep users' local storage intact.
+- **Rollback**. The release before version 10 is commit `08ae1d5b1bf47a87d696d300cbc07b537a7e113c`, version `pithami2-0c29d32b3f`. In Cloudflare Pages, select production deployment `f96ed163` and roll back. Revert the corresponding GitHub commit separately. Keep users' local storage intact: version 10 only adds fields to a saved room, and the older release ignores them.
 - `site/`: the whole app, no build step. Publish this folder as it is, with its own `_headers`
 - `test/`: the tests and the stamp tool
 - `lab/`: the measuring bench, for work on the algorithm only
+- `functions/`: the payment and counting endpoints for Cloudflare Pages. **Switched off**: `site/js/site.js` has `pay: false, count: false`, and without the settings of `docs/PAYMENTS.md` the server answers that it is closed
+- `native/`: source of an iPhone companion for LiDAR scans. **Not built and not tested**, see `native/README.md`
+- `docs/`: how to open payments (`PAYMENTS.md`) and counting (`COUNTING.md`)
 
 ## The first check
 
 `/en/#quick` and `/el/#quick` open the trial directly, including for returning users. The default sofa and room are examples. A trial stays in memory. Continue in 2D creates a room without inferred openings and keeps prior rooms. Tap or drag to place, turn by 90°, or use the arrow keys for 1 cm adjustments. Shift moves 5 cm. The 3D view is a preview.
 
 The quick check uses a rectangular empty floor. It reports total space left in each direction and checks height only when both heights are supplied. Under 3 cm of total clearance on any checked axis is flagged as tight. Check access, doors, assembly and walking space separately. Other tools and guides are under Tools.
+
+## How sure a measurement is
+
+Every length keeps its value, its limits, where it came from (tape, typed, photo, camera, scan, usual size), when it was taken and whether somebody checked it (`js/sure.js`). These travel with the room when it is saved, shared or exported. The answer is one of four: it fits within the measured limits, it is tight, it does not fit, or there is not enough to tell. A gap that depends on an unmeasured length is never green. The app then asks for the one length that would change the answer.
+
+- A ceiling nobody measured never makes a tight piece green. If the piece is taller than that ceiling, the answer stays "too tall", marked as an estimate.
+- While a saved room is being worked out the screen says so. It no longer shows a green answer first.
+- Passing every doorway is not the same as passing the whole way. The turns, landings and lifting space have to be confirmed by the person.
+
+## Scan my room
+
+`#capture` picks the best way for the device. In a browser that is the guided camera or photo way, which needs one known length at the end. No browser can read the LiDAR sensor, and the page says so. It opens a scan file (Apple RoomPlan JSON), and walls the scan did not see are named instead of filled in. Margins for scanned lengths (3, 6 or 12 cm) are chosen by this app and are not Apple's.
+
+## Comparison and report
+
+`#compare` puts real products into the room: sizes, cartons, source page and the day it was read are in `js/products.js`. Only facts are kept, no pictures or texts of the maker, no prices and no stock. The report (`js/report.js`) is made on the device and lists every piece and every obstacle.
 
 ## Experimental photo estimates
 
@@ -38,7 +57,8 @@ Use Node 22.12 or newer.
 
 ```sh
 node test/stamp.mjs     # writes the version and the file hashes into sw.js and the three first pages
-npm test                # checks the stamp, room fit, openings, delivery, share links and the static pages
+npm test                # checks the stamp, room fit, limits, openings, delivery, share links, scan files, payments with a pretend Stripe and the static pages
+npm run test:new        # version 10 in a real Chrome: waiting state, four answers, scan, comparison, report, offline, keyboard
 node test/serve.mjs     # http://127.0.0.1:8886
 ```
 
@@ -46,8 +66,9 @@ Without the stamp, phones keep the old version. The page texts are edited in `si
 
 - Browser tests: `test/*-app.mjs`. Each says at its top how it is started; they need Chrome, and some need tools whose place is given with `CDP` or `PUPPETEER`.
 - `test/pi9-look.mjs` walks through both measurements in a real Chrome, `test/pi9-offline.mjs` does both without internet.
-- Install test dependencies with `npm ci`. Set `CHROME` to a Chrome executable or use Playwright's installed Chromium. Run `npm run test:quick`, `npm run test:routes`, `npm run test:browser` and `npm run test:upgrade:v9`. The latter reads the pinned commit from Git or its extracted site directory via `PITHAMI_BASE`. The earlier `test:upgrade` still targets deployment `ff9640a9`.
+- Install test dependencies with `npm ci`. Set `CHROME` to a Chrome executable or use Playwright's installed Chromium. Run `npm run test:quick`, `npm run test:routes`, `npm run test:browser`, `npm run test:upgrade:live` (from version `pithami2-0c29d32b3f`) and `npm run test:upgrade:v9`. The latter reads the pinned commit from Git or its extracted site directory via `PITHAMI_BASE`. The earlier `test:upgrade` still targets deployment `ff9640a9`.
 - `test/big-pack.mjs` makes the 27 parts from the published net.
+- Checked on 29 December against the live version, each with its own server: some checks of `app` (19), `start-app` (9), `page-app` (2), `got-app`, `move-home` and `way-app` (1 each) fail in the same places on both. Most look for buttons that the current first page no longer has. `snap-app` needs photos that are not in this repository, so it says nothing about either version. In `move-home` the check `one room` also reports files that were still loading when it left the page. The delivery checks in `way-app` were changed on purpose: a door or lift nobody measured now gives a question, not an answer.
 - Known on 28 December: some checks in `page-app`, `look-app`, `start-app` and `app` fail on parts of the screens that version 9 did not change. The same checks of `page-app`, `look-app` and `start-app` fail in version 8.
 
 ## Way back
@@ -56,12 +77,17 @@ Every earlier version stays in Cloudflare Pages: open the deployment and choose 
 
 | Version | Deployment | Stamp |
 |---|---|---|
-| 9, live | `76f96342` | `pithami2-4e7cf68319` |
+| 9 with the quick check, live before 10 | `f96ed163` | `pithami2-0c29d32b3f` |
+| 9 | `76f96342` | `pithami2-4e7cf68319` |
 | 8 | `7660b002` | `pithami2-bb1a9272f3` |
 | 27 December, room fit and delivery | `0f601d53` | `pithami2-2d6d6cee34` |
 | 7 | `ff9640a9` | `pithami2-20ebfdf683` |
 
 `test/production-ff9640a9.json` lists the files of version 7. Do not clear browser storage: rooms, the first nets (`brain-pithami-1`) and the large net (`big-pithami-1`) live there, apart from the app itself.
+
+## Not tested
+
+No real iPhone, Android phone or measured room was used for version 10. Payments were tested only against a pretend Stripe, not in Stripe's test mode. The iPhone companion needs a Mac to build.
 
 ## What results mean
 

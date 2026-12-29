@@ -6,6 +6,7 @@ import { S, nameOf } from './store.js';
 import { walls, onWall, bounds, corners, area } from './geom.js';
 import { parts, flat, KINDS } from './catalog.js';
 import { fit } from './engine.js';
+import { spot, hardest, RANK } from './sure.js';
 import { blocked } from './fit.js';
 import { palette, scene, piece, tape, outline, placed, order, tuck, roundPath, FLOORS, NUM, T } from './draw.js';
 import { t, thing, metres, one } from './words.js';
@@ -29,9 +30,10 @@ export function smaller(list, s, air, by, top = 420) {
 }
 /* one piece: the largest width that fits in the room at this depth, and the largest that comes in from the street */
 export async function facts(it) {
-  const room = S.room, w = road(), key = JSON.stringify([room.poly, room.h, room.guess, room.openings, room.items, it.id, w]); if (memo.has(key)) return memo.get(key); let F = null; for (let i = 0; i < 4 && !F; i++) F = await fit(room, it); const R = flat(it) ? null : solve(it, w), top = 420, S0 = [it.w, it.d, it.h], dims = S0.map(v => round(v)); const least = R && R.state === 'tight' ? max(0, R.all[R.at].air - 0.05) : R ? R.air : 0; let by = R && !R.packed && R.list.length ? largest(R.list, R.s, 0, least, top) : top, cut = null; if (R && !R.packed && R.state === 'no') { const c = smaller(R.list, R.s, R.air, by); if (c) { cut = { i: c.i, was: dims[c.i], at: R.list[R.at] }; dims[c.i] = floor(c.v + S0[c.i] - R.s[c.i]); by = c.by; } }
+  const room = S.room, w = road(), key = JSON.stringify([room.poly, room.h, room.guess, room.openings, room.items, it.id, w]); if (memo.has(key)) return memo.get(key); let F = null; for (let i = 0; i < 4 && !F; i++) F = await fit(room, it); const R = flat(it) ? null : solve(it, w), top = 420, S0 = [it.w, it.d, it.h], dims = S0.map(v => round(v)); const at = R && R.at >= 0 ? R.all[R.at] : null, least = at && at.exact === 'tight' ? max(0, at.air - 0.05) : R ? R.air : 0; let by = R && !R.packed && R.list.length ? largest(R.hard, R.s, 0, least, top) : top, cut = null; /* also while a length on the way is only assumed: the size to look for is the one that passes the way as it stands */ if (R && !R.packed && at && (at.exact || at.state) === 'no') { const c = smaller(R.hard, R.s, R.air, by); if (c) { cut = { i: c.i, was: dims[c.i], at: R.list[R.at] }; dims[c.i] = floor(c.v + S0[c.i] - R.s[c.i]); by = c.by; } }
   const L = F && F.largest && F.largest.w ? floor(F.largest.w) : 0, stands = !blocked(room, it).length;
-  const r = { it, room: max(L, stands ? floor(it.w) : 0), stands, state: F ? F.state : 'none', way: R, wayMax: by >= top ? null : floor(by), place: F && F.place, max: 0, dims, cut }; r.max = r.wayMax === null ? r.room : min(r.room, r.wayMax); r.capped = r.room >= KINDS[it.kind].w[1] - 1; if (memo.size > 60) memo.clear(); memo.set(key, r); return r;
+  /* the room's own answer with the doubt of its sizes */ const doubt = hardest(spot(room, it)), said = F ? F.state : 'none', state = doubt && said !== 'no' && said !== 'none' && doubt.state !== 'no' && RANK[doubt.state] > RANK[said] ? doubt.state : said;
+  const r = { it, room: max(L, stands ? floor(it.w) : 0), stands, state, way: R, wayMax: by >= top ? null : floor(by), place: F && F.place, max: 0, dims, cut }; r.max = r.wayMax === null ? r.room : min(r.room, r.wayMax); r.capped = r.room >= KINDS[it.kind].w[1] - 1; if (memo.size > 60) memo.clear(); memo.set(key, r); return r;
 }
 
 /* ---------- drawings ---------- */
@@ -78,13 +80,17 @@ export function reportRows(list) {
   }
   for (const [i,f] of list.entries()) {
     const r = f.way, it = f.it;
-    const state = f.state === 'no' ? 'a_no' : f.state === 'tight' ? 'a_tight' : f.state === 'fits' ? 'a_fits' : 'a_wait';
+    const state = f.state === 'no' ? 'a_no' : f.state === 'tight' ? 'a_tight' : f.state === 'fits' ? 'a_fits' : f.state === 'unsure' ? 'su_unsure' : 'a_wait';
     rows.push([(i+1) + '. ' + thing(it.kind) + ' · ' + [it.w,it.d,it.h].join(' × ') + ' · ' + sizeStatus(room,it) + ' · ' + t('roomFit') + ' · ' + (ceilingText(room,it) || t(state)), f.state === 'no']);
     if (!r) continue;
     rows.push([limitText(r) + ' · ' + t(r.estimate?'estimated':'entered') + ' · ' + t('wa_air') + ' ' + r.air, r.at >= 0]);
     if (r.packed) r.loads.forEach((load,j) => rows.push([t('carton') + ' ' + (j+1) + ' · ' + load.s.join(' × ') + ' · ' + deliveryState(load.state) + (load.at>=0 ? ' (#'+(load.at+1)+')' : ''), j === r.all[r.at]?.box]));
   }
   return rows;
+}
+function parted(g, s, size, weight, width) {
+  g.font = `${weight} ${size}px ${NUM}`; if (g.measureText(s).width * 0.66 <= width) return [s];
+  const out = ['']; for (const w of s.split(' ')) { const next = out[out.length-1] ? out[out.length-1] + ' ' + w : w; if (g.measureText(next).width * 0.66 > width && out[out.length-1]) out.push(w); else out[out.length-1] = next; } return out;
 }
 export function pocket(list, done, sz) {
   const out = [], route = road().list;
@@ -93,12 +99,14 @@ export function pocket(list, done, sz) {
   const rows = reportRows(list);
   let page, y;
   for (const [label,hot] of rows) {
-    if (!page || y > page.h-16) {
+    if (!page || y > page.h-24) {
       page = blank(sz); out.push(page.cv); y = 18;
       say(page.c,t('delivery')+' · '+t('cm'),12*MM,y*MM,6*MM,'#14302D',750,(page.w-24)*MM); y += 13;
     }
-    say(page.c,label,12*MM,y*MM,4.1*MM,hot?'#A52B11':'#14302D',hot?750:520,(page.w-24)*MM);
-    y += 8.5;
+    for (const part of parted(page.c,label,4.1*MM,hot?750:520,(page.w-24)*MM)) {
+      say(page.c,part,12*MM,y*MM,4.1*MM,hot?'#A52B11':'#14302D',hot?750:520,(page.w-24)*MM);
+      y += 8.5;
+    }
   }
   out.forEach((cv,i) => say(cv.getContext('2d'), roomLabel(S.room)+' · '+(i+1)+' / '+out.length,8*MM,cv.height-3*MM,3.5*MM,'#14302D',700,cv.width-16*MM));
   return out;

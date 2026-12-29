@@ -31,7 +31,7 @@ const sideways = poly => { const b = bounds(poly); return b[2] - b[0] > b[3] - b
 /* free centimetres around a piece the way the sheet shows them: left, right, up, down */
 export const around = (room, id) => { const G = gaps(room, id) || {}; return (sideways(room.poly) ? ['n', 's', 'e', 'w'] : ['w', 'e', 'n', 's']).map(q => G[q] && G[q].cm < 400 ? cm(G[q].cm) : null); };
 /* page 1: the plan */
-function plan(room, sz) {
+export function plan(room, sz) {
   const r = { ...room, floor: 'oak', style: room.style || 'shutter' }, p = blank(sz), c = p.c, b = bounds(r.poly), ws = walls(r.poly), w = b[2] - b[0] + 2 * T, d = b[3] - b[1] + 2 * T, side = sideways(r.poly), a = side ? d : w, l = side ? w : d, aw = p.w - 54, al = p.h - 88, n = [20, 25, 30, 40, 50, 75, 100, 150, 200].find(k => a * 10 / k <= aw && l * 10 / k <= al) || 200, s = 10 / n * MM, tn = side ? -PI / 2 : 0;
   text(c, nameOf(room), 12, 17, 8, 700, p.w - 24); text(c, t('p_scale', { n }) + ' · ' + (r.guess && r.guess.size ? '~' : '') + t('wa_p_area', { a: one(area(r.poly) / 1e4), p: metres(perimeter(r.poly)) }), 12, 24.5, 4.6, 600, p.w - 24);
   c.save(); c.translate(p.cv.width / 2 + 2 * MM, (31 + (p.h - 31 - 26) / 2) * MM); if (side) c.rotate(tn); const x0 = -(b[0] + b[2]) / 2 * s, y0 = -(b[1] + b[3]) / 2 * s, P = q => [q[0] * s + x0, q[1] * s + y0], light = { ...r, items: [] }; scene(c, light, { s, x: x0, y: y0 }, { plain: true, soft: false });

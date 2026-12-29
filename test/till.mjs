@@ -1,0 +1,61 @@
+/* The till against a made-up Stripe on this computer and a real SQLite: never open by accident, never paid by anything but a signed message, never twice.
+   This is not Stripe's own test mode; that run is still to be done with the owner's test key (docs/PAYMENTS.md). */
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { offer, checkout, webhook, order, delivered, open, signed, forget, asked, NEED } from '../functions/_lib/shop.js';
+import { event } from '../functions/_lib/count.js';
+import { NAMES } from '../site/js/track.js';
+import { SITE } from '../site/js/site.js';
+
+assert.deepEqual(SITE, { pay: false, count: false }); // both switches are off in what is published
+/* the part of D1 that is used */
+const base = new DatabaseSync(':memory:'); base.exec(fs.readFileSync(new URL('../functions/schema.sql', import.meta.url), 'utf8'));
+let broken = null; const DB = { prepare: sql => { const s = base.prepare(sql), bound = v => ({ first: async () => s.get(...v) || null, run: async () => { if (broken && broken.test(sql)) throw new Error('disk'); return { meta: { changes: Number(s.run(...v).changes) } }; } }); return { ...bound([]), bind: (...v) => bound(v) }; } };
+const seen = [], told = []; let priceNow = { id: 'price_1', active: true, type: 'one_time', unit_amount: 1900, currency: 'eur' }, down = false;
+const fake = http.createServer((q, r) => { let b = ''; q.on('data', d => b += d).on('end', () => { const u = new URL(q.url, 'http://x'), out = (o, s = 200) => r.writeHead(s, { 'Content-Type': 'application/json' }).end(JSON.stringify(o)); if (u.pathname === '/mp/collect' || u.pathname.startsWith('/open_api/')) { told.push([u.pathname, JSON.parse(b), q.headers]); return out({}); } seen.push([q.method, u.pathname, new URLSearchParams(b), q.headers]); if (down) return out({ error: { code: 'api_down' } }, 500); if (u.pathname === '/v1/prices/price_1') return out(priceNow); if (u.pathname === '/v1/checkout/sessions') return out({ id: 'cs_' + seen.length, url: 'https://checkout.stripe.com/c/pay/' + seen.length }); out({ error: { code: 'nothing' } }, 404); }); });
+await new Promise(r => fake.listen(0, '127.0.0.1', r)); const at = 'http://127.0.0.1:' + fake.address().port, SECRET = 'whsec_fixture';
+const env = { DB, STRIPE_API: at, STRIPE_SECRET_KEY: 'sk_test_fixture', STRIPE_WEBHOOK_SECRET: SECRET, STRIPE_PRICE_ID: 'price_1', SELLER_NAME: 'Fixture', SELLER_CONTACT: 'fixture@example.com', REFUND_DAYS: '14', TERMS_EL: 'α', TERMS_EN: 'a', PRIVACY_EL: 'β', PRIVACY_EN: 'b' }, J = async r => ({ s: r.status, ...(await r.json()) });
+
+/* closed until everything is there; a live key needs its own yes */
+for (const k of [...NEED, 'DB']) assert.deepEqual(await offer({ ...env, [k]: undefined }), { enabled: false }, k); assert.equal(open({ ...env, STRIPE_SECRET_KEY: 'sk_live_x' }), false); assert.equal(open({ ...env, STRIPE_SECRET_KEY: 'sk_live_x', SALES_LIVE: 'yes' }), true);
+assert.equal((await J(await checkout({ ...env, SELLER_NAME: '' }, 'https://p.test', {}))).s, 503); assert.equal(seen.length, 0);
+{ const o = await offer(env); assert.deepEqual([o.enabled, o.amount, o.currency, o.refundDays], [true, 1900, 'eur', 14]); assert(!JSON.stringify(o).includes('sk_') && !JSON.stringify(o).includes('whsec')); } for (const bad of [{ active: false }, { type: 'recurring' }, { unit_amount: null }]) { forget(); const was = priceNow; priceNow = { ...was, ...bad }; assert.equal((await offer(env)).enabled, false); priceNow = was; } forget(); down = true; assert.equal((await offer(env)).enabled, false); down = false;
+
+/* what the page sends about money is ignored */
+const buy = async (extra = {}) => { const n = seen.length, q = await J(await checkout(env, 'https://p.test', { lang: 'el', price: 'price_9', amount: 1, currency: 'usd', ...extra })), s = seen.slice(n).find(v => v[1].endsWith('sessions')), row = base.prepare('SELECT * FROM orders ORDER BY created DESC, rowid DESC').get(); return { ...q, body: s[2], head: s[3], row }; };
+const A = await buy(); assert.equal(A.url.startsWith('https://checkout.stripe.com/'), true); assert.match(A.code, /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/); assert.equal(A.body.get('line_items[0][price]'), 'price_1'); assert.equal(A.body.get('mode'), 'payment'); assert.equal(A.body.get('success_url'), 'https://p.test/el/?pay=back#compare'); assert(!A.body.get('success_url').includes(A.code)); assert.equal(A.head['idempotency-key'], A.row.ref); assert.equal(A.row.amount, 1900); assert(!JSON.stringify(A.row).includes(A.code), 'the code itself is not kept'); assert(A.body.get('payment_intent_data[description]').includes(A.code));
+
+const sign = (text, t = Math.floor(Date.now() / 1000), key = SECRET) => `t=${t},v1=${crypto.createHmac('sha256', key).update(t + '.' + text).digest('hex')}`; let n = 0;
+const ev = (type, object, o = {}) => JSON.stringify({ id: o.id || 'evt_' + (++n), type, livemode: !!o.live, data: { object } }), done = (q, o = {}) => ({ id: q.row.session, client_reference_id: q.row.ref, payment_status: 'paid', amount_total: 1900, currency: 'eur', payment_intent: 'pi_' + q.row.ref.slice(0, 6), ...o }), send = async (text, head = sign(text), e = env) => { const jobs = [], r = await J(await webhook(e, text, head, p => jobs.push(p))); await Promise.all(jobs); return r; }, is = async q => (await J(await order(env, { code: q.code }))).state;
+/* coming back from the page, a wrong or an old signature, an unpaid message: nothing opens */
+assert.equal(await is(A), 'pending'); { const t = ev('checkout.session.completed', done(A)); assert.equal((await send(t, sign(t, undefined, 'whsec_other'))).s, 400); assert.equal((await send(t, sign(t, Math.floor(Date.now() / 1000) - 900))).s, 400); assert.equal((await send(t, '')).s, 400); assert.equal((await send(t + ' ', sign(t))).s, 400); } assert.equal(await signed('x', 't=abc,v1=00', SECRET), false);
+await send(ev('checkout.session.completed', done(A, { payment_status: 'unpaid' }))); assert.equal(await is(A), 'pending');
+/* another amount, another currency, another session, the other mode */
+for (const bad of [{ amount_total: 1 }, { currency: 'usd' }, { id: 'cs_other' }]) await send(ev('checkout.session.completed', done(A, bad))); await send(ev('checkout.session.completed', done(A), { live: true })); assert.equal(await is(A), 'pending');
+/* paid: once, however often it is told. If the last write fails, the repeat finishes the work */
+const paid = ev('checkout.session.completed', done(A), { id: 'evt_paid' }); broken = /INTO events/; await assert.rejects(send(paid)); broken = null; assert.equal(await is(A), 'paid'); const when = base.prepare('SELECT paid FROM orders WHERE ref = ?').get(A.row.ref).paid; assert.equal((await send(paid)).s, 200); assert.equal((await send(paid)).again, true); await send(ev('checkout.session.async_payment_succeeded', done(A))); assert.equal(base.prepare('SELECT paid FROM orders WHERE ref = ?').get(A.row.ref).paid, when);
+await send(ev('checkout.session.expired', { id: A.row.session })); assert.equal(await is(A), 'paid', 'a late message does not take a payment back');
+/* delivered once; the code in small letters is the same code */
+assert.equal((await J(await delivered(env, { code: A.code.toLowerCase() }))).first, true); assert.equal((await J(await delivered(env, { code: A.code }))).first, false); for (const c of ['', 'AAAA-BBBB-CCCC', "x' OR 1=1", null, 5]) assert.equal((await J(await order(env, { code: c }))).state, 'none');
+/* part of the money back changes nothing, all of it closes the report, and a repeated "paid" does not open it again */
+await send(ev('charge.refunded', { refunded: false, payment_intent: done(A).payment_intent })); assert.equal(await is(A), 'paid'); const back = ev('charge.refunded', { refunded: true, payment_intent: done(A).payment_intent }); await send(back); await send(back); assert.equal(await is(A), 'refunded'); await send(ev('checkout.session.completed', done(A))); assert.equal(await is(A), 'refunded');
+/* the bank says no; the person leaves; the bank says yes after all */
+const B = await buy(); assert.notEqual(B.code, A.code); assert.equal((await J(await delivered(env, { code: B.code }))).first, false); await send(ev('checkout.session.async_payment_failed', { id: B.row.session })); assert.equal(await is(B), 'failed'); await send(ev('checkout.session.async_payment_succeeded', done(B))); assert.equal(await is(B), 'paid');
+/* the refund arrives before the payment */
+const C = await buy(); await send(ev('charge.refunded', { refunded: true, payment_intent: done(C).payment_intent })); assert.equal(await is(C), 'pending'); await send(ev('checkout.session.completed', done(C))); assert.equal(await is(C), 'refunded');
+/* a dispute closes it as well */
+const D = await buy(); await send(ev('checkout.session.completed', done(D))); await send(ev('charge.dispute.created', { payment_intent: done(D).payment_intent })); assert.equal(await is(D), 'refunded');
+assert.equal(told.length, 0, 'nobody said yes, nothing is counted');
+
+/* counting: only after a yes, only the known names, only what is listed; a purchase only from the bank and with one number */
+const who = { id: 'ab'.repeat(12), utm: { utm_source: 'tiktok', utm_content: 'sofa<01>', room: '312x268', ttclid: 'E.C.P.x' } }, on = { ...env, GA4_ID: 'G-X', GA4_SECRET: 's', GA4_API: at, TIKTOK_PIXEL: 'PX', TIKTOK_TOKEN: 'tk', TIKTOK_API: at };
+assert.equal(await event(on, { name: 'landing', event: 'cd'.repeat(12), ...who }), false); for (const name of ['purchase', 'refund', 'photo', '__proto__']) assert.equal(await event(on, { consent: true, name, event: 'cd'.repeat(12), ...who }), false); assert.equal(told.length, 0);
+for (const name of NAMES) assert.equal(await event(on, { consent: true, name, event: 'cd'.repeat(12), ...who, photo: 'data:', width: 312 }), true); const text = JSON.stringify(told); assert(!/312|268|data:|photo/.test(text)); assert.equal(told.filter(q => q[0] === '/mp/collect').length, NAMES.length); assert.equal(told.find(q => q[0] === '/mp/collect')[1].events[0].params.content, 'sofa01'); assert(!told.some(q => q[0].startsWith('/open_api') && q[1].data[0].event === 'CompletePayment'));
+told.length = 0; assert.equal(await event(env, { consent: true, name: 'landing', event: 'cd'.repeat(12), ...who }), true); assert.equal(told.length, 0, 'no settings, nothing leaves');
+{ const n0 = seen.length, q = await J(await checkout(on, 'https://p.test', { lang: 'en', count: who })), row = base.prepare('SELECT * FROM orders WHERE session = ?').get('cs_' + (seen.length)); assert(seen.length > n0); assert(!seen[seen.length - 1][2].toString().includes('tiktok')); const E = { code: q.code, row }, p = ev('checkout.session.completed', done(E)); await send(p, sign(p), on); await send(p, sign(p), on); const p2 = ev('checkout.session.async_payment_succeeded', done(E)); await send(p2, sign(p2), on); const g = told.filter(v => v[0] === '/mp/collect' && v[1].events[0].name === 'purchase'), k = told.filter(v => v[0].startsWith('/open_api')); assert.equal(g.length, 1); assert.deepEqual([g[0][1].events[0].params.transaction_id, g[0][1].events[0].params.value, g[0][1].events[0].params.currency], [row.ref, 19, 'EUR']); assert.equal(k.length, 1); assert.deepEqual([k[0][1].data[0].event, k[0][1].data[0].event_id], ['CompletePayment', row.ref]); const f = ev('charge.refunded', { refunded: true, payment_intent: done(E).payment_intent }); await send(f, sign(f), on); await send(f, sign(f), on); assert.equal(told.filter(v => v[0] === '/mp/collect' && v[1].events[0].name === 'refund').length, 1); }
+/* another site may not ask */
+{ const R = (o, b) => new Request('https://p.test/api/order', { method: 'POST', headers: o ? { Origin: o } : {}, body: b }); assert.equal(await asked(R('https://evil.test', '{}')), null); assert.deepEqual(await asked(R('https://p.test', '{"a":1}')), { a: 1 }); assert.equal(await asked(R('https://p.test', '[1]')), null); assert.equal(await asked(R('https://p.test', '"' + 'x'.repeat(5000) + '"')), null); }
+fake.close(); console.log('PASS till: closed by default, signed messages only, once each, refunds, late and repeated messages, counting only after a yes');

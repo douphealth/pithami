@@ -7,25 +7,26 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 const {execFileSync}=require('node:child_process');
 const {chromium}=require('playwright');
-const v9=process.argv.includes('--v9');
+// --live: the release of 28 December, commit 08ae1d5, which version 10 follows.
+const live=process.argv.includes('--live'), v9=live || process.argv.includes('--v9');
 const root=path.join(__dirname,'..');
 const read=f=>fs.readFileSync(path.join(root,'site',f),'utf8');
 const candidate=read('sw.js').match(/const V = '([^']+)'/)[1];
 const shellCount=(read('sw.js').match(/: 'sha256-/g)||[]).length;
 const bytes=new Map();
 // Pin the old worker first. Its manifest authenticates the complete v9 offline shell.
-const backup=v9?'a83fe45d78c2fa1642f2520bdf6eae01c57a496e':require('./production-ff9640a9.json').backup;
+const backup=live?'08ae1d5b1bf47a87d696d300cbc07b537a7e113c':v9?'a83fe45d78c2fa1642f2520bdf6eae01c57a496e':require('./production-ff9640a9.json').backup;
 const fromBase=f=>process.env.PITHAMI_BASE ? fs.readFileSync(path.join(process.env.PITHAMI_BASE,f)) :
   execFileSync('git',['show',backup+':site/'+f],{cwd:root,maxBuffer:16000000});
 function v9Inventory(){
   const worker=fromBase('sw.js');
-  const hash='0ec1394b7551915f89b2cb2492e05ed868432148ae19d3df9f2b64aac29cadd1';
+  const hash=live?'ee181d35d347602d35a26dcb7f297c6f402ac30588fe0145e2190eabd9d0e265':'0ec1394b7551915f89b2cb2492e05ed868432148ae19d3df9f2b64aac29cadd1';
   assert.equal(crypto.createHash('sha256').update(worker).digest('hex'),hash);
   const sha256={'sw.js':hash};
   for(const [,f,d] of worker.toString().matchAll(/'([^']+)': 'sha256-([^']+)'/g)){
     sha256[f]=Buffer.from(d,'base64').toString('hex');
   }
-  return {version:'pithami2-4e7cf68319',offlineAssets:206,sha256};
+  return live?{version:'pithami2-0c29d32b3f',offlineAssets:214,sha256}:{version:'pithami2-4e7cf68319',offlineAssets:206,sha256};
 }
 const source=v9?v9Inventory():require('./production-ff9640a9.json');
 for(const [f,digest] of Object.entries(source.sha256)){
@@ -33,7 +34,7 @@ for(const [f,digest] of Object.entries(source.sha256)){
   assert.equal(crypto.createHash('sha256').update(body).digest('hex'),digest,f);
   bytes.set('/'+f.replace(/(^|\/)index\.html$/,'$1'),body);
 }
-assert.equal(bytes.size,v9?207:197);
+assert.equal(bytes.size,live?215:v9?207:197);
 const types={js:'text/javascript',css:'text/css',svg:'image/svg+xml',webmanifest:'application/manifest+json',png:'image/png',jpg:'image/jpeg'};
 async function test(){
   const {serve,headersFor}=await import('./serve.mjs');

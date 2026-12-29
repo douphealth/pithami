@@ -196,4 +196,6 @@ export default {
   past: () => ({ back: [], fwd: [] }), step() { },
   on: { grab() { }, pick() { }, open() { }, wall() { }, live() { }, drop() { }, slide() { }, place() { }, gap() { } }
 };
+/* the drawing of somebody turning in a room, for screens/capture.js */
+export function art(app, stage, u) { A = app; scene(stage, u); }
 export const looking = () => ({ live, work, busy, why, lens: glass }); // for the tests

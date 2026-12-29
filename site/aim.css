@@ -37,3 +37,9 @@
 [data-screen="aim"] :is(#plan, #b-more, #b-undo, #b-redo, #b-whole, #b-3d) { display: none; } [data-screen="aim"] #scr { display: grid; gap: 8px; }
 .am-hint { font-size: 1rem; line-height: 1.35; color: var(--quiet); } .am-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.6rem, 100%), 1fr)); gap: 8px; } .am-ways .b { min-height: 52px; } a.b { text-decoration: none; } @media (orientation: landscape) and (max-height: 560px) { .am-ways { grid-template-columns: repeat(auto-fit, minmax(7.2rem, 1fr)); } .am-hint { font-size: .92rem; line-height: 1.25; } }
 .am-code .st-over { display: grid; place-content: center; justify-items: center; gap: 8px; padding: 8px; } .am-code canvas.qr { display: block; width: auto; height: auto; max-width: min(70vw, 300px); max-height: calc(100% - 34px); image-rendering: pixelated; border-radius: 6px; } .am-code .st-over { grid-template-rows: minmax(0, auto) auto; height: 100%; } .am-code p { font: 600 1.05rem/1.2 var(--num); }
+/* how to put the phone on the floor */
+.am-put { position: absolute; left: 50%; top: calc((100% + var(--top, 120px) - var(--bar, 130px)) / 2); width: min(150px, 28vh); height: min(150px, 28vh); transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 2px 8px rgba(0,0,0,.35)); }
+.am-put .sheet { fill: #F4FAF7; } .am-put .tape { fill: #FFCE1F; } .am-put .ticks { fill: none; stroke: #16130A; stroke-width: 2; } .am-put .ph rect { fill: #17332F; } .am-put .ph .glass { fill: #CBE5DC; } .am-put .tap { fill: #FFCE1F; stroke: #16130A; stroke-width: 2; }
+.am-put .ph { animation: am-put 2.6s ease-in-out infinite; } @keyframes am-put { 0%, 12% { transform: translateY(-30px); } 42%, 100% { transform: none; } }
+@media (orientation: landscape) and (max-height: 560px) { .am-put { left: 40%; top: 68%; width: min(130px, 36vh); height: min(130px, 36vh); } }
+@media (prefers-reduced-motion: reduce) { .am-put .ph { animation: none; } }

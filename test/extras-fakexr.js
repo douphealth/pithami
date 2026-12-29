@@ -17,7 +17,7 @@ class Session extends EventTarget {
   frame() {
     const c = { ...X.cam }, a = X.axes(c), T = rigid(a.r, a.u, a.b, [c.x, c.y, c.z]); return {
       getViewerPose: () => (X.away ? null : { transform: T, views: [{ projectionMatrix: persp(X.fov, innerWidth / innerHeight, 0.05, 40), transform: T }] }),
-      getHitTestResults: () => { const d = a.b.map(v => -v), hit = (y, r) => { const k = (y - c.y) / d[1], p = [c.x + d[0] * k, y, c.z + d[2] * k]; return k > 0 && k < 8 && (!r || (p[0] > r.x[0] && p[0] < r.x[1] && p[2] > r.z[0] && p[2] < r.z[1])) ? { k, p } : null; }, h = [X.table && hit(X.table.y, X.table), hit(X.floor)].filter(Boolean).sort((p, q) => p.k - q.k)[0]; if (!h) return []; h.p[1] += (Math.random() - 0.5) * 2 * X.noise; return [{ getPose: () => ({ transform: rigid([1, 0, 0], [0, 1, 0], [0, 0, 1], h.p) }) }]; },
+      getHitTestResults: () => { if (X.blank) return []; /* a floor without any pattern */ const d = a.b.map(v => -v), hit = (y, r) => { const k = (y - c.y) / d[1], p = [c.x + d[0] * k, y, c.z + d[2] * k]; return k > 0 && k < 8 && (!r || (p[0] > r.x[0] && p[0] < r.x[1] && p[2] > r.z[0] && p[2] < r.z[1])) ? { k, p } : null; }, h = [X.table && hit(X.table.y, X.table), hit(X.floor)].filter(Boolean).sort((p, q) => p.k - q.k)[0]; if (!h) return []; h.p[1] += (Math.random() - 0.5) * 2 * X.noise; return [{ getPose: () => ({ transform: rigid([1, 0, 0], [0, 1, 0], [0, 0, 1], h.p) }) }]; },
       createAnchor: async t => { X.log.push('anchor'); return { anchorSpace: t.position, delete() {} }; }, getPose: s => ({ transform: { position: s } })
     };
   }

@@ -35,7 +35,7 @@ async function code() { // the address for the phone
 /* ---------- the page ---------- */
 const type = () => btn(t('am_type'), () => A.go('size'), 'soft'), photo = kind => btn(t('am_takePhoto'), () => A.go('snap'), kind, 'camera');
 /* straight in the tap: nothing may be awaited before M.measure */
-function go(D) { const run = M.measure(D); run.then(r => { if (r.why === 'done') { why = ''; A.got(r.draft); return; } if (r.why !== 'closed') { why = r.why; way = D.way; if (!D.n && !D.closed) M.forget(); } if (S.screen === 'aim') draw(); }); }
+function go(D) { const run = M.measure(D); run.then(r => { if (r.why === 'done') { why = ''; A.got(r.draft); return; } if (r.why === 'other') { M.forget(); go(M.fresh('aim')); return; } /* the real room could not be made out here */ if (r.why !== 'closed') { why = r.why; way = D.way; if (!D.n && !D.closed) M.forget(); } if (S.screen === 'aim') draw(); }); }
 const begin = () => { why = ''; M.forget(); go(M.fresh(can.ar ? 'ar' : 'aim')); };
 /* an Android phone whose browser cannot see how deep the room is (Samsung Internet and others): Chrome on the same phone can. The address opens Chrome; without Chrome this page comes back */
 const inChrome = () => h('a', { cls: 'b main', href: `intent://${location.host}/#aim#Intent;scheme=${location.protocol.slice(0, -1)};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.origin + '/?here=1#aim')};end` }, h('span', null, t('am_chrome')));

@@ -25,6 +25,16 @@ Every length keeps its value, its limits, where it came from (tape, typed, photo
 - While a saved room is being worked out the screen says so. It no longer shows a green answer first.
 - Passing every doorway is not the same as passing the whole way. The turns, landings and lifting space have to be confirmed by the person.
 
+## How the phone finds the floor
+
+Every way of measuring in the real room starts from the height of the floor (`js/ground.js`). Until version `pithami2-f951643bcc` only a surface that the phone had made out by its pattern was accepted. A plain floor in a dim, furnished room gives none, and the only way on was "Close". Now there are three ways, and always a way on:
+
+1. **A surface the phone found**, looked for along three lines instead of one.
+2. **The depth of the picture**, where the browser gives it. Level places are gathered in squares of 15 cm; the lowest layer that is wide enough is the floor. On 141 furnished rooms (SUN RGB-D) one single look was enough in 59 % of them, half within 0.8 cm and nine of ten within about 2 cm of the same floor in exact depth. The app looks many times.
+3. **The phone itself.** After six seconds the person can stand the phone upright on the floor and tap "It touches". Taps in the air or in motion are refused.
+
+If the phone does not know its place at all, "Measure without it" opens the way that needs no real room. The doubt of each way (1, 3 and 1.6 cm) goes into the margins that are shown. Tests: `test/aim-app.mjs full deep blind full2`, `test/ar-full.mjs`, `test/scan-floor.mjs`, `lab/floor-depth.mjs`. They use a made-up phone, not a real one.
+
 ## Scan my room
 
 `#capture` picks the best way for the device. In a browser that is the guided camera or photo way, which needs one known length at the end. No browser can read the LiDAR sensor, and the page says so. It opens a scan file (Apple RoomPlan JSON), and walls the scan did not see are named instead of filled in. Margins for scanned lengths (3, 6 or 12 cm) are chosen by this app and are not Apple's.
@@ -77,6 +87,7 @@ Every earlier version stays in Cloudflare Pages: open the deployment and choose 
 
 | Version | Deployment | Stamp |
 |---|---|---|
+| 10 before the new search for the floor | `a542dec6` | `pithami2-f951643bcc` |
 | 9 with the quick check, live before 10 | `f96ed163` | `pithami2-0c29d32b3f` |
 | 9 | `76f96342` | `pithami2-4e7cf68319` |
 | 8 | `7660b002` | `pithami2-bb1a9272f3` |
@@ -87,7 +98,7 @@ Every earlier version stays in Cloudflare Pages: open the deployment and choose 
 
 ## Not tested
 
-No real iPhone, Android phone or measured room was used for version 10. Payments were tested only against a pretend Stripe, not in Stripe's test mode. The iPhone companion needs a Mac to build.
+No real iPhone, Android phone or measured room was used by the author for version 10 or for the new search for the floor. Payments were tested only against a pretend Stripe, not in Stripe's test mode. The iPhone companion needs a Mac to build.
 
 ## What results mean
 

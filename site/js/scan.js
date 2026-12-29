@@ -15,7 +15,7 @@
        turned (radians since the start, clockwise plus), lab, W, H, dep, dw, dh, pic: Promise<Blob> (JPEG, 480 long), w, h, t }
    Nothing is kept on the phone and nothing is sent: the pictures live in memory until the room is there. */
 import { lookOf, wrap } from './aim-geo.js';
-import { Floor } from './ar.js';
+import { Ground } from './ground.js';
 import { h } from './dom.js';
 
 const RAD = Math.PI / 180, TAU = 2 * Math.PI, hyp = Math.hypot, clock = () => performance.now(), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -102,14 +102,14 @@ class Hold {
 /* ---------- the phone knows the real room (WebXR with the camera's pictures: Chrome on Android) ---------- */
 const VS = 'attribute vec2 a;uniform vec4 m;varying vec2 q;void main(){q=vec2(a.x*.5+.5,.5-a.y*.5)+m.xy;gl_Position=vec4(a,0.,1.);}', FS = 'precision mediump float;uniform sampler2D s;varying vec2 q;void main(){gl_FragColor=vec4(texture2D(s,q).rgb,1.);}';
 class Real {
-  constructor(root, o = {}) { this.root = root; this.o = o; this.way = 'ar'; this.T = new Trail(); this.floor = new Floor(); this.Y = null; this.lost = 0; this.V = null; }
+  constructor(root, o = {}) { this.root = root; this.o = o; this.way = 'ar'; this.T = new Trail(); this.floor = new Ground(); this.Y = null; this.lost = 0; this.V = null; }
   start() {
-    let ask; try { ask = navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local', 'hit-test', 'dom-overlay', 'camera-access'], optionalFeatures: ['plane-detection', 'anchors', 'local-floor', ...(this.o.depth ? ['depth-sensing'] : [])], domOverlay: { root: this.root }, ...(this.o.depth ? { depthSensing: { usagePreference: ['cpu-optimized'], dataFormatPreference: ['luminance-alpha', 'float32', 'unsigned-short'] } } : {}) }); } catch (e) { ask = Promise.reject(e); }
+    let ask; try { ask = navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local', 'hit-test', 'dom-overlay', 'camera-access'], optionalFeatures: ['plane-detection', 'anchors', 'local-floor', 'depth-sensing'], domOverlay: { root: this.root }, depthSensing: { usagePreference: ['cpu-optimized'], dataFormatPreference: ['luminance-alpha', 'float32', 'unsigned-short'] } }); } catch (e) { ask = Promise.reject(e); }
     return ask.then(async s => {
       if (this.over) { s.end(); return; } this.xr = s; s.addEventListener('end', () => { if (!this.over && this.gone) this.gone('closed'); });
       const cv = sheet(4, 4), gl = this.gl = cv.getContext('webgl2', { xrCompatible: true, alpha: true, antialias: false }) || cv.getContext('webgl', { xrCompatible: true, alpha: true, antialias: false }); if (!gl) throw fail('failed'); try { if (gl.makeXRCompatible) await gl.makeXRCompatible(); } catch { /* was asked for that way already */ }
       this.bind = new XRWebGLBinding(s, gl); this.build(gl); s.updateRenderState({ baseLayer: new XRWebGLLayer(s, gl, { alpha: true, antialias: false, depth: false }), depthNear: 0.05, depthFar: 40 });
-      this.ref = await s.requestReferenceSpace('local'); if (this.ref.addEventListener) this.ref.addEventListener('reset', () => { this.T.clear(); this.floor = new Floor(); this.Y = null; if (this.jumped) this.jumped(); });
+      this.ref = await s.requestReferenceSpace('local'); if (this.ref.addEventListener) this.ref.addEventListener('reset', () => { this.T.clear(); this.floor = new Ground(); this.Y = null; if (this.jumped) this.jumped(); });
       const eye = await s.requestReferenceSpace('viewer'), probe = async o => { try { return await s.requestHitTestSource(o); } catch { return null; } }; this.src = [await probe({ space: eye })]; if (typeof XRRay === 'function') this.src.push(await probe({ space: eye, offsetRay: new XRRay({ x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -0.75, z: -1, w: 0 }) })); // the second one looks at the floor while the phone looks at the ceiling
       s.requestAnimationFrame((n, f) => this.frame(n, f)); const t0 = clock(); let seen = 0; while (!this.V || !this.V.cam) { if (this.over) return; if (this.V && !seen) seen = clock(); if (seen ? clock() - seen > 2500 : clock() - t0 > 12000) throw fail('failed'); await new Promise(r => setTimeout(r, 50)); } // the room is seen but no pictures come: the other way does it
     }).catch(e => { throw fail(/NotAllowed|Security/.test(e && e.name) ? 'denied' : 'failed'); });
@@ -124,6 +124,8 @@ class Real {
     this.V = { fx: P[0] / 2, fy: P[5] / 2, ox: P[8] / 2, oy: P[9] / 2, w: cam ? cam.width : innerWidth, h: cam ? cam.height : innerHeight, cam: cam || (this.V && this.V.cam) }; this.T.push(at, realR(m), [m[12] * 100, -m[14] * 100, m[13] * 100]);
     for (const src of this.src) if (src) for (const q of f.getHitTestResults(src)) { const r = q.getPose(this.ref); const g = r && r.transform.matrix; if (g && g[5] > 0.94 && m[13] - g[13] > 0.25) { this.floor.add(g[13], now); if (this.felt) this.felt({ x: g[12], y: g[13], z: g[14], now }); } }
     if (f.detectedPlanes) for (const q of f.detectedPlanes) { if (q.orientation !== 'horizontal') continue; const s = f.getPose(q.planeSpace, this.ref); if (!s) continue; const b = q.polygon.reduce((o, c) => [Math.min(o[0], c.x), Math.max(o[1], c.x), Math.min(o[2], c.z), Math.max(o[3], c.z)], [9, -9, 9, -9]), y = s.transform.matrix[13]; if ((b[1] - b[0]) * (b[3] - b[2]) > 0.4 && m[13] - y > 0.25) this.floor.add(y, now); }
+    /* a plain floor, or one full of furniture, has no pattern that the phone could find: then the depth of the picture tells it */
+    this.floor.peak = Math.max(this.floor.peak, m[13]); const D = this.floor.depth(f, v, now), low = this.floor.y; if (D && this.felt && this.floor.how === 'depth') for (const [x, h1, z] of D) if (Math.abs(h1 - low) < 0.045) this.felt({ x, y: h1, z, now });
     const y = this.floor.y; if (y !== null && m[13] - y > 0.95 && (this.Y === null || Math.abs(this.Y - y) > 0.004)) { this.Y = y; if (this.grounded) this.grounded(); } // a table is not the floor: whoever stands holds the phone a metre above it
     if (this.each) this.each(f, v, m, now); if (this.want && cam) { const { done, dots } = this.want; this.want = null; let o = null; try { o = this.copy(cam, m, dots); if (o && this.taken) this.taken(o, f, v); } catch (e) { console.warn(e); } done(o); } if (this.tick) this.tick(this.look());
   }

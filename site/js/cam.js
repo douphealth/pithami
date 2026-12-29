@@ -13,7 +13,7 @@
          and from the real room: R, p (as in scan.js, cm), marks: [[u, v, cm above the floor]], ar: { depth: metres straight ahead (0: unknown), w, h } }
    Nothing is kept on the phone and nothing is sent. */
 import { Eye, Work, EYE, about, yawOfR, elOfR, rollOfR, realR } from './scan.js';
-import { Floor } from './ar.js';
+import { Floor } from './ground.js';
 
 export const MOST = 8;                      // photos
 const SMALL = 480 * 640, FULL = 13e6;       // dots of a picture for the nets, and of a photo

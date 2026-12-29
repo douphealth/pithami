@@ -5,7 +5,7 @@ export default {
   x3_above: ["Δες το από πάνω","See it from above"],
   ar_title: ["Στο δωμάτιό σου","In your room"],
   ar_look: ["Ψάχνω το πάτωμα. Κούνα το κινητό αργά πάνω του.","Looking for the floor. Move the phone slowly over it."],
-  ar_dark: ["Ακόμα ψάχνω. Βοηθάει το φως, και ένα χαλί ή πλακάκια.","Still looking. More light helps, and a rug or tiles."],
+  ar_dark: ["Δεν ξεχωρίζω το πάτωμα. Στήσε το κινητό όρθιο επάνω του και πάτα «Ακουμπάει».","I cannot make out the floor. Stand the phone upright on it and tap “It touches”."], ar_touch: ["Ακουμπάει","It touches"], ar_still: ["Κράτα το ακίνητο ένα δευτερόλεπτο και πάτα ξανά.","Hold it still for a second and tap again."], ar_lower: ["Πιο κάτω: η κάτω άκρη του κινητού πρέπει να ακουμπάει στο πάτωμα.","Lower: the bottom edge of the phone has to touch the floor."],
   ar_isfloor: ["Είναι ο κύκλος πάνω στο πάτωμα;","Is the circle on the floor?"],
   ar_table: ["Αυτό μοιάζει με τραπέζι. Δείξε το πάτωμα.","This looks like a table. Point at the floor."],
   ar_high: ["Βρήκα κάτι πιο χαμηλά. Αυτό πήρα για πάτωμα.","I found something lower. I now take that as the floor."],

@@ -6,6 +6,7 @@
 import { usdz, tapes } from './three/usdz.js';
 import { Painter, tapeCanvas } from './three/gl.js';
 import { mul, rayFrom, wording, el, css, clamp, RAD, TAPE, INK } from './three/base.js';
+import { Ground, request, probes } from './ground.js';
 
 const apple = () => { try { const a = document.createElement('a'), u = navigator.userAgent; return !!(a.relList && a.relList.supports && a.relList.supports('ar')) && !(window.webkit && window.webkit.messageHandlers && /iPhone|iPad|iPod/.test(u) && !/Safari\/|CriOS|EdgiOS|FxiOS|GSA|DuckDuckGo/.test(u)); } catch (e) { return false; } };
 /* a word that came later than the app's table */
@@ -22,29 +23,22 @@ function quick(it, room) { // Apple wants a link with rel="ar" holding exactly o
   const url = URL.createObjectURL(file(it, room)), a = el('a', 'x-hide', { rel: 'ar', href: url + '#allowsContentScaling=0', download: 'model.usdz' }); a.append(document.createElement('img')); document.body.append(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 60000);
 }
 
-/* ---- the floor: the lowest level surface that was seen often enough. A table is higher, so it never wins for long. ---- */
-export class Floor {
-  constructor() { this.s = []; }
-  add(y, t) { this.s.push([y, t]); if (this.s.length > 900) this.s.splice(0, 300); this.v = undefined; }
-  get y() { // metres, or null while unsure
-    if (this.v !== undefined) return this.v; const a = this.s.slice().sort((p, q) => p[0] - q[0]), need = Math.max(14, a.length * 0.05); this.v = null; for (let i = 0; i < a.length; i++) { let j = i; while (j < a.length && a[j][0] - a[i][0] < 0.05) j++; if (j - i < need) continue; const c = a.slice(i, j), t = c.map(q => q[1]); if (Math.max(...t) - Math.min(...t) < 350) continue; this.v = c[c.length >> 1][0]; break; } return this.v;
-  }
-}
-
 /* ---- Android ---- */
 function session(it, t, room) {
   /* no await up to requestSession */
   css(); const root = el('div', 'x-root ar', { role: 'dialog', 'aria-label': t('ar_title') }), say = el('p', 'ar-say', { role: 'status', 'aria-live': 'polite' }), bar = el('div', 'ar-bar'), out = el('button', 'x-btn ar-x', { type: 'button' }), main = el('button', 'x-btn main', { type: 'button' }), turn = el('button', 'x-btn', { type: 'button' }), redo = el('button', 'x-btn', { type: 'button' }); out.textContent = t('ar_out'); turn.textContent = t('ar_turn'); redo.textContent = t('ar_floor'); bar.append(main, turn, redo); root.append(say, out, bar); document.body.append(root);
-  let ask; try { ask = navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['hit-test', 'dom-overlay'], optionalFeatures: ['plane-detection', 'anchors'], domOverlay: { root } }); } catch (e) { ask = Promise.reject(e); }
+  let ask; try { ask = request({ requiredFeatures: ['hit-test', 'dom-overlay'], optionalFeatures: ['plane-detection', 'anchors'], domOverlay: { root } }); } catch (e) { ask = Promise.reject(e); }
   return new Promise(done => {
-    let xr = null, p = null, state = '', since = 0, floor = new Floor(), Y = null, spot = null, ring = null, me = { x: 0, z: 0, r: 0 }, VP = null, eye = null, lost = 0, note = 0, anchor = null, over = false, frameNow = null, ref = null, src = null; const list = tapes(it).map(q => ({ cm: q.cm, wide: q.wide, small: 1, P: [q.P[7], q.P[6], q.P[5], q.P[4]] }));
+    let xr = null, p = null, state = '', since = 0, floor = new Ground(), Y = null, quiet = 0, tried = false, finger = 0, spot = null, ring = null, me = { x: 0, z: 0, r: 0 }, VP = null, eye = null, lost = 0, note = 0, anchor = null, over = false, frameNow = null, ref = null, src = []; const list = tapes(it).map(q => ({ cm: q.cm, wide: q.wide, small: 1, P: [q.P[7], q.P[6], q.P[5], q.P[4]] }));
     const tell = k => { const s = t(k); if (say.textContent !== s) say.textContent = s; };
-    const go = s => { state = s; since = performance.now(); root.dataset.state = s; main.hidden = s === 'stand' || s === 'sorry'; turn.hidden = redo.hidden = s !== 'stand'; main.textContent = t(s === 'aim' ? 'ar_put' : 'ar_yes'); main.disabled = s === 'look'; if (s !== 'sorry') tell({ look: 'ar_look', ask: 'ar_isfloor', aim: 'ar_tap', stand: 'ar_drag' }[s]); };
+    const go = s => { state = s; since = performance.now(); root.dataset.state = s; main.hidden = s === 'stand' || s === 'sorry'; turn.hidden = redo.hidden = s !== 'stand'; main.textContent = t(s === 'aim' ? 'ar_put' : s === 'look' ? 'ar_touch' : 'ar_yes'); main.disabled = s === 'look'; quiet = 0; if (s !== 'sorry') tell({ look: 'ar_look', ask: 'ar_isfloor', aim: 'ar_tap', stand: 'ar_drag' }[s]); };
     const end = () => { if (over) return; over = true; removeEventListener('popstate', back); if (p) p.end(); root.remove(); done('closed'); }, close = () => { if (xr) xr.end().catch(end); else end(); }, back = () => close(); out.onclick = close; addEventListener('popstate', back);
     const face = () => { if (eye) me.r = Math.atan2(-(eye[0] - me.x), eye[2] - me.z) / RAD; }, stand = (x, z) => { me.x = x; me.z = z; face(); go('stand'); pin(); };
     /* let the phone hold the spot in the real room while it learns more about it */
     const pin = () => { if (anchor) { try { anchor.a.delete(); } catch (e) { /* already gone */ } anchor = null; } const at = { x: me.x, z: me.z }; if (frameNow && frameNow.createAnchor && typeof XRRigidTransform === 'function') try { frameNow.createAnchor(new XRRigidTransform({ x: me.x, y: Y, z: me.z }), ref).then(a => { if (over || at.x !== me.x || at.z !== me.z) a.delete(); else anchor = { a }; }, () => {}); } catch (e) { /* works without */ } };
-    main.onclick = () => { if (state === 'ask') { Y = floor.y; go('aim'); } else if (state === 'aim' && spot) stand(spot[0], spot[2]); }; turn.onclick = () => { me.r = Math.round(me.r + 45); }; redo.onclick = () => { floor = new Floor(); Y = null; anchor = null; go('look'); };
+    /* the phone stands on the floor: that needs no pattern and no light */
+    const touch = () => { const r = floor.touch(finger || performance.now(), tried); if (r === 'ok') { Y = floor.y; go('aim'); return; } if (r === 'high') tried = true; tell({ moved: 'ar_still', high: 'ar_lower', lost: 'ar_look' }[r]); quiet = performance.now() + 4000; };
+    main.onpointerdown = () => { finger = performance.now(); }; main.onclick = () => { if (state === 'look') touch(); else if (state === 'ask') { Y = floor.y; go('aim'); } else if (state === 'aim' && spot) stand(spot[0], spot[2]); }; turn.onclick = () => { me.r = Math.round(me.r + 45); }; redo.onclick = () => { floor = new Ground(); tried = false; Y = null; anchor = null; go('look'); };
 
     /* fingers: the piece follows one to one, because the finger's line meets the known floor */
     const P = new Map(); let grab = null, far = false, start = null, tw = 0; const xy = e => [e.clientX, e.clientY], onFloor = q => { if (!VP || Y === null) return null; const r = rayFrom(VP, q[0] / innerWidth * 2 - 1, 1 - q[1] / innerHeight * 2), k = (Y - r.o[1]) / r.d[1]; if (!(k > 0)) return null; const x = r.o[0] + r.d[0] * k, z = r.o[2] + r.d[2] * k; return Math.hypot(x - eye[0], z - eye[2]) < 9 ? [x, Y, z] : null; }, two = () => { const [a, b] = [...P.values()]; return Math.atan2(b[1] - a[1], b[0] - a[0]); };
@@ -54,10 +48,10 @@ function session(it, t, room) {
 
     const frame = (now, f) => {
       if (over) return; xr.requestAnimationFrame(frame); frameNow = f; const L = xr.renderState.baseLayer, pose = f.getViewerPose(ref), gl = p.gl; if (!pose) { if (++lost > 45 && state !== 'sorry') tell('ar_look'); return; } if (lost > 45) go(state); lost = 0;
-      eye = [pose.transform.position.x, pose.transform.position.y, pose.transform.position.z]; if (src) for (const h of f.getHitTestResults(src)) { const q = h.getPose(ref); if (q && q.transform.matrix[5] > 0.94 && eye[1] - q.transform.matrix[13] > 0.25) floor.add(q.transform.matrix[13], now); }
+      eye = [pose.transform.position.x, pose.transform.position.y, pose.transform.position.z]; floor.body(pose.transform.matrix, performance.now(), ((screen.orientation && screen.orientation.angle) ?? window.orientation) || 0); if (pose.views[0]) floor.depth(f, pose.views[0], now); for (const s of src) for (const h of f.getHitTestResults(s)) { const q = h.getPose(ref); if (q && q.transform.matrix[5] > 0.94 && eye[1] - q.transform.matrix[13] > 0.25) floor.add(q.transform.matrix[13], now); }
       if (f.detectedPlanes) for (const q of f.detectedPlanes) if (q.orientation === 'horizontal') { const s = f.getPose(q.planeSpace, ref), b = q.polygon.reduce((o, v) => [Math.min(o[0], v.x), Math.max(o[1], v.x), Math.min(o[2], v.z), Math.max(o[3], v.z)], [9, -9, 9, -9]); if (s && (b[1] - b[0]) * (b[3] - b[2]) > 0.4 && eye[1] - s.transform.matrix[13] > 0.25) floor.add(s.transform.matrix[13], now); }
       const best = floor.y, wait = performance.now() - since;
-      if (state === 'look') { if (best !== null) go('ask'); else if (wait > 9000) tell('ar_dark'); }
+      if (state === 'look') { if (best !== null) go('ask'); else if (wait > 6000 && performance.now() > quiet) { main.disabled = false; tell('ar_dark'); } }
       if (state === 'ask') { const low = eye[1] - best < 0.75; main.disabled = low && wait < 4000; tell(low ? 'ar_table' : 'ar_isfloor'); }
       if ((state === 'aim' || state === 'stand') && best !== null && best < Y - 0.08) { Y = best; tell('ar_high'); note = performance.now() + 3500; anchor = null; } // it was a table after all
       if (note && performance.now() > note) { note = 0; if (state === 'stand') tell('ar_about'); else if (state === 'aim') tell('ar_tap'); } else if (state === 'stand' && !note && wait > 7000) tell('ar_about');
@@ -73,7 +67,7 @@ function session(it, t, room) {
     };
     go('look'); ask.then(async s => {
       xr = s; if (over) { s.end(); return; } s.addEventListener('end', end); const cv = document.createElement('canvas'); p = new Painter(cv, { bare: true, plain: true, keep: true, context: { xrCompatible: true } }); try { if (p.gl.makeXRCompatible) await p.gl.makeXRCompatible(); } catch (e) { /* the context was already asked for that way */ } const m = Math.max(it.w, it.d) / 2 + 70; p.setRoom({ poly: [[-m, -m], [m, -m], [m, m], [-m, m]], h: 270, openings: [], items: [], style: room && room.style }); p.setItems([it], new Map([[it.id, { x: 0, y: 0, r: 0, k: 1, lift: 0 }]]));
-      s.updateRenderState({ baseLayer: new XRWebGLLayer(s, p.gl, { alpha: true, antialias: true }), depthNear: 0.05, depthFar: 40 }); ref = await s.requestReferenceSpace('local'); src = await s.requestHitTestSource({ space: await s.requestReferenceSpace('viewer') }); s.requestAnimationFrame(frame);
+      s.updateRenderState({ baseLayer: new XRWebGLLayer(s, p.gl, { alpha: true, antialias: true }), depthNear: 0.05, depthFar: 40 }); ref = await s.requestReferenceSpace('local'); const view = await s.requestReferenceSpace('viewer'); src = [await s.requestHitTestSource({ space: view }), ...await probes(s, view)]; s.requestAnimationFrame(frame);
     }).catch(e => { if (over) return; go('sorry'); tell(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'ar_denied' : 'ar_failed'); if (xr) { const s = xr; xr = null; s.removeEventListener('end', end); s.end().catch(() => {}); } });
   });
 }

@@ -35,6 +35,23 @@ Every way of measuring in the real room starts from the height of the floor (`js
 
 If the phone does not know its place at all, "Measure without it" opens the way that needs no real room. The doubt of each way (1, 3 and 1.6 cm) goes into the margins that are shown. Tests: `test/aim-app.mjs full deep blind full2`, `test/ar-full.mjs`, `test/scan-floor.mjs`, `lab/floor-depth.mjs`. They use a made-up phone, not a real one.
 
+## Corners at the floor or at the ceiling
+
+Measuring with the phone in the hand (`js/aim.js`, `js/aim-geo.js`) used to need every corner at the floor. In a furnished room most of them stand behind something. Now each corner, and each spot on a wall, may be aimed at where it can be seen: at the floor or straight above it at the ceiling. If no floor was aimed at by the end, the app asks for one single spot, because that tells how high the ceiling is. If there is none in sight, one wall by tape does the same. Aiming at both ends of one corner is no new corner; it gives the height.
+
+Worked out on 1,500 made-up rooms with a made-up phone (`node test/aim-sim.mjs 1500 "U "`), error of a wall in cm, middle and nine of ten:
+
+| Aimed at | Middle | 9 of 10 |
+|---|---|---|
+| all corners at the floor | 2.7 | 7.5 |
+| half of them at the ceiling | 2.9 | 9.2 |
+| all at the ceiling, one spot at the floor | 3.5 | 10.3 |
+| all at the ceiling, no floor, longest wall by tape | 1.1 | 3.4 |
+
+The phone also no longer waits nine seconds for walls it cannot find: if none was found while the floor was looked for, the corners come at once.
+
+The scan now draws two more readings of the room, each without every second picture of the lower row, and keeps the one that all pictures agree with best. On 29 turns in four panorama rooms the share of the floor that fits rose from 0.79 to 0.86; a hotel room with a large mirror from 0.50 to 0.80. These are made-up phones and pictures, not measured homes. Tests: `test/aim-app.mjs high`, `test/aim-maths.mjs`.
+
 ## Scan my room
 
 `#capture` picks the best way for the device. In a browser that is the guided camera or photo way, which needs one known length at the end. No browser can read the LiDAR sensor, and the page says so. It opens a scan file (Apple RoomPlan JSON), and walls the scan did not see are named instead of filled in. Margins for scanned lengths (3, 6 or 12 cm) are chosen by this app and are not Apple's.
@@ -87,6 +104,7 @@ Every earlier version stays in Cloudflare Pages: open the deployment and choose 
 
 | Version | Deployment | Stamp |
 |---|---|---|
+| 10 before the corners at the ceiling | `d8652663` | `pithami2-15933866ee` |
 | 10 before the new search for the floor | `a542dec6` | `pithami2-f951643bcc` |
 | 9 with the quick check, live before 10 | `f96ed163` | `pithami2-0c29d32b3f` |
 | 9 | `76f96342` | `pithami2-4e7cf68319` |
@@ -98,7 +116,7 @@ Every earlier version stays in Cloudflare Pages: open the deployment and choose 
 
 ## Not tested
 
-No real iPhone, Android phone or measured room was used by the author for version 10 or for the new search for the floor. Payments were tested only against a pretend Stripe, not in Stripe's test mode. The iPhone companion needs a Mac to build.
+No real iPhone, Android phone or measured room was used by the author for version 10 for the new search for the floor or for the corners at the ceiling. Payments were tested only against a pretend Stripe, not in Stripe's test mode. The iPhone companion needs a Mac to build.
 
 ## What results mean
 

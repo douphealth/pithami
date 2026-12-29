@@ -29,17 +29,20 @@ function pick(F, out, o) {
   F.forEach((f, k) => { const N = new Map(); for (const q of V[k]) { if (q.l !== 'w' || Math.abs(q.d[2]) > 0.5) continue; const h = Math.hypot(q.d[0], q.d[1]), j = Math.round(Math.atan2(q.d[0], q.d[1]) * 40); (N.get(j) || N.set(j, []).get(j)).push(q.z * a.k * h); } for (const [j, R] of N) if (R.length > 2) { const r = med(R); if (r > 40 && r < 1200) more.push({ k, az: j / 40, el: -Math.atan(f.p[2] * (M.h || 1) / r), up: 0, w: Math.min(1, R.length / 8) * 0.5, next: 0, sort: 3, r }); } });
   const ask = q => { const r = outline(F, { ...o, ...q }); if (r.ok) L.push({ out: r, ...miss(F, V, r) }); return r; };
   if (out.banned) ask({ trust: true }); if ((ask({ more }) || {}).banned) ask({ more, trust: true }); ask({ more, turn: 0.55, trust: true }); ask({ more, side: 0, trust: true }); ask({ more, side: 1, trust: true }); if (!L.slice(1).some(q => q.v < L[0].v - 0.004)) ask({ more: more.map(e => ({ ...e, w: Math.min(1, e.w * 3) })), trust: true, turn: 0.7 });
-
-
-  return L.reduce((b, q) => q.v < b.v - 0.004 ? q : b).out;
+  /* A mirror, a glass door or a curtain can speak in two or three pictures only, and then bend the whole outline. So the room is read twice more, each time without every other picture of the lower row (they overlap by a sixth, nothing goes unseen);
+     every reading is judged by ALL pictures. Measured on four rooms, 29 turns: share of the floor that fits 79 → 86 of 100, the hotel room with its mirror 50 → 80 */
+  if (F.length >= 16 && !o.part) { const low = F.map((f, i) => i).filter(i => F[i].R[8] <= 0).sort((a, b) => Math.atan2(F[a].R[2], F[a].R[5]) - Math.atan2(F[b].R[2], F[b].R[5])); for (const half of [0, 1]) { const off = new Set(low.filter((_, i) => i % 2 !== half)), at = F.map((_, i) => i).filter(i => !off.has(i)), S = at.map(i => ({ ...F[i], edges: undefined, map: undefined })), r = outline(S, o); if (!r.ok) continue; const q = pick(S, r, { ...o, part: true }); L.push({ out: whole(q, at), ...miss(F, V, q) }); } }
+  return L.reduce((b, q) => q.v < b.v - (o.part ? 0.004 : 0.006) ? q : b).out;
 }
+/** a reading out of some of the pictures: its edges get the numbers of the whole round again */
+const whole = (r, at) => ({ ...r, E: r.E.map(e => ({ ...e, k: at[e.k] })) });
 /** some directions of one picture: d in the room's axes, z the distance along it in the net's centimetres, l what is there */
 function views(f) { const L = [], st = Math.max(2, Math.round(f.dw / 24)), R = f.R; for (let y = st >> 1; y < f.dh; y += st) for (let x = st >> 1; x < f.dw; x += st) { const u = (x + 0.5) / f.dw, v = (y + 0.5) / f.dh, n = f.lab[Math.min(f.H - 1, v * f.H | 0) * f.W + Math.min(f.W - 1, u * f.W | 0)], l = UP(n) ? 'c' : LOW(n) ? 'f' : PLAIN[n] ? 'w' : ''; if (!l) continue; const z = f.dep[y * f.dw + x] * 100; if (!(z > 25)) continue; const a = (u - 0.5) / f.fx, b = (0.5 - v) / f.fy; L.push({ l, z, a, b, d: [R[0] * a + R[1] * b + R[2], R[3] * a + R[4] * b + R[5], R[6] * a + R[7] * b + R[8]] }); } return L; }
 /** how badly walls, floor and ceiling of this outline agree with the distances (shape) and with the names */
 function miss(F, V, r) {
   const M = r.M, P = r.poly, n = P.length, E = []; let bad = 0, all = 0; F.forEach((f, k) => { const yaw = Math.atan2(f.R[2], f.R[5]), R = nod(f.R, M.tilt), px = f.p[0] + M.arm * Math.sin(yaw), py = f.p[1] + M.arm * Math.cos(yaw), pz = f.p[2] * (M.h || 1), g = M.drift * (f.turned || 0), c = Math.cos(g), s = Math.sin(g);
     for (const q of V[k]) { const X = R[0] * q.a + R[1] * q.b + R[2], Y = R[3] * q.a + R[4] * q.b + R[5], dx = X * c + Y * s, dy = Y * c - X * s, dz = R[6] * q.a + R[7] * q.b + R[8]; let t = dz < 0 ? -pz / dz : (r.H - pz) / dz, l = dz < 0 ? 'f' : 'c'; for (let i = 0; i < n; i++) { const A = P[i], B = P[(i + 1) % n], ex = B[0] - A[0], ey = B[1] - A[1], det = dx * ey - dy * ex; if (Math.abs(det) < 1e-9) continue; const u = ((A[0] - px) * ey - (A[1] - py) * ex) / det, w = ((A[0] - px) * dy - (A[1] - py) * dx) / det; if (u > 1 && u < t && w >= 0 && w <= 1) { t = u; l = 'w'; } } all++; if (l !== q.l) bad++; E.push(Math.log(t / q.z)); } });
-  if (E.length < 200) return { v: 9, k: 1, shape: 9, names: 9 }; const g = med(E), shape = E.reduce((s, v) => s + Math.min(0.5, Math.abs(v - g)), 0) / E.length, names = bad / all; return { v: shape + 0.35 * names + 0.006 * (n - 4), k: Math.exp(g), shape, names };
+  if (E.length < 200) return { v: 9, k: 1, shape: 9, names: 9 }; const g = med(E), shape = E.reduce((s, v) => s + Math.min(0.5, Math.abs(v - g)), 0) / E.length, names = bad / all; return { v: shape + 1.2 * names + 0.006 * (n - 4), k: Math.exp(g), shape, names };
 }
 /** from the outline to doors, windows, furniture and true centimetres */
 export function finish(F, out, o = {}) {

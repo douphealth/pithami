@@ -10,6 +10,9 @@ const W = {
   tooTall: ['Ξεπερνά την οροφή κατά {n} εκ.', 'Too tall by {n} cm'],
   closeTop: ['Μένουν {n} εκ. ως την οροφή. Έλεγξε τη συναρμολόγηση.', '{n} cm to ceiling. Check assembly space.'],
   estimated: ['Εκτίμηση', 'Estimated'],
+  calEstimate: ['Εκτίμηση με αναφορά', 'Estimated (calibrated)'],
+  draftStatus: ['Πρόχειρο (χωρίς τοίχους)', 'Incomplete draft (no walls)'],
+  illustrativeStatus: ['Ενδεικτικό παράδειγμα', 'Illustrative draft'],
   entered: ['Δηλωμένες διαστάσεις', 'Entered sizes'],
   measured: ['Μετρημένο', 'Measured'],
   verifiedDims: ['Μέτρησα και τις τρεις διαστάσεις', 'I measured all three dimensions'],
@@ -142,9 +145,13 @@ const W = {
 
   // trouble
   oops: ['Κάτι δεν δούλεψε. Το δωμάτιό σου είναι σωσμένο.', 'Something went wrong. Your room is saved.'], reload: ['Άνοιξέ το ξανά', 'Open it again'], tryAgain: ['Δοκίμασε ξανά', 'Try again'], noOpen: ['Αυτό δεν άνοιξε. Δες αν έχεις internet.', 'This did not open. Check your internet.'], newer: ['Υπάρχει νεότερη έκδοση', 'There is a newer version'], update: ['Άνοιξέ τη', 'Open it'],
+  syncConflict: ['Το δωμάτιο άλλαξε και σε άλλη καρτέλα', 'This room also changed in another tab'], syncReview: ['Επιλογή', 'Review'], syncTitle: ['Δύο εκδοχές του δωματίου', 'Two versions of this room'], syncDesc: ['Και οι δύο καρτέλες άλλαξαν το «{name}» ταυτόχρονα ({fields}). Καμία εκδοχή δεν χάθηκε.', 'Both tabs edited “{name}” at the same time ({fields}). Neither version was lost.'], syncMine: ['Κράτα αυτή την καρτέλα', 'Keep this tab’s version'], syncTheirs: ['Χρησιμοποίησε της άλλης καρτέλας', 'Use the other tab’s version'], syncBoth: ['Κράτα και τα δύο ως χωριστά δωμάτια', 'Keep both as separate rooms'], syncKept: ['Ενημερώθηκε το δωμάτιο', 'Room updated'],
+  p_html: ['Σώσε αναφορά HTML', 'Save HTML report'], p_saved: ['Η λήψη ξεκίνησε', 'Download started'], p_failed: ['Η δημιουργία PDF απέτυχε. Δοκίμασε ξανά.', 'Could not build the PDF. Try again.'],
+  offlinePack: ['Αποθήκευση για offline', 'Save offline pack'], offlineReady: ['Έτοιμο και χωρίς internet ({n} αρχεία)', 'Ready offline ({n} files)'], offlineFail: ['Δεν κατέβηκαν όλα τα αρχεία. Η προηγούμενη έκδοση έμεινε άθικτη.', 'Could not cache all files. Your previous offline version is intact.'],
+  doorHeightUnknown: ['Το ύψος της πόρτας δεν μετρήθηκε στην κάτοψη 2D — γράψε το πραγματικό ύψος πριν επιβεβαιώσεις.', 'Door height was not measured in the 2D plan — enter the real height before confirming.'],
 
   // for the screen reader
-  r_plan: ['Σχέδιο του δωματίου, {w} επί {d}. {n}', 'Plan of the room, {w} by {d}. {n}'], r_keys: ['Τα βέλη μετακινούν το έπιπλο κατά 1 εκ., με Shift κατά 10. R το γυρίζει, Delete το βγάζει.', 'Arrow keys move the piece by 1 cm, with Shift by 10. R turns it, Delete removes it.'], r_minus: ['{what}: 1 εκ. λιγότερο', '{what}: 1 cm less'], r_plus: ['{what}: 1 εκ. περισσότερο', '{what}: 1 cm more'], r_whole: ['Δες όλο το δωμάτιο', 'See the whole room'], r_at: ['{name}, {n} εκ. από τον τοίχο', '{name}, {n} cm from the wall']
+  r_plan: ['Σχέδιο του δωματίου, {w} επί {d}. {n}', 'Plan of the room, {w} by {d}. {n}'], r_planUnknown: ['Δεν βρέθηκαν τοίχοι — άγνωστες διαστάσεις δωματίου. Σκανάρισε ξανά ή βάλε διαστάσεις με το χέρι.', 'No walls detected — room dimensions unknown. Scan again or enter dimensions manually.'], r_keys: ['Τα βέλη μετακινούν το έπιπλο κατά 1 εκ., με Shift κατά 10. R το γυρίζει, Delete το βγάζει.', 'Arrow keys move the piece by 1 cm, with Shift by 10. R turns it, Delete removes it.'], r_minus: ['{what}: 1 εκ. λιγότερο', '{what}: 1 cm less'], r_plus: ['{what}: 1 εκ. περισσότερο', '{what}: 1 cm more'], r_whole: ['Δες όλο το δωμάτιο', 'See the whole room'], r_at: ['{name}, {n} εκ. από τον τοίχο', '{name}, {n} cm from the wall']
 };
 export function t(key, v) {
   if (key === 'm' && unit() === 'ft') return ''; // the marks ′ and ″ already say it

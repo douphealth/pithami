@@ -41,6 +41,12 @@ async function work(A, it) { const n = ++turn; try { const f = await facts(it); 
 export default {
   mode: 'room', up: 'answer',
   draw(A, el) {
+    if (S.room.guess?.draft) {
+      if (board) { board.end(); board = null; }
+      A.head({ word: t('draftStatus'), sub: t('unknownWall'), state: 'unsure' });
+      add(el, h('div', { cls: 'foot' }, btn(t('manualSize'), () => A.go('size'), 'main', 'ruler')));
+      return;
+    }
     const it = chosen(), s = bag(), ask = matSettings().ask; if (!it) { A.head({ word: t('wa_card'), sub: t('wa_cardEmpty'), big: true }); if (board) { board.end(); board = null; } add(el, h('div', { cls: 'row foot' }, btn(t('wa_budgetShort'), () => cost(A), 'soft'), btn(t('wa_pick'), () => A.go('pick'), 'main'))); } else {
       S.sel = it.id; if (!board) board = new Board((g, W, H) => { const q = chosen(); if (q) mini(g, S.room, [0, 0, W, H], { sel: q.id, dark: A.dark, free: freeWalls(S.room, q.id, q.h > 100, 60).slice(0, 4), th: 16 }); }, t('wa_card')); board.cv.setAttribute('aria-label', t('wa_card') + ': ' + thing(it.kind)); board.ask();
       add(el, h('div', { cls: 'strip wa-list' }, list().map(q => { const cv = h('canvas', { 'aria-hidden': 'true' }); cv.style.width = '62px'; cv.style.height = '38px'; pictogram(cv, q, 62, 38, A.dark, S.room.style); const on = q.id === it.id, b = h('button', { type: 'button', cls: 'tile' + (on ? ' on' : '') + (s.done[q.id] ? ' done' : ''), 'aria-pressed': on, on: { click: () => { S.sel = q.id; save(); A.draw(); } } }, cv, h('span', null, thing(q.kind)), s.done[q.id] ? h('span', { cls: 'wa-mark fits' }, icon('check')) : null); return b; })), h('div', { id: 'wa-nums' }),

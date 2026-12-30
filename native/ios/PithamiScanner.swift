@@ -2,6 +2,7 @@
 // It shows the web app in a WKWebView, runs Apple's RoomPlan when the page asks for a scan, and hands the finished
 // CapturedRoom back to the page as JSON. js/roomplan.js reads it; js/screens/capture.js starts it.
 // Needs iOS 17, "Privacy - Camera Usage Description" in Info.plist, and a device where RoomCaptureSession.isSupported is true.
+import AVFoundation
 import RoomPlan
 import SwiftUI
 import WebKit
@@ -45,10 +46,25 @@ final class WebController: UIViewController, WKScriptMessageHandler, WKNavigatio
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "pithamiScan", message.frameInfo.isMainFrame, isOurs(message.frameInfo.request.url),
               RoomCaptureSession.isSupported, presentedViewController == nil else { return }
-        let scanner = ScanController()
-        scanner.modalPresentationStyle = .fullScreen
-        scanner.done = { [weak self] json in self?.send(json) }
-        present(scanner, animated: true)
+        let startScan = { [weak self] in
+            guard let self = self, self.presentedViewController == nil else { return }
+            let scanner = ScanController()
+            scanner.modalPresentationStyle = .fullScreen
+            scanner.done = { [weak self] json in self?.send(json) }
+            self.present(scanner, animated: true)
+        }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            startScan()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                DispatchQueue.main.async {
+                    if granted { startScan() } else { self?.send("{\"error\":\"denied\"}") }
+                }
+            }
+        default:
+            send("{\"error\":\"denied\"}")
+        }
     }
 
     private func send(_ json: String?) {

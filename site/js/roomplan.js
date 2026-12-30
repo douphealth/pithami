@@ -8,6 +8,15 @@ import { M } from './sure.js';
 import { make } from './fit.js';
 
 const OFF = { high: 3, medium: 6, low: 12 }, { hypot, abs, min, max, round, atan2, cos, sin, PI } = Math, num = v => typeof v === 'number' && Number.isFinite(v);
+/* Explicit calibration status: default OFF values are chosen planning margins, NOT observed real-phone accuracy.
+   Ground them with applyCalibration() only after empirical real-device measurements are collected. */
+export const POLICY = { calibrated: false, basis: 'planning_margins_unverified_on_device', margins: { ...OFF } };
+export function applyCalibration(policy) {
+  if (!policy || !policy.margins) return POLICY;
+  for (const k of ['high', 'medium', 'low']) if (num(policy.margins[k]) && policy.margins[k] > 0 && policy.margins[k] <= 50) OFF[k] = policy.margins[k];
+  POLICY.calibrated = !!policy.calibrated; POLICY.basis = policy.basis || 'empirical'; POLICY.margins = { ...OFF };
+  return POLICY;
+}
 /* an enum of Swift is written as { "high": {} }, by some tools as "high" */
 const name = v => typeof v === 'string' ? v : v && typeof v === 'object' ? Object.keys(v)[0] || '' : '';
 const level = q => OFF[name(q.confidence)] ? name(q.confidence) : 'low';
@@ -43,8 +52,12 @@ export function read(data, now = Date.now()) {
   const H = seg.map(s => s.w.h).sort((a, b) => a - b), h = H[H.length >> 1], range = (H[H.length - 1] - H[0]) / 2; if (range > 12) notes.add('slope'); const top = seg.some(s => s.w.edges && !s.w.edges.includes('top')), room = { v: 2, id: 'scan', name: '', type: 'living', poly, h: round(h), guess: { size: false, height: false, photo: false, verified: false, door: true, window: true }, openings: [], items: [], fixed: [], style: '', floor: '' };
   room.sure = { walls: WM, h: M(round(h), 'lidar', { e: max(...seg.map(s => OFF[s.w.conf] === OFF.low ? OFF.medium : OFF[s.w.conf])) + range, t, gone: top }) };
   const floorY = min(...seg.map(s => s.w.y - s.w.h / 2)), near = p => ws.map((w, i) => { const x = (p[0] - w.a[0]) * w.t[0] + (p[1] - w.a[1]) * w.t[1], y = (p[0] - w.a[0]) * w.n[0] + (p[1] - w.a[1]) * w.n[1]; return { i, x, off: abs(y) + max(0, -x, x - w.len) }; }).sort((a, b) => a.off - b.off)[0];
-  let n = 0; for (const [list, kind] of [[cap.doors, 'door'], [cap.windows, 'window'], [cap.openings, 'opening']]) for (const raw of Array.isArray(list) ? list : []) { const q = surface(raw); if (!q) continue; const k = near(at(q.c)), w = ws[k.i]; if (k.off > 45) continue; const width = min(round(q.w), w.len - 2), o = { id: 'o' + (++n), kind, wall: k.i, at: max(0, min(w.len - width, k.x - width / 2)), w: width, h: min(round(q.h), round(h) - 2), sill: kind === 'window' ? max(0, round(q.y - q.h / 2 - floorY)) : 0, hinge: 'a', swing: kind === 'door' ? 'in' : 'out' }; o.sure = { w: M(o.w, 'lidar', { e: OFF[q.conf], t }), h: M(o.h, 'lidar', { e: OFF[q.conf], t }) }; room.openings.push(o); }
+  let n = 0; for (const [list, kind] of [[cap.doors, 'door'], [cap.windows, 'window'], [cap.openings, 'opening']]) for (const raw of Array.isArray(list) ? list : []) { const q = surface(raw); if (!q) continue; const k = near(at(q.c)), w = ws[k.i]; if (k.off > 45) continue; const width = min(round(q.w), w.len - 2), o = { id: 'o' + (++n), kind, wall: k.i, at: max(0, min(w.len - width, k.x - width / 2)), w: width, h: min(round(q.h), round(h) - 2), sill: kind === 'window' ? max(0, round(q.y - q.h / 2 - floorY)) : 0, hinge: 'a', swing: kind === 'door' ? 'in' : 'out' }; const wGone = !!(q.edges && !(q.edges.includes('left') && q.edges.includes('right'))), hGone = !!(q.edges && !(q.edges.includes('top') && q.edges.includes('bottom'))); o.sure = { w: M(o.w, 'lidar', { e: OFF[q.conf], t, ...(wGone ? { gone: true } : {}) }), h: M(o.h, 'lidar', { e: OFF[q.conf], t, ...(hGone ? { gone: true } : {}) }) }; room.openings.push(o); }
   room.guess.door = !room.openings.some(o => o.kind !== 'window'); room.guess.window = !room.openings.some(o => o.kind === 'window');
   let m = 0; for (const raw of Array.isArray(cap.objects) ? cap.objects : []) { const q = surface(raw); if (!q || !THINGS[q.kind] || q.d < 2) continue; const c = at(q.c), a = R(q.u), k = near(c); let r = ((atan2(a[1], a[0]) * 180 / PI) % 360 + 360) % 360; const back = facing(ws[k.i].n); /* of its two directions the one with its back to the nearest wall */ if (abs(((r - back + 540) % 360) - 180) > 90) r = (r + 180) % 360; const it = make(THINGS[q.kind](q), { id: 'i' + (++m), x: c[0], y: c[1], r: abs(r - round(r / 90) * 90) < 3 ? round(r / 90) * 90 % 360 : round(r), w: round(q.w), d: round(q.d), h: round(q.h) }); const s = v => M(v, 'lidar', { e: OFF[q.conf] + 1, t }); it.sure = { w: s(it.w), d: s(it.d), h: s(it.h) }; room.items.push(it); }
-  if (env && env.stopped) notes.add('stopped'); return { ok: true, room, missing: WM.map((q, i) => q.gone ? i + 1 : 0).filter(Boolean), notes: [...notes], hints: env && Array.isArray(env.hints) ? env.hints.filter(q => typeof q === 'string').slice(0, 6).map(q => q.slice(0, 60)) : [], walls: ws.length, openings: room.openings.length, items: room.items.length };
+  if (env && env.stopped) notes.add('stopped');
+  const missing = WM.map((q, i) => q.gone ? i + 1 : 0).filter(Boolean);
+  const reasons = [...notes, ...(missing.length ? ['incomplete_walls'] : []), ...(top ? ['unseen_ceiling'] : [])];
+  const quality = { closed: !notes.has('open'), complete: !missing.length && !top && !notes.has('low') && !notes.has('stopped'), needsRescan: missing.length > 0 || notes.has('open') || notes.has('low') || notes.has('stopped'), reasons, policy: { ...POLICY } };
+  return { ok: true, room, missing, notes: [...notes], quality, hints: env && Array.isArray(env.hints) ? env.hints.filter(q => typeof q === 'string').slice(0, 6).map(q => q.slice(0, 60)) : [], walls: ws.length, openings: room.openings.length, items: room.items.length };
 }

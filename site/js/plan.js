@@ -8,9 +8,9 @@ import { pushWall } from './push.js';
 import { tint } from './look-plan.js';
 import { palette, shell, floor, paint, opening, piece, tuck, shadow, placed, outline, trace, tape, tapeCase, wallTapes, person, order, T } from './draw.js';
 import { metres, t } from './words.js';
+export { buzz } from './dom.js';
 
 const START = 6, now = () => performance.now(), ease = k => 1 - Math.pow(1 - k, 3), DEG = Math.PI / 180;
-export const buzz = ms => { try { if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(ms); } catch { } };
 const sheet = () => document.createElement('canvas');
 
 /* the two edges that make the narrowest spot: nearest edge, and the nearest one on the other side */
@@ -154,7 +154,9 @@ export class Plan {
   layer(cv, f) { const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); f(c); }
   room(c) { c.translate(this.v.x, this.v.y); c.scale(this.v.s, this.v.s); }
   frame(n) {
-    const o = this.o, r = o.room, c = this.c; if (!r || !this.W) return; const t0 = now(); this.glide(n); const s = this.v.s, dpr = this.dpr, pal = tint(palette(r.style || 'shutter', o.dark), r), ws = walls(this.poly), g = this.g, mov = g && g.live && g.hit.k === 'item' ? g.hit.id : this.press && !this.from ? this.press : null, vk = [s, this.v.x, this.v.y, o.dark, dpr, pal.paint].join(), size = o.mode === 'size', place = ['door', 'window', 'balcony', 'opening'].includes(o.mode), opn = place ? clamp((n - (this.t.open || 0)) / 420, 0, 1) : 1;
+    const o = this.o, r = o.room, c = this.c; if (!r || !this.W) return;
+    if (o.lost) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.cv.width, this.cv.height); this.tapes = []; this.cases = []; this.labels = []; return; }
+    const t0 = now(); this.glide(n); const s = this.v.s, dpr = this.dpr, pal = tint(palette(r.style || 'shutter', o.dark), r), ws = walls(this.poly), g = this.g, mov = g && g.live && g.hit.k === 'item' ? g.hit.id : this.press && !this.from ? this.press : null, vk = [s, this.v.x, this.v.y, o.dark, dpr, pal.paint].join(), size = o.mode === 'size', place = ['door', 'window', 'balcony', 'opening'].includes(o.mode), opn = place ? clamp((n - (this.t.open || 0)) / 420, 0, 1) : 1;
     const kA = vk + JSON.stringify([this.poly, r.openings, r.floor, r.style, r.guess, o.hotDoor && [...o.hot], o.mode, this.preview ? 1 : 0, opn]), hotDoors = o.hot;
     if (kA !== this.kA || this.hd !== hotDoors) { this.kA = kA; this.hd = hotDoors; this.layer(this.A, c => { this.room(c); shell(c, this.poly, s, dpr, pal); floor(c, this.poly, r.floor || 'oak', s, pal); paint(c, this.poly, s, dpr, pal); for (const q of r.openings) if (ws[q.wall]) { const door = q.kind === 'door' || q.kind === 'opening', guess = r.guess && (door ? r.guess.door : r.guess.window), swap = this.preview && (door === (o.mode === 'door' || o.mode === 'opening')) && guess; opening(c, ws[q.wall], q, s, pal, { floor: r.floor || 'oak', hot: hotDoors.has(q.id), alpha: swap ? 0.0001 : guess && (place || size) ? 0.5 : 1, open: q.id === this.fresh ? ease(opn) : 1 }); } }); }
     const G = this.guests(n), I = order(G ? G.done : r.items), kB = vk + mov + I.map(i => { const p = this.pose.get(i.id) || i; return i.id === mov ? '' : [i.kind, p.x, p.y, p.r, i.w, i.d, i.h, i.seats, i.flip, i.lock, i.round, i.inch].join(); }).join('|') + r.style;

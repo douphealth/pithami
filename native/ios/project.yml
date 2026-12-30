@@ -1,0 +1,19 @@
+name: PithamiScanner
+options:
+  bundleIdPrefix: dev.pages.pithami
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  PithamiScanner:
+    type: application
+    platform: iOS
+    sources:
+      - path: PithamiScanner.swift
+    info:
+      path: Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.pages.pithami.scanner
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO

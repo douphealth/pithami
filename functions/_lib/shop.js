@@ -12,7 +12,7 @@ async function stripe(env, path, body, key) { const r = await fetch(API(env) + '
 /* the price as Stripe has it; a price that is switched off, or a subscription, closes the till */
 let known = null; export async function price(env) { if (known && known.id === env.STRIPE_PRICE_ID && Date.now() - known.at < 6e5) return known; const p = await stripe(env, 'prices/' + encodeURIComponent(env.STRIPE_PRICE_ID)); if (!p.active || p.type !== 'one_time' || !(p.unit_amount > 0)) throw new Error('price'); return known = { id: p.id, amount: p.unit_amount, currency: p.currency, at: Date.now() }; }
 export const forget = () => { known = null; };
-export async function offer(env) { if (!open(env)) return { enabled: false }; try { const p = await price(env); return { enabled: true, amount: p.amount, currency: p.currency, seller: env.SELLER_NAME, contact: env.SELLER_CONTACT, refundDays: +env.REFUND_DAYS, terms: { el: env.TERMS_EL, en: env.TERMS_EN }, privacy: { el: env.PRIVACY_EL, en: env.PRIVACY_EN } }; } catch { return { enabled: false }; } }
+export async function offer(env) { if (!open(env)) return { enabled: false }; try { const p = await price(env); return { enabled: true, amount: p.amount, currency: p.currency, seller: env.SELLER_NAME, contact: env.SELLER_CONTACT, refundDays: +env.REFUND_DAYS, terms: { el: env.TERMS_EL, en: env.TERMS_EN }, privacy: { el: env.PRIVACY_EL, en: env.PRIVACY_EN } }; } catch { return { enabled: false, reason: 'unavailable' }; } }
 
 /* twelve signs without 0 O 1 I: sixty bits. Only its fingerprint is kept here */
 const SIGNS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => SIGNS[b % 32]).join('').replace(/(.{4})(?=.)/g, '$1-');

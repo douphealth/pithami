@@ -17,7 +17,18 @@ export function menu(A) {
   L.splice(4, 0, item('wa_way', 'come', go(() => A.go('way'))), item('wa_shop', 'bag', go(() => A.go('shop'))), item('wa_mat', 'bucket', go(() => A.go('materials'))));
   if (A.can3d) L.push(item('view3d', 'cube', load('./extras.js', m => m.open3d(A)))); if (A.canPhoto && S.room.items.length) L.push(item('inPhoto', 'camera', load('./extras.js', m => m.openPhoto(A)))); if (A.canAr && S.room.items.length) L.push(item('seeReal', 'phone', load('./extras.js', m => m.openReal(A))));
   L.splice(3, 0, ...onward(A).map(([w, ic, f]) => item(w, ic, go(f))));
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) L.push(item('offlinePack', 'check', go(() => packOffline())));
   L.push(btn(t('otherLang'), go(() => A.language(lang() === 'el' ? 'en' : 'el')), '', 'send')); L[L.length - 1].firstElementChild.style.visibility = 'hidden'; sheet(nameOf(S.room), [h('div', { cls: 'menu two' }, L), h('p', { cls: 'hint' }, kept())]);
+}
+function packOffline() {
+  const sw = navigator.serviceWorker && navigator.serviceWorker.controller; if (!sw) return;
+  say(t('making'), null, 20000);
+  const ch = new MessageChannel();
+  ch.port1.onmessage = e => {
+    const d = e.data || {};
+    say(d.ok ? t('offlineReady', { n: d.cached || 0 }) : t('offlineFail'), null, 6000);
+  };
+  sw.postMessage({ pack: 'all' }, [ch.port2]);
 }
 
 /* colours of walls and floor: shown at once on the drawing behind the sheet */
@@ -29,7 +40,7 @@ export function look(A) {
 /* ---------- send ---------- */
 export const address = () => location.origin + location.pathname + '#r=' + pack({ ...S.room, name: nameOf(S.room) });
 export async function share(A, what) { flush(); if (what === 'link') { link(A); return; } say(t('making'), null, 9000); try { const { picture } = await import('../picture.js'), it = S.room.items.find(i => i.id === S.sel), blob = await picture(S.room, { verdict: facts.check || it ? verdict(it || null) : null, item: it, walk: facts.check && facts.check.walk, name: nameOf(S.room) }), name = fileName('png'); say(t('making'), null, 1); send(blob, name, 'sendPic', () => share(A, 'picture')); } catch (e) { A.lost(e); } }
-export const fileName = x => { const b = bounds(S.room.poly); return `pithami-${metres(b[2] - b[0])}x${metres(b[3] - b[1])}.${x}`.replace(/,/g, '.'); };
+export const fileName = x => { if (S.room.guess?.draft) return 'pithami-draft.' + x; const b = bounds(S.room.poly); return `pithami-${metres(b[2] - b[0])}x${metres(b[3] - b[1])}.${x}`.replace(/,/g, '.'); };
 /* a picture, film or paper: the phone's own "send to" if it takes files, otherwise save; the picture itself can always be held and saved.
    again = makes the same picture once more: then the name of the app can be left out with one tap */
 let tapped = false;

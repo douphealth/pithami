@@ -10,7 +10,8 @@ import { fit, check } from '../engine.js';
 import { stage, unstage, kept } from '../start-kit.js';
 import { M, spot, hardest, kindest, askFor, RANK } from '../sure.js';
 import { word, longWord, span, named, askText, leftText, tidy } from '../words-sure.js';
-import { road, solve, verdict as wayVerdict } from './way.js';
+import { road, solve, verdict as wayVerdict, deliveryState } from './way.js';
+import { breakdown } from '../delivery.js';
 import { mini } from '../shop-card.js';
 import { READY, product } from '../products.js';
 import { facts } from './answer.js';
@@ -28,12 +29,18 @@ const patient = async (f, ...a) => { for (let i = 0; i < 5; i++) { const r = awa
 export async function try1(p, turn = 0) {
   const room = S.room, base = { ...room, items: room.items }, it = piece(p), F = await patient(fit, base, it), places = F ? [F.place, ...(F.places || [])].filter((q, i, L) => q && L.findIndex(o => o && Math.hypot(o.x - q.x, o.y - q.y) < 25 && Math.abs(o.r - q.r) < 5) === i).slice(0, 4) : [], w = { ...road(), cartons: p.cartons.length ? { cmp: p.cartons } : {} }, way = solve(it, w), W = wayVerdict(way);
   const out = { p, it, places, at: 0, way, wayWord: W, room: 'none', state: 'none', low: 0, high: 0, walk: null, asks: [], hard: null, boxed: !!p.cartons.length };
+  if (room.guess?.draft) {
+    out.room = 'unsure'; out.asks.push(t('unknownWall'));
+    if (way.each) out.asks.push(t('cmp_o_turn')); else if (W.ask) out.asks.push(W.ask.text || W.sub);
+    out.state = way.state !== 'none' && RANK[way.state] > RANK[out.room] ? way.state : out.room;
+    return out;
+  }
   if (!places.length || F.state === 'no') { const K = await patient(fit, ...kindest(base, it, setSize)); out.room = K && K.state !== 'no' ? 'tight' : 'no'; if (out.room !== 'no') { const c = spot({ ...room, items: [...room.items, { ...it, ...(F && F.place || { x: 0, y: 0 }) }] }, { ...it, ...(F && F.place || {}) }).filter(q => q.axis !== 'up').sort((a, b) => b.e - a.e)[0]; if (c) { if (c.soft) out.room = 'unsure'; const q = c.parts.slice().sort((a, b) => b.m.e - a.m.e)[0]; out.asks.push(askText(q, named(q, room))); } } }
   else {
     out.at = turn % places.length; const q = places[out.at], at = { ...it, x: q.x, y: q.y, r: q.r }, whole = { ...room, items: [...room.items, at] }, L = spot(whole, at), H = hardest(L), c = await patient(check, whole); out.placed = at; out.hard = H; out.up = L.find(s => s.axis === 'up'); out.low = Math.max(0, H.low); out.high = H.high; out.walk = c && c.walk ? Math.max(0, Math.floor(c.walk.cm)) : null; out.warnings = c ? c.warnings.filter(v => v.a === 'cmp' || v.b === 'cmp') : [];
-    out.room = RANK[H.state] > RANK[F.state] ? H.state : F.state; const ask = askFor(H); if (ask) out.asks.push(askText(ask, named(ask, room)));
+    out.room = RANK[H.state] > RANK[F.state] ? H.state : F.state; if (room.guess?.illustrative && out.room === 'fits') out.room = 'unsure'; const ask = askFor(H); if (ask) out.asks.push(askText(ask, named(ask, room)));
   }
-  if (way.each) out.asks.push(t('cmp_o_turn')); else if (W.ask) out.asks.push(W.ask.text || W.sub); out.state = way.state !== 'none' && RANK[way.state] > RANK[out.room] ? way.state : out.room; return out;
+  if (way.each) out.asks.push(t('cmp_o_turn')); else if (W.ask) out.asks.push(W.ask.text || W.sub); out.state = way.state !== 'none' && RANK[way.state] > RANK[out.room] ? way.state : out.room; out.parts = breakdown(way, out.room, room); return out;
 }
 /* best first: the answer, then what is left over at the worst end of the measurements, then the room to walk */
 export const order = L => L.slice().sort((a, b) => RANK[a.state] - RANK[b.state] || Number(b.boxed) - Number(a.boxed) || b.low - a.low || (b.walk || 0) - (a.walk || 0));
@@ -48,15 +55,17 @@ export function advice(L) {
 export async function results() { const out = []; for (const p of picked()) out.push(await try1(p, (meta().cmpAt || {})[p.id] || 0)); return out; }
 
 let A, el, B = null, R = [], run = 0, sel = null;
-const example = () => S.room.guess.size && !S.room.items.length && !S.room.name && !meta().mine;
+const example = () => !!S.room.guess?.draft || (S.room.guess.size && !S.room.items.length && !S.room.name && !meta().mine);
 async function work() { const n = ++run, L = picked(); R = R.filter(r => L.some(p => p.id === r.p.id)); draw(true); const out = []; for (const p of L) { const r = await try1(p, (meta().cmpAt || {})[p.id] || 0); if (n !== run) return; out.push(r); } R = out; if (S.screen !== 'compare') return; draw(false); }
-function paint() { if (!B) return; const c = B.c, r = R.find(q => q.p.id === sel) || R[0]; c.setTransform(B.dpr, 0, 0, B.dpr, 0, 0); c.clearRect(0, 0, B.W, B.H); const at = r && r.placed; mini(c, at ? { ...S.room, items: [...S.room.items, at] } : S.room, [6, 6, B.W - 12, B.H - 12], { sel: at ? 'cmp' : null, dark: A.dark }); B.el.setAttribute('role', 'img'); B.el.setAttribute('aria-label', r ? r.p.name + '. ' + longWord(r.state) : t('cmp_h')); }
+function paint() { if (!B) return; const c = B.c, r = R.find(q => q.p.id === sel) || R[0]; c.setTransform(B.dpr, 0, 0, B.dpr, 0, 0); c.clearRect(0, 0, B.W, B.H); const at = r && r.placed; mini(c, at ? { ...S.room, items: [...S.room.items, at] } : S.room, [6, 6, B.W - 12, B.H - 12], { sel: at ? 'cmp' : null, dark: A.dark }); B.el.setAttribute('role', 'img'); B.el.setAttribute('aria-label', r ? `${r.p.name}. ${t('cmp_room')}: ${longWord(r.room)}. ${t('cmp_way')}: ${r.way.each ? t('su_each') + ' — ' + t('cmp_o_turn') : r.way.state === 'none' ? t('wa_none') : r.wayWord.word}.` : t('cmp_h')); }
 function card(r) {
   const p = r.p, on = r.p.id === sel, chip = (s, w) => h('span', { cls: 'chip', 'data-fit': s }, icon(s === 'fits' ? 'check' : s === 'no' ? 'close' : 'alert'), w), lines = [];
   if (r.placed) { lines.push(leftText(r.hard)); if (r.walk !== null) lines.push(t('cmp_walk', { n: span(r.walk) })); }
-  const W = r.wayWord, turns = r.way.each; return h('li', { cls: 'cmp-card' + (on ? ' on' : '') }, h('button', { type: 'button', cls: 'cmp-top', 'aria-pressed': String(on), on: { click: () => { sel = p.id; draw(false); } } }, h('b', null, p.name), h('small', null, [p.maker, p.dims.map(v => String(v).replace('.', lang() === 'el' ? ',' : '.')).join(' × ') + ' ' + t('cm')].filter(Boolean).join(' · '))),
+  const W = r.wayWord, turns = r.way.each, P = r.parts || breakdown(r.way, r.room, S.room), lbl = s => s === 'none' ? '–' : deliveryState(s);
+  const routeDetail = r.way.at >= 0 ? `${t('wa_v_openings')}: ${lbl(P.openings)} · ${t('wa_v_turns')}: ${lbl(P.turns)} · ${t('wa_v_continuous')}: ${P.continuousRoute === 'unsure' ? t('wa_v_unverified') : lbl(P.continuousRoute)}` : null;
+  return h('li', { cls: 'cmp-card' + (on ? ' on' : '') }, h('button', { type: 'button', cls: 'cmp-top', 'aria-pressed': String(on), on: { click: () => { sel = p.id; draw(false); } } }, h('b', null, p.name), h('small', null, [p.maker, p.dims.map(v => String(v).replace('.', lang() === 'el' ? ',' : '.')).join(' × ') + ' ' + t('cm')].filter(Boolean).join(' · '))),
     h('div', { cls: 'cmp-chips' }, chip(r.room, t('cmp_room') + ': ' + word(r.room)), chip(turns ? 'unsure' : r.way.state, t('cmp_way') + ': ' + (turns ? t('su_each') : r.way.state === 'none' ? t('wa_none') : W.word))),
-    ...lines.map(s => h('p', null, s)), ...r.asks.map(what => h('p', { cls: 'cmp-ask' }, icon('ruler'), t('cmp_why_open', { what }))), h('p', { cls: 'cmp-src' }, r.boxed ? t('cmp_boxes', { l: p.cartons.map(b => b.join('×')).join(', ') }) : t('cmp_noBox')), h('p', { cls: 'cmp-src' }, source(p) + ' ', p.url ? h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, t('cmp_page')) : null),
+    ...lines.map(s => h('p', null, s)), routeDetail ? h('p', { cls: 'cmp-src' }, routeDetail) : null, ...r.asks.map(what => h('p', { cls: 'cmp-ask' }, icon('ruler'), t('cmp_why_open', { what }))), h('p', { cls: 'cmp-src' }, r.boxed ? t('cmp_boxes', { l: p.cartons.map(b => b.join('×')).join(', ') }) : t('cmp_noBox')), h('p', { cls: 'cmp-src' }, source(p) + ' ', p.url ? h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, t('cmp_page')) : null),
     on ? h('div', { cls: 'cmp-acts' }, r.places.length > 1 ? btn(t('cmp_other'), () => { const m = meta(); m.cmpAt = { ...(m.cmpAt || {}), [p.id]: (r.at + 1) % r.places.length }; save(); work(); }, 'soft', 'turn') : null, r.placed ? btn(t('cmp_put'), () => place(r), 'soft', 'plan') : null, r.placed ? btn(t('cmp_3d'), () => place(r, true), 'soft', 'cube') : null, turns ? btn(t('wa_way'), () => { flush(); A.go('way'); }, 'soft', 'come') : null, btn(t('cmp_drop'), () => { meta().cmp = picked().map(q => q.id).filter(id => id !== p.id); save(); work(); }, 'text', 'bin')) : null);
 }
 /* the chosen one becomes a piece of the room, with its sizes, their source and its boxes */

@@ -22,7 +22,7 @@ const bridge = () => { const m = window.webkit && window.webkit.messageHandlers 
 /* → { way: 'lidar' | 'track' | 'round' | 'photo' | 'desk', ar, hold, cam, hand, ios, lidar } */
 export async function capabilities() { const c = await able(), lidar = !!bridge(); return { ...c, ios: ios(), lidar, way: lidar ? 'lidar' : c.ar ? 'track' : c.hold ? 'round' : c.hand && c.cam ? 'photo' : c.hand ? 'photo' : 'desk' }; }
 
-let A, el, C = null, B = null, raf = 0, onRoom = null;
+let A, el, C = null, B = null, raf = 0, onRoom = null, scanning = false;
 const go = name => () => A.go(name);
 function picture() { cancelAnimationFrame(raf); B = stage('cap-pic', () => art(A, B, 0.62)); B.el.setAttribute('role', 'img'); B.el.setAttribute('aria-label', t('sc_pic')); if (A.calm) return; const t0 = performance.now(), step = n => { if (S.screen !== 'capture' || !B) return; const k = Math.min(1, (n - t0) / 3600); art(A, B, k * 0.62); if (k < 1) raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); }
 function chooser() { const f = h('input', { type: 'file', accept: '.json,application/json', cls: 'vh', id: 'cap-file', tabindex: '-1', 'aria-label': t('cap_file'), on: { change: async e => { const q = e.target.files[0]; e.target.value = ''; if (q) await open(q); } } }); return [f, btn(t('cap_file'), () => f.click(), 'soft', 'copy')]; }
@@ -34,8 +34,24 @@ function draw() {
   const row = (name, yes, text) => h('li', { cls: yes ? 'on' : '' }, icon(yes ? 'check' : 'close'), h('span', null, h('b', null, t(name) + ': ' + t(yes ? 'cap_yes' : 'cap_no')), h('small', null, text)));
   add(el, b, others, android && !C.ar ? h('p', { cls: 'hint' }, t('cap_chrome')) : null, h('details', { cls: 'cap-can' }, h('summary', null, t('cap_can')), h('ul', null, row('cap_lidar', C.lidar, t(C.lidar ? 'cap_lidarYes' : 'cap_lidarNo')), row('cap_track', C.ar, t(C.ar ? 'cap_trackYes' : 'cap_trackNo')), row('cap_move', C.hold, t(C.hold ? 'cap_moveYes' : 'cap_moveNo')), row('cap_tape', true, t('cap_tapeS')))), h('p', { cls: 'hint' }, t('cap_priv')));
 }
-/* the companion scans and sends the room back as an event with the same text that a file would hold */
-function native() { const b = bridge(); if (!b) return; onRoom = e => { removeEventListener('pithami-room', onRoom); onRoom = null; if (e.detail) take(typeof e.detail === 'string' ? e.detail : JSON.stringify(e.detail)); }; addEventListener('pithami-room', onRoom); b.postMessage({ ask: 'scan' }); }
+/* the companion scans and sends the room back as an event with the same text that a file would hold; clean single-flight + cancel/denied handling */
+function clearNative() { if (onRoom) { removeEventListener('pithami-room', onRoom); onRoom = null; } scanning = false; }
+function native() {
+  const b = bridge(); if (!b || scanning) return;
+  clearNative(); scanning = true;
+  onRoom = e => {
+    clearNative();
+    const d = e && e.detail;
+    if (d === null || d === undefined || d === '') { say(t('cap_cancelled'), null, 5000); return; }
+    if (typeof d === 'object' && d.error === 'denied') { say(t('cap_denied'), null, 9000); return; }
+    if (typeof d === 'string') {
+      try { const parsed = JSON.parse(d); if (parsed && parsed.error === 'denied') { say(t('cap_denied'), null, 9000); return; } } catch { }
+      take(d);
+    } else take(JSON.stringify(d));
+  };
+  addEventListener('pithami-room', onRoom);
+  try { b.postMessage({ ask: 'scan', version: 1 }); } catch { clearNative(); say(t('cap_bad_format'), null, 7000); }
+}
 async function open(file) { if (file.size > 12e6) { say(t('cap_bad_format'), null, 7000); return; } take(await file.text()); }
 
 /* text → a new room of the person's own, with everything that is known about its lengths */
@@ -48,7 +64,7 @@ function take(text) {
 export default {
   mode: 'room', up: 'home',
   draw(app, scr) { A = app; el = scr; picture(); draw(); if (!C) capabilities().then(c => { C = c; if (S.screen === 'capture') draw(); }); },
-  leave() { cancelAnimationFrame(raf); if (onRoom) { removeEventListener('pithami-room', onRoom); onRoom = null; } unstage(); B = null; C = null; },
+  leave() { cancelAnimationFrame(raf); clearNative(); unstage(); B = null; C = null; },
   facts: () => ({ glow: null, places: [], hot: new Set(), pass: null, quiet: true }),
   on: { grab() { }, pick() { }, open() { }, wall() { }, live() { }, drop() { }, slide() { }, place() { }, gap() { } }
 };

@@ -1,15 +1,26 @@
 /* The photo page under a finger, with real photos and what the real nets saw in them (pi6/data), but without running the nets: from the file to the result in a few seconds.
      const K = await kit(); const p = await K.open({ w, h, dark, lang }); await K.shot(p, 'hotel_room_0'); …; await p.end(); K.end()
    Own small server (port 8851 + SH), Chrome of phone.mjs. The camera and the coordinator's two words in app.js are put in on the way: the site itself is not changed. */
-import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { note } from './snap-kit.mjs';
-export const HERE = path.resolve(path.dirname(new URL(import.meta.url).pathname.slice(1))), SITE = path.join(path.dirname(HERE), 'site'), DATA = 'C:/Users/Papal/AppData/Local/Temp/claude/s/185934820796/scratchpad/pi6/data/', wait = ms => new Promise(r => setTimeout(r, ms));
+import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { fileURLToPath } from 'node:url'; import { note } from './snap-kit.mjs';
+export const HERE = path.dirname(fileURLToPath(import.meta.url)), SITE = path.join(path.dirname(HERE), 'site'), DATA = process.env.PITHAMI_PHOTO_DATA || path.join(HERE, 'fixtures', 'photo') + path.sep, wait = ms => new Promise(r => setTimeout(r, ms));
 const TYPE = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', webmanifest: 'application/manifest+json', json: 'application/json' };
-const SHOTS = JSON.parse(fs.readFileSync(DATA + 'out/shots/items.json')), NYU = JSON.parse(fs.readFileSync(DATA + 'out/nyu/items.json'));
+const readJson = p => fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : [];
+const SHOTS = readJson(path.join(DATA, 'out/shots/items.json')), NYU = readJson(path.join(DATA, 'out/nyu/items.json'));
+/* Minimal valid 1x1 JPEG bytes for portable permission-cleared synthetic fixtures (no developer-local temp paths). */
+const MIN_JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
 /* everything about one photo: { jpg, lab, dep, dw, dh, k, f35 } */
 export function photo(id) {
-  if (id === 'blank') return { jpg: fs.readFileSync(path.join(HERE, 'blank.jpg')), lab: Buffer.alloc(512 * 512, 2), dep: Buffer.from(new Float32Array(280 * 364).fill(20).buffer), dw: 280, dh: 364, k: 1, f35: 26 };
-  const seen = f => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : null; /* what the finder of things saw */ const s = SHOTS.find(t => t.id === id); if (s) return { box: seen(DATA + 'out/shots/' + id + '.dfs'), jpg: fs.readFileSync(DATA + 'out/shots/' + id + '.jpg'), lab: fs.readFileSync(DATA + 'out/shots/' + id + '.lab'), dep: fs.readFileSync(DATA + 'out/shots/' + id + '.dep'), dw: s.dw, dh: s.dh, k: 1, f35: 26, w: s.w, h: s.h };
-  const n = NYU.find(t => t.id === id); if (n) return { box: seen(DATA + 'out/nyu/' + id + '.dfs'), jpg: fs.readFileSync(DATA + 'photos/nyu/' + id + '.jpg'), lab: fs.readFileSync(DATA + 'out/nyu/' + id + '.lab'), dep: fs.readFileSync(DATA + 'out/nyu/' + id + '.dav2'), dw: n.dav2[0], dh: n.dav2[1], k: 0.776, f35: 30 }; throw new Error('no photo ' + id);
+  if (id === 'blank' || id === 'dark' || id === 'obstructed' || id === 'low_confidence') {
+    const jpgPath = path.join(HERE, 'blank.jpg');
+    const jpg = fs.existsSync(jpgPath) ? fs.readFileSync(jpgPath) : MIN_JPG;
+    const labelVal = id === 'obstructed' ? 12 : 2;
+    const depthVal = id === 'dark' ? 0.5 : id === 'low_confidence' ? 50 : 20;
+    return { jpg, lab: Buffer.alloc(512 * 512, labelVal), dep: Buffer.from(new Float32Array(280 * 364).fill(depthVal).buffer), dw: 280, dh: 364, k: 1, f35: 26, synthetic: true };
+  }
+  const seen = f => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; /* what the finder of things saw */
+  const s = SHOTS.find(t => t.id === id); if (s) return { box: seen(path.join(DATA, 'out/shots', id + '.dfs')), jpg: fs.readFileSync(path.join(DATA, 'out/shots', id + '.jpg')), lab: fs.readFileSync(path.join(DATA, 'out/shots', id + '.lab')), dep: fs.readFileSync(path.join(DATA, 'out/shots', id + '.dep')), dw: s.dw, dh: s.dh, k: 1, f35: 26, w: s.w, h: s.h };
+  const n = NYU.find(t => t.id === id); if (n) return { box: seen(path.join(DATA, 'out/nyu', id + '.dfs')), jpg: fs.readFileSync(path.join(DATA, 'photos/nyu', id + '.jpg')), lab: fs.readFileSync(path.join(DATA, 'out/nyu', id + '.lab')), dep: fs.readFileSync(path.join(DATA, 'out/nyu', id + '.dav2')), dw: n.dav2[0], dh: n.dav2[1], k: 0.776, f35: 30 };
+  throw new Error('no photo ' + id + ' (set PITHAMI_PHOTO_DATA for optional external datasets)');
 }
 /* MIX=1: the files that the other helpers have changed so far, over mine, to see that the parts fit together. Only read, never written. Whoever comes later in the list wins */
 function mixed() {

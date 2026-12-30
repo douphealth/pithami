@@ -1,7 +1,7 @@
 import { $, h, add, icon, btn, sheet, shut } from '../dom.js';
 import { t, lang, thing } from '../words.js';
 import { S, touched, openRoom, meta } from '../store.js';
-import { choices, limits, units, readLength, preset, measure, place, asRoom } from '../quick-fit.js';
+import { choices, limits, units, readLength, preset, measure, place, adoptPose, asRoom } from '../quick-fit.js';
 import { paintTrial } from '../quick-drawing.js';
 import { roads, shot, kept, units as applyPlannerUnit } from '../start-kit.js';
 
@@ -51,10 +51,12 @@ function describe(m) {
     m.rotate ? tr('Rotate 90° to fit','Γύρισέ το 90° για να χωρέσει') :
     m.diagonal ? tr('Only fits diagonally','Χωράει μόνο διαγώνια') :
     tr('Doesn’t fit','Δεν χωράει'), free.join(' · ')];
-  const label = m.state === 'tight' ? tr('Tight fit','Οριακά') :
+  const label = m.onlyDiagonal ? (m.state === 'tight' ? tr('Only fits diagonally (tight)','Χωράει μόνο διαγώνια (οριακά)') : tr('Only fits diagonally','Χωράει μόνο διαγώνια')) :
+    m.state === 'tight' ? tr('Tight fit','Οριακά') :
     !trial.entered ? tr('Fits in the example','Χωράει στο παράδειγμα') : !trial.custom ? tr('Fits, if yours is this size','Χωράει, αν το δικό σου είναι τόσο') :
     m.height == null ? tr('Fits on the floor','Χωράει στο δάπεδο') : tr('Fits these dimensions','Χωράει σε αυτές τις διαστάσεις');
-  return [label, tr('Space left','Περισσεύουν')+' '+size(m.across)+tr(' across',' σε πλάτος')+
+  const anglePrefix = m.onlyDiagonal ? tr('At ','Στις ') + num(trial.r, 1) + '° · ' : '';
+  return [label, anglePrefix + tr('Space left','Περισσεύουν')+' '+size(m.across)+tr(' across',' σε πλάτος')+
     ' · '+size(m.depth)+tr(' in depth',' σε βάθος')+(m.height == null ? '' : ' · '+size(m.height)+tr(' above',' σε ύψος'))];
 }
 
@@ -106,8 +108,10 @@ function measurements(onApply, first) {
     }
     u=unit;
     const resized = draft.W !== trial.W || draft.D !== trial.D;
-    const target = { ...draft, entered:true, custom:true };
-    trial = resized ? place(target) : place(target,draft.x,draft.y,false);
+    const base = draft.autoAngle ? { ...draft, r: 0, autoAngle: false } : { ...draft };
+    const target = { ...base, entered:true, custom:true };
+    const m0 = measure(target);
+    trial = !m0.floor && m0.diagonal && m0.pose ? adoptPose(target) : resized ? place(target) : place(target,draft.x,draft.y,false);
     shut(true); onApply();
   }
   const opts = h('div',{cls:'q-units',role:'group','aria-label':tr('Units','Μονάδες')},
@@ -171,10 +175,10 @@ export function startTrial(A, el) {
   const cv=h('canvas',{id:'q-plan',tabindex:'0',role:'application','aria-describedby':'q-help'});
   const badge=h('span',{id:'q-note'}), undo=btn(tr('Undo move','Αναίρεση κίνησης'),()=>{ if (steps.length) {trial=steps.pop();render();} },'ic','undo');
   const keep = state => { if(steps.length>=30) steps.shift(); steps.push(state); };
-  const rotate=()=>{ keep(trial);trial=place({...trial,r:(trial.r+90)%360},trial.x,trial.y,false);render(); };
+  const rotate=()=>{ keep(trial);trial=place({...trial,r:(trial.r+90)%360,autoAngle:false},trial.x,trial.y,false);render(); };
   const turn=btn(tr('Rotate 90°','Στροφή 90°'),rotate,'soft','turn');
   turn.id='q-rotate';
-  const center=btn(tr('Center','Κέντρο'),()=>{keep(trial);trial=place(trial);render();},'soft','whole');
+  const center=btn(tr('Center','Κέντρο'),()=>{keep(trial);trial=adoptPose(trial);render();},'soft','whole');
   const actions=h('div',{cls:'q-actions'},undo,turn,center);
   const stage=h('div',{id:'trial'},badge,cv,actions,
     h('span',{cls:'vh',id:'q-help'},tr('Arrow keys move 1 cm. Shift moves 5 cm. R rotates.','Μετακίνηση με βέλη ανά 1 εκ., με Shift ανά 5 εκ. Στροφή με R.')));
@@ -182,7 +186,7 @@ export function startTrial(A, el) {
   const presets=h('div',{cls:'q-presets',role:'group','aria-label':tr('Furniture','Έπιπλα')},
     choices.map(kind => h('button',{type:'button','data-piece':kind,on:{click:()=>{
       if(trial.kind===kind) return;
-      keep(trial); trial=preset(kind,trial); render();
+      keep(trial); trial=adoptPose(preset(kind,trial)); render();
     }}},glyph(kind),h('span',null,thing(kind)))));
   const change=first=>{const before=trial;measurements(()=>{keep(before);render();},first);};
   const row=key=>h('button',{type:'button',on:{click:()=>change(key)}},h('span'),h('b'),icon('back'));
@@ -212,7 +216,7 @@ export function startTrial(A, el) {
       tr('Continue in 2D','Συνέχεια σε κάτοψη') : tr('Use my measurements','Βάλε τις διαστάσεις σου')));
     undo.disabled=!steps.length;
     cv.setAttribute('aria-label',[badge.textContent,space.children[1].textContent,thing(p.kind),
-      item.children[1].textContent,p.r+'°',tr('Left','Αριστερά')+' '+size(p.x-m.w/2),
+      item.children[1].textContent,num(p.r,1)+'°',tr('Left','Αριστερά')+' '+size(p.x-m.w/2),
       tr('Top','Πάνω')+' '+size(p.y-m.d/2)].join(', '));
     if(!frame) frame=requestAnimationFrame(draw);
   }

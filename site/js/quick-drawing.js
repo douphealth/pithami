@@ -147,8 +147,10 @@ export function paintTrial(cv, p, fmt, dark) {
   c.translate(-p.w*s/2,-p.d*s/2);
   furniture(c,p.kind,p.w*s,p.d*s); c.restore();
   if(m.state==='no') {
+    c.save(); c.translate(X,Y); c.rotate(p.r*Math.PI/180);
     c.strokeStyle='#ae3525'; c.lineWidth=3;
-    c.strokeRect(X-m.w*s/2,Y-m.d*s/2,m.w*s,m.d*s);
+    c.strokeRect(-p.w*s/2,-p.d*s/2,p.w*s,p.d*s);
+    c.restore();
   }
   // Distances are from a real edge of the piece to the wall, never a corridor width.
   function gap(a,b,length,rot) {

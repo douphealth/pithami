@@ -2,6 +2,7 @@
    Nothing here asks the internet for anything. Places on the picture are dots of the straight picture at half size, as in trace-worker.js. */
 import { bounds, area, clamp, clockwise, simple, inside } from './geom.js';
 import { OPEN } from './catalog.js';
+import { M } from './sure.js';
 import { tape, NUM } from './draw.js';
 
 /* ================= finding things near a finger ================= */
@@ -110,13 +111,39 @@ export function guessTypes(rooms, k) {
 /* ================= normal rooms of the app ================= */
 /* D.rooms with their names → rooms that know their place in the same home: home = which home, place = where their own 0, 0 lies in it, in cm */
 export function toRooms(D, nameFor, id) {
-  const k = scaleOf(D), R = D.rooms.filter(r => fair(r.poly)); if (!k || !R.length) return []; const C = R.map(r => clockwise(polyCm(r.poly, k)).map(p => p.map(Math.round))), all = C.map(bounds), ox = Math.min(...all.map(b => b[0])), oy = Math.min(...all.map(b => b[1])), count = {}, used = {}; for (const r of R) if (!r.name) count[r.type] = (count[r.type] || 0) + 1;
+  const k = scaleOf(D), R = D.rooms.filter(r => fair(r.poly)); if (!k || !R.length) return []; const C = R.map(r => clockwise(polyCm(r.poly, k)).map(p => p.map(Math.round))), all = C.map(bounds), ox = Math.min(...all.map(b => b[0])), oy = Math.min(...all.map(b => b[1])), count = {}, used = {}, now = Date.now(), calibrated = !!(D.first && !D.first.about), wallSrc = calibrated ? 'cal' : 'guess'; for (const r of R) if (!r.name) count[r.type] = (count[r.type] || 0) + 1;
   return R.map((r, i) => {
-    const b = all[i], poly = C[i].map(p => [p[0] - b[0], p[1] - b[1]]), n = poly.length, flip = turnOf(r.poly) < 0, wall = j => { const a = poly[j], c = poly[(j + 1) % n]; return Math.hypot(c[0] - a[0], c[1] - a[1]); }, openings = [];
-    if (!flip) for (const o of r.doors || []) { const K = OPEN[o.kind], L = wall(o.wall), a = r.poly[o.wall], c = r.poly[(o.wall + 1) % n], f = L / (Math.hypot(c[0] - a[0], c[1] - a[1]) || 1); if (!K || L < 30) continue; const w = clamp(Math.round(o.w * f), 40, Math.min(L, 600)), at = clamp(Math.round(o.at * f), 0, L - w); openings.push({ id: 'o' + (openings.length + 1), kind: o.kind, wall: o.wall, at, w, h: K.h, sill: K.sill, hinge: o.hinge === 'b' ? 'b' : 'a', swing: o.swing === 'out' ? 'out' : 'in' }); }
-    if (!openings.some(o => o.kind === 'door' || o.kind === 'opening')) { let w = 0, m = 0; for (let j = 0; j < n; j++) { const L = wall(j) - (openings.some(o => o.wall === j) ? 1e4 : 0); if (L > m) { m = L; w = j; } } if (m > 110) openings.push({ id: 'o' + (openings.length + 1), kind: 'door', wall: w, at: 10, ...OPEN.door, hinge: 'a', swing: 'in' }); }
+    const b = all[i], poly = C[i].map(p => [p[0] - b[0], p[1] - b[1]]), n = poly.length, flip = turnOf(r.poly) < 0, wall = j => { const a = poly[j], c = poly[(j + 1) % n]; return Math.hypot(c[0] - a[0], c[1] - a[1]); }, openings = [], usedIds = new Set();
+    const traced = Array.isArray(r.doors) ? r.doors : [];
+    for (const o of traced) {
+      const K = OPEN[o.kind]; if (!K || !Number.isInteger(o.wall) || o.wall < 0 || o.wall >= n) continue;
+      const a = r.poly[o.wall], c = r.poly[(o.wall + 1) % n], origLen = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      const newWall = flip ? (n - 2 - o.wall + n) % n : o.wall, L = wall(newWall);
+      if (L < 30 || origLen < 1e-6) continue;
+      const f = L / origLen, w = clamp(Math.round(o.w * f), 40, Math.min(L, 600));
+      const rawAt = flip ? (origLen - o.at - o.w) * f : o.at * f;
+      const at = clamp(Math.round(rawAt), 0, Math.max(0, L - w));
+      const hasH = typeof o.h === 'number' && Number.isFinite(o.h) && o.h >= 20 && o.h <= 600;
+      const h = hasH ? Math.round(o.h * 10) / 10 : K.h;
+      const sill = typeof o.sill === 'number' && Number.isFinite(o.sill) && o.sill >= 0 ? Math.round(o.sill * 10) / 10 : K.sill;
+      const confirmed = o.confirmed === true && hasH;
+      const hinge = flip ? (o.hinge === 'b' ? 'a' : 'b') : (o.hinge === 'b' ? 'b' : 'a');
+      const swing = o.swing === 'out' ? 'out' : o.swing === 'slide' ? 'slide' : 'in';
+      let oid = typeof o.id === 'string' && /^[\w-]{1,24}$/.test(o.id) && !usedIds.has(o.id) ? o.id : 'o' + (openings.length + 1);
+      while (usedIds.has(oid)) oid = 'o' + (openings.length + 1 + usedIds.size);
+      usedIds.add(oid);
+      const wM = confirmed ? M(w, 'tape', { ok: true, t: now }) : o.sure?.w ? { ...o.sure.w, v: w } : M(w, wallSrc, { t: now });
+      const hM = hasH ? (confirmed ? M(h, 'tape', { ok: true, t: now }) : o.sure?.h ? { ...o.sure.h, v: h } : M(h, 'typed', { t: now })) : M(h, 'guess', { gone: true, t: now });
+      openings.push({ id: oid, kind: o.kind, wall: newWall, at, w, h, sill, hinge, swing, confirmed, sure: { w: wM, h: hM } });
+    }
+    if (!traced.length && !openings.some(o => o.kind === 'door' || o.kind === 'opening')) {
+      let w = 0, m = 0; for (let j = 0; j < n; j++) { const L = wall(j) - (openings.some(o => o.wall === j) ? 1e4 : 0); if (L > m) { m = L; w = j; } }
+      if (m > 110) openings.push({ id: 'o' + (openings.length + 1), kind: 'door', wall: w, at: 10, ...OPEN.door, hinge: 'a', swing: 'in', confirmed: false, sure: { w: M(OPEN.door.w, 'guess', { gone: true, t: now }), h: M(OPEN.door.h, 'guess', { gone: true, t: now }) } });
+    }
+    const confirmedDoor = openings.some(o => (o.kind === 'door' || o.kind === 'opening') && o.confirmed);
     let name = r.name || nameFor(r.type); if (!r.name && count[r.type] > 1) { used[r.type] = (used[r.type] || 0) + 1; name += ' ' + used[r.type]; }
-    return { v: 2, id: 'm' + id + (r.k || i).toString(36), name: name.slice(0, 40), type: r.type, poly, h: 270, guess: { size: !!(D.first && D.first.about), door: true, window: true }, openings, items: [], fixed: [], style: '', floor: '', home: 'h' + id, place: [b[0] - ox, b[1] - oy] };
+    const sure = { walls: poly.map((_, j) => M(wall(j), wallSrc, { t: now })), h: M(270, 'guess', { gone: true, t: now }) };
+    return { v: 2, id: 'm' + id + (r.k || i).toString(36), name: name.slice(0, 40), type: r.type, poly, h: 270, guess: { size: !calibrated, height: true, door: !confirmedDoor, window: !openings.some(o => o.kind === 'window' || o.kind === 'balcony') }, sure, openings, items: [], fixed: [], style: '', floor: '', home: 'h' + id, place: [b[0] - ox, b[1] - oy] };
   });
 }
 

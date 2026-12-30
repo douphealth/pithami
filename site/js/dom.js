@@ -1,6 +1,6 @@
 /* Small tools for the page: make elements, icons, the number box that is a piece of tape, messages, the sheet from below. */
 import { t, readSize, metres } from './words.js';
-import { buzz } from './plan.js';
+export const buzz = ms => { try { if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(ms); } catch { } };
 
 export const $ = s => document.querySelector(s);
 export function h(tag, at, ...kids) {

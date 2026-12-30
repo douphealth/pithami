@@ -6,10 +6,10 @@
 
 What it takes:
 
-1. A Mac with Xcode, an iPhone or iPad with LiDAR, an Apple developer account for the App Store.
-2. A new iOS app project (SwiftUI, iOS 17), with this file in place of the generated one.
-3. `NSCameraUsageDescription` in Info.plist.
-4. A run on a real device. RoomPlan does not work in the simulator.
+1. A Mac with Xcode 15+, XcodeGen (optional) or a new SwiftUI iOS 17 project, an iPhone or iPad with LiDAR, and an Apple developer account for signing/App Store.
+2. With XcodeGen on macOS: run `xcodegen generate` in `native/ios/` using `project.yml` and `Info.plist` (which sets `NSCameraUsageDescription`).
+3. Build and run on a physical LiDAR device. RoomPlan does not work in the Simulator.
+4. Record independently tape-measured rooms following `docs/BENCHMARK-PROTOCOL.md` and evaluate with `node test/benchmark-eval.mjs <trials.jsonl>` before treating margins as empirically calibrated.
 
 How it talks to the page:
 

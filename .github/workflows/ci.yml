@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      production_smoke:
+        description: "Run signed-out read-only smoke check against https://pithami.pages.dev/"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  unit-and-browser-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install pinned dependencies
+        run: npm ci
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Stamp check and deterministic unit tests
+        run: npm test
+      - name: Browser E2E — Quick Fit
+        env:
+          NO_SANDBOX: "1"
+        run: npm run test:quick
+      - name: Browser E2E — Bilingual Routes
+        env:
+          NO_SANDBOX: "1"
+        run: npm run test:routes
+      - name: Browser E2E — Reliability, SW & Offline
+        env:
+          NO_SANDBOX: "1"
+        run: npm run test:browser
+      - name: Browser E2E — v10 Core Flows
+        env:
+          NO_SANDBOX: "1"
+        run: npm run test:new
+      - name: Browser E2E — Remediation Gates (P0.1–P1.2)
+        env:
+          NO_SANDBOX: "1"
+        run: npm run test:remediation
+      - name: Browser E2E — Full End-to-End Acceptance (P0.1–P1.2, SQLite Payment Funnel, A4/Letter, AXTree)
+        env:
+          NO_SANDBOX: "1"
+        run: npm run test:acceptance
+      - name: Publish release version marker and test summary
+        if: always()
+        run: |
+          node -e "const fs=require('fs'),sw=fs.readFileSync('site/sw.js','utf8');const v=sw.match(/const V = '([^']+)'/)[1];const core=(sw.match(/const CORE = \[([\s\S]*?)\];/)[1].match(/'[^']+'/g)||[]).length;const files=(sw.match(/: 'sha256-/g)||[]).length;fs.writeFileSync('qa-summary.json',JSON.stringify({commit:process.env.GITHUB_SHA,version:v,coreFiles:core,manifestFiles:files,timestamp:new Date().toISOString()},null,2));"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-report
+          path: qa-summary.json
+
+  production-smoke-readonly:
+    if: github.event_name == 'workflow_dispatch' && inputs.production_smoke == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Signed-out read-only production smoke check
+        run: |
+          node -e "
+          const assert = require('node:assert/strict');
+          (async () => {
+            const [home, el, offer, sw] = await Promise.all([
+              fetch('https://pithami.pages.dev/en/').then(r => r.text()),
+              fetch('https://pithami.pages.dev/el/').then(r => r.text()),
+              fetch('https://pithami.pages.dev/api/offer').then(r => r.json()),
+              fetch('https://pithami.pages.dev/sw.js').then(r => r.text())
+            ]);
+            assert(home.includes('lang=\"en\"') && el.includes('lang=\"el\"'));
+            assert.equal(offer.enabled, false, 'payments must stay disabled unless explicitly enabled');
+            const m = sw.match(/const V = '([^']+)'/);
+            assert(m && m[1].startsWith('pithami2-'));
+            console.log('LIVE SMOKE OK:', m[1], 'offer:', JSON.stringify(offer));
+          })();
+          "

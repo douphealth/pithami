@@ -2,7 +2,7 @@
 import { S, nameOf } from '../store.js';
 import { t, thing, lang } from '../words.js';
 import { h, btn, sheet, shut } from '../dom.js';
-import { list, full, soft } from '../sure.js';
+import { list, full, soft, provenance } from '../sure.js';
 import { named, told, span } from '../words-sure.js';
 import { measureIt } from './answer.js';
 import { send, fileName } from './menu.js';
@@ -17,5 +17,5 @@ export function doubt(A) {
   sheet(t('su_how'), [h('p', { cls: 'hint' }, t('su_howS')), h('ul', { cls: 'su-list' }, L.map(row)), h('div', { cls: 'foot' }, btn(t('su_file'), () => file(A), 'soft', 'copy'))], { cls: 'tall' });
 }
 /* the same room, readable by this app and by anything else: every length with value, low, high, source, confidence, time */
-export const roomFile = room => ({ app: 'pithami', format: 1, made: new Date().toISOString(), units: 'cm', name: nameOf(room), room: clean(room), measurements: lines(room).map(q => ({ what: q.what, ...(q.i !== undefined ? { wall: q.i + 1 } : {}), ...(q.id ? { id: q.id, kind: q.kind, side: { w: 'width', d: 'depth', h: 'height' }[q.key] } : {}), ...full(q.m) })) });
+export const roomFile = room => ({ app: 'pithami', format: 1, made: new Date().toISOString(), units: 'cm', name: nameOf(room), provenance: provenance(room), room: clean(room), measurements: lines(room).map(q => ({ what: q.what, ...(q.i !== undefined ? { wall: q.i + 1 } : {}), ...(q.id ? { id: q.id, kind: q.kind, side: { w: 'width', d: 'depth', h: 'height' }[q.key] } : {}), ...full(q.m) })) });
 export function file(A) { void A; send(new Blob([JSON.stringify(roomFile(S.room), null, 1)], { type: 'application/json' }), fileName('json'), 'su_file'); }

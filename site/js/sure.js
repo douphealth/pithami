@@ -31,10 +31,27 @@ export const full = m => ({ value: m.v, low: r1(Math.max(0, m.v - m.e)), high: r
 
 /* ---------- reading a room ---------- */
 export function wallM(room, i, ws = walls(room.poly)) {
-  const v = ws[i].len, g = room.guess || {}, q = cleanM(room.sure?.walls?.[i], v); if (g.verified) return M(v, 'tape', { ok: true, t: q?.t }); if (q) return q;
+  const v = ws[i].len, g = room.guess || {}, q = cleanM(room.sure?.walls?.[i], v);
+  if (g.draft) return q && q.gone ? q : M(v, 'guess', { e: Math.max(v * 0.5, 50), gone: true, t: q?.t });
+  if (g.verified && !g.illustrative) return M(v, 'tape', { ok: true, t: q?.t }); if (q) return q;
   return M(v, g.photo ? 'photo' : g.size ? 'guess' : 'typed');
 }
-export function heightM(room) { const v = room.h, g = room.guess || {}, q = cleanM(room.sure?.h, v); if (g.verified) return M(v, 'tape', { ok: true, t: q?.t }); return q || M(v, g.height === false ? 'typed' : g.photo ? 'photo' : 'guess'); }
+export function heightM(room) {
+  const v = room.h, g = room.guess || {}, q = cleanM(room.sure?.h, v);
+  if (g.draft) return q && q.gone ? q : M(v, 'guess', { e: Math.max(v * 0.3, 50), gone: true, t: q?.t });
+  if (g.verified && !g.illustrative) return M(v, 'tape', { ok: true, t: q?.t }); return q || M(v, g.height === false ? 'typed' : g.photo ? 'photo' : 'guess');
+}
+export function provenance(room) {
+  const g = room?.guess || {};
+  if (g.draft) return 'no_geometry';
+  if (g.illustrative) return 'illustrative';
+  const w = roomWorst(room);
+  if (w.gone) return 'no_geometry';
+  if (w.s === 'tape' && w.ok) return 'measured';
+  if (w.s === 'typed' || w.s === 'shop') return 'entered';
+  if (w.s === 'lidar' || w.s === 'depth' || w.s === 'track' || w.s === 'cal') return 'calibrated_estimate';
+  return 'uncalibrated_estimate';
+}
 /* a door that was put in with one tap has the usual size until somebody types or confirms another */
 export function openM(room, o, k) {
   const q = cleanM(o.sure?.[k], o[k]); if (o.confirmed) return M(o[k], 'tape', { ok: true, t: q?.t }); if (q) return q;
@@ -75,14 +92,20 @@ export function spanM(room, axis, ws = walls(room.poly)) {
 }
 /* one piece where it stands: how much is left over across it, along it and above it, and how far each of these can be trusted */
 export function spot(room, it) {
-  const G = gaps(room, it.id && room.items.some(i => i.id === it.id) ? it.id : it) || {}, odd = Math.round(turn(it.r) / 90) % 2, ws = walls(room.poly), out = [];
+  const G = gaps(room, it.id && room.items.some(i => i.id === it.id) ? it.id : it) || {}, angled = Math.abs(turn(it.r) % 90) > 1e-6 && Math.abs(turn(it.r) % 90 - 90) > 1e-6, odd = Math.round(turn(it.r) / 90) % 2, ws = walls(room.poly), out = [], isDraft = !!room.guess?.draft, ungrounded = isDraft || !!room.guess?.illustrative;
   for (const [axis, a, b] of [[0, 'w', 'e'], [1, 'n', 's']]) {
     if (!G[a] || !G[b]) continue; const k = (axis === 1) === !odd ? 'd' : 'w', span = spanM(room, axis, ws), parts = [{ what: 'wall', i: span.i, m: span.m }, { what: 'item', id: it.id, kind: it.kind, key: k, m: itemM(it, k) }];
+    if (angled) {
+      const otherSpan = spanM(room, 1 - axis, ws), otherK = k === 'w' ? 'd' : 'w';
+      if (otherSpan.i !== span.i) parts.push({ what: 'wall', i: otherSpan.i, m: otherSpan.m });
+      parts.push({ what: 'item', id: it.id, kind: it.kind, key: otherK, m: itemM(it, otherK) });
+    }
     for (const q of [G[a], G[b]]) { const n = q.to !== 'wall' && room.items.find(i => i.id === q.to); if (n) { const r = Math.round(turn(n.r) / 90) % 2, nk = (axis === 1) === !r ? 'd' : 'w'; parts.push({ what: 'item', id: n.id, kind: n.kind, key: nk, m: itemM(n, nk) }); } }
-    out.push(check(axis ? 'down' : 'across', G[a].cm + G[b].cm, 0, parts));
+    const res = check(axis ? 'down' : 'across', G[a].cm + G[b].cm, 0, parts);
+    out.push(isDraft ? { ...res, soft: true, state: 'unsure' } : ungrounded && res.state !== 'no' ? { ...res, soft: true, state: 'unsure' } : res);
   }
   /* a ceiling that even its lowest guess leaves far above the piece is no question worth asking */
-  const H = headroom(room, it), up = check('up', H.gap, 3, [{ what: 'height', m: heightM(room) }, { what: 'item', id: it.id, kind: it.kind, key: 'h', m: itemM(it, 'h') }]); /* with a ceiling that nobody measured: far more than enough is enough, and too tall is too tall until somebody measures */ out.push(up.state === 'unsure' && up.low > 30 ? { ...up, soft: false, state: 'fits' } : up.soft && up.slack < -0.05 ? { ...up, state: 'no' } : up); return out;
+  const H = headroom(room, it), up = check('up', H.gap, 3, [{ what: 'height', m: heightM(room) }, { what: 'item', id: it.id, kind: it.kind, key: 'h', m: itemM(it, 'h') }]); /* with a ceiling that nobody measured: far more than enough is enough, and too tall is too tall until somebody measures */ out.push(isDraft ? { ...up, soft: true, state: 'unsure' } : !ungrounded && up.state === 'unsure' && up.low > 30 ? { ...up, soft: false, state: 'fits' } : up.soft && up.slack < -0.05 ? { ...up, state: 'no' } : ungrounded && up.state !== 'no' ? { ...up, soft: true, state: 'unsure' } : up); return out;
 }
 /* the axis that decides */
 export const hardest = L => L.slice().sort((a, b) => RANK[b.state] - RANK[a.state] || a.low - b.low)[0] || null;
@@ -103,7 +126,7 @@ export function wayM(o, k, room) {
 const TALL = new Set(['h', 'c', 'dh']), FAR = 30;
 export function certain(test, o, s, air, at, box) {
   const r = test(o, s, air), keys = Object.keys(at), move = (k, dir) => ({ ...o, ...Object.fromEntries(keys.map(q => [q, Math.max(1, o[q] - dir * at[q].e)])) }), size = dir => s.map((v, i) => Math.max(1, v + dir * box[i].e)), tight = move(0, 1), large = size(1), same = k => [FAR, -FAR].every(d => test({ ...o, [k]: Math.max(1, o[k] + d) }, s, air).state === r.state) && test({ ...tight, [k]: Math.max(1, o[k] - FAR) }, large, air).state === test(tight, large, air).state,
-    parts = [...keys.map(k => ({ what: 'way', key: k, m: at[k], ...(TALL.has(k) && soft(at[k]) && same(k) ? { far: true } : {}) })), ...box.map((m, i) => ({ what: 'item', key: DIM[i], m }))], weak = parts.some(p => soft(p.m) && !p.far); let state;
+    parts = [...keys.map(k => ({ what: 'way', key: k, m: at[k], ...(TALL.has(k) && soft(at[k]) && !at[k].gone && same(k) ? { far: true } : {}) })), ...box.map((m, i) => ({ what: 'item', key: DIM[i], m }))], weak = parts.some(p => soft(p.m) && !p.far); let state;
   if (r.state === 'no') state = test(move(0, -1), size(-1), 0).state === 'no' ? 'no' : weak ? 'unsure' : 'tight'; else if (r.state === 'fits') state = test(move(0, 1), size(1), air).state === 'fits' ? weak ? 'unsure' : 'fits' : weak ? 'unsure' : 'tight'; else state = weak ? 'unsure' : 'tight';
   return { ...r, exact: r.state, state, parts, weak };
 }

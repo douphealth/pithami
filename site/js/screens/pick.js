@@ -28,7 +28,7 @@ export const view = { q: '', room: '' }; // what is typed, which room is open; s
 const shelves = () => import('./shelves.js');
 /* the look of this screen: fetched in a quiet moment, so that it is there when the screen opens */
 const css = () => sheetCss || (sheetCss = new Promise(r => document.head.append(h('link', { rel: 'stylesheet', href: new URL('../../pieces.css', import.meta.url).href, on: { load: r, error: r } }))));
-(window.requestIdleCallback || (f => setTimeout(f, 200)))(css);
+if (typeof window !== 'undefined' && typeof document !== 'undefined') (window.requestIdleCallback || (f => setTimeout(f, 200)))(css);
 
 /* long names may break where the word is made of two */
 const soft = s => s.replace('Παπουτσοθήκη', 'Παπουτσο\u00adθήκη').replace('Πετσετοκρεμάστρα', 'Πετσετο\u00adκρεμάστρα').replace('Εντοιχισμένος', 'Εντοιχι\u00adσμένος');

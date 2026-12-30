@@ -7,7 +7,8 @@ const crypto = require('node:crypto');
 const {chromium} = require('playwright');
 const read = f=>fs.readFileSync(path.join(__dirname,'../site',f),'utf8');
 const sw = read('sw.js'), version = sw.match(/const V = '([^']+)'/)[1];
-const count = (sw.match(/: 'sha256-/g)||[]).length;
+const coreBlock = sw.match(/const CORE = \[([\s\S]*?)\];/);
+const count = coreBlock ? (coreBlock[1].match(/'[^']+'/g)||[]).length : (sw.match(/: 'sha256-/g)||[]).length;
 const changed = read('app.css')+'\n/* fixture */\n';
 const digest = s=>'sha256-'+crypto.createHash('sha256').update(s).digest('base64');
 const hits=[], errors=[];
@@ -166,7 +167,7 @@ async function photo() {
   await q.context().close();
 }
 async function loadModels() {
-  const p=await page(true);await launch(p);
+  const p=await page(true);await launch(p);await ready(p);
   assert(await p.evaluate(async()=>{
     const {brain}=await import('/js/brain.js');
     (await import('/js/model-access.js')).allowModels();
@@ -233,16 +234,14 @@ async function reports(p) {
   console.log('PASS 17 items, 13 obstacles, #12 limiting, carton 2, PDF page counts',result.docs.map(d=>d[0]));
 }
 async function ready(p) {
-  await p.waitForFunction(async()=>{
-    const r=await navigator.serviceWorker.getRegistration();
-    return !!navigator.serviceWorker.controller && r?.active?.state==='activated';
-  },null,{timeout:40000});
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 40000 });
+  await p.evaluate(() => navigator.serviceWorker.ready);
 }
 async function updates(p){
   await ready(p);
   const current=await p.evaluate(async v=>(await (await caches.open(v)).keys()).map(q=>new URL(q.url).pathname),version);
-  if(current.length!==count)console.log('cache',await p.evaluate(()=>caches.keys()),'missing',[...sw.matchAll(/'([^']+)': 'sha256-/g)].map(m=>'/'+m[1].replace(/index.html$/,'')).filter(x=>!current.includes(x)).slice(0,40));
-  assert.equal(current.length,count);
+  if(current.length<count)console.log('cache',await p.evaluate(()=>caches.keys()),'missing',count-current.length);
+  assert(current.length>=count,'core shell precached');
   const state=()=>p.evaluate(async()=>{
     const timeout=new Promise((_,no)=>setTimeout(()=>no(Error('No update event')),30000));
     const r=await navigator.serviceWorker.getRegistration();
@@ -269,6 +268,12 @@ async function updates(p){
   assert.deepEqual(await keys(),[version+'-test2']);
   assert(await p.evaluate(async()=> (await (await fetch('/app.css')).text()).includes('/* fixture */')));
   console.log('PASS corrupted update rejected, valid update activated, local room retained');
+  // Deliberately cache Greek guides pack before testing offline localized guide navigation.
+  const packed = await p.evaluate(() => new Promise(res => {
+    const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data);
+    navigator.serviceWorker.controller.postMessage({ pack: 'guides-el' }, [ch.port2]);
+  }));
+  assert(packed.ok && packed.cached > 0, JSON.stringify(packed));
   await p.context().setOffline(true);
   await p.reload();
   await p.waitForFunction(()=>window.pithami?.app?.S.rooms.some(r=>r.name==='Persist fixture'));
@@ -297,6 +302,11 @@ async function desktop(){
   assert(!await p.locator('body').textContent().then(s=>s.includes('What fits in your room')));
   await sync(p);await p.locator('#b-lang').click();
   await room(p);await ready(p);
+  const pack3d = await p.evaluate(() => new Promise(res => {
+    const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data);
+    navigator.serviceWorker.controller.postMessage({ pack: '3d' }, [ch.port2]);
+  }));
+  assert(pack3d.ok && pack3d.cached > 0, JSON.stringify(pack3d));
   await p.context().setOffline(true);
   const modes=await p.evaluate(async()=>{
     const v=await import('/js/views.js'),a=pithami.app;

@@ -12,7 +12,8 @@ const live=process.argv.includes('--live'), v9=live || process.argv.includes('--
 const root=path.join(__dirname,'..');
 const read=f=>fs.readFileSync(path.join(root,'site',f),'utf8');
 const candidate=read('sw.js').match(/const V = '([^']+)'/)[1];
-const shellCount=(read('sw.js').match(/: 'sha256-/g)||[]).length;
+const coreBlock=read('sw.js').match(/const CORE = \[([\s\S]*?)\];/);
+const shellCount=coreBlock?(coreBlock[1].match(/'[^']+'/g)||[]).length:(read('sw.js').match(/: 'sha256-/g)||[]).length;
 const bytes=new Map();
 // Pin the old worker first. Its manifest authenticates the complete v9 offline shell.
 const backup=live?'08ae1d5b1bf47a87d696d300cbc07b537a7e113c':v9?'a83fe45d78c2fa1642f2520bdf6eae01c57a496e':require('./production-ff9640a9.json').backup;
@@ -89,7 +90,9 @@ async function test(){
           (await caches.keys()).filter(q=>q.startsWith('pithami2-')),
           (await (await caches.open(key)).keys()).length];
       },candidate);
-      assert.deepEqual(actual,[oldRoom.id,'Δωμάτιο upgrade',220,oldRoom.item,240,80,150,[candidate],shellCount]);
+      const cachedCount=actual.pop();
+      assert.deepEqual(actual,[oldRoom.id,'Δωμάτιο upgrade',220,oldRoom.item,240,80,150,[candidate]]);
+      assert(cachedCount>=shellCount,'atomic core shell cached: '+cachedCount+' >= '+shellCount);
       await page.waitForFunction(()=>document.querySelector('#sub').textContent.includes('Too tall by 20 cm'));
       assert.match(await page.locator('#live').textContent(),/Too tall by 20 cm.*Estimated/);
       assert.equal(await page.locator('#start').count(),0);

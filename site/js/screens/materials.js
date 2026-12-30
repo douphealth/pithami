@@ -91,6 +91,12 @@ const FORM = {
 export default {
   mode: 'room', up: 'answer',
   draw(A, el) {
+    if (S.room.guess?.draft) {
+      if (board) { board.end(); board = null; }
+      A.head({ word: t('draftStatus'), sub: t('unknownWall'), state: 'unsure' });
+      add(el, h('div', { cls: 'foot' }, btn(t('wa_setSize'), () => A.go('size'), 'main', 'ruler')));
+      return;
+    }
     const s = settings(), k = s.tab, m = measure(S.room), v = values(s); if (!board) { board = new Board((g, W, H, dpr, p) => { const q = settings().tab, M = measure(S.room), V = values(), R = result(q, M, V); DRAW[q](g, W, H, dpr, p, M, R, V, palette(S.room.style, A.dark)); }, t('wa_mat')); } const fresh = board.k !== k; board.k = k;
     add(el, h('div', { cls: 'strip wa-tabs', role: 'group', 'aria-label': t('wa_mat') }, TABS.map(q => { const cv = h('canvas', { 'aria-hidden': 'true' }); cv.style.width = '58px'; cv.style.height = '40px'; sign(cv, q, A.dark); const b = h('button', { type: 'button', cls: 'tile' + (q === k ? ' on' : ''), 'aria-pressed': q === k, on: { click: () => { settings().tab = q; save(); A.draw(); } } }, cv, h('span', null, t('wa_m_' + q))); return b; })), S.room.guess.size ? h('div', { cls: 'warn wa-first' }, icon('ruler'), h('span', { cls: 'tx' }, t('wa_measureFirst')), btn(t('wa_setSize'), () => A.go('size'), 'soft')) : null, h('div', { cls: 'wa-form' }, FORM[k](A, v[k], m)), h('p', { cls: 'wa-say', id: 'wa-sum' }));
     now = head(A, k); if (!now.none) add(el, h('p', { cls: 'hint' }, t(k === 'paint' ? 'wa_coverHint' : k === 'floor' ? 'wa_perPackHint' : 'wa_exact'))); add(el, h('div', { cls: 'row foot' }, btn(t('wa_toBudget'), () => { settings().ask = k; save(); A.go('shop'); }, 'soft')));

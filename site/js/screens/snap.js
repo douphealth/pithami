@@ -144,13 +144,14 @@ function done(d, v, doubt) {
     pending = {key:JSON.stringify(D.q), id:D.id, d,v,doubt}; review(); return;
   }
   pending = null;
-  D.done = true; D.last = ''; busy = ''; WORK = []; made = { q: D.q }; keep(true); A.got({ ...d, photo: P.canvas, view: v, doubt, shot: D.shot, trust: { by: Object.values(D.refs).some(r => r && r.cm) ? 'typed' : D.by, err: D.uerr } }); }
+  D.done = true; D.last = ''; busy = ''; WORK = []; made = { q: D.q }; keep(true); A.got({ ...d, photo: P.canvas, view: v, doubt, noGeometry: !!D.lost, illustrative: !!D.example, shot: D.shot, trust: { by: Object.values(D.refs).some(r => r && r.cm) ? 'typed' : D.by, err: D.uerr } }); }
 /* the room out of the box as it stands now: after a hand has put the corners right, and when only lines were found */
 async function build(my, hand) {
   if (!D.H) { try { const r = await N.more(P, 'holes', { q: D.q }); if (my !== job) return; list(r); } catch (e) { console.warn('holes', e); D.H = []; D.hq = D.q; } if (my !== job) return; } else if (hand && D.hq && !same(D.hq, D.q)) carry();
   if (!D.back.kind) { D.back = { kind: 'wall', g: 150, a: 0 }; const v = least(); if (v && v.cm > BEHIND[0] + 25) D.back.a = Math.round(v.cm * 1.12); }
   const [o, z] = measure(); o.scale = z.by.slice().sort((a, b) => b.part - a.part)[0].kind; const d = G.draft(o, z, P.canvas), w0 = view(); let net = E;
-  /* a wall that goes on outside the photo is a guess, as long as the person has not said what was behind */ if (!D.back.own) d.sides.forEach((s, i) => { if (i % 2 === 0 && w0.L && w0.R) return; s.seen = false; s.own = Math.max(s.own, 0.28 * s.cm); s.err = Math.hypot(s.own, s.cm * z.uerr); });
+  if (D.lost) { d.sides.forEach(s => { s.seen = false; s.own = Math.max(s.cm * 0.5, 50); s.err = Math.max(s.cm * 0.5, 50); }); d.herr = Math.max(d.h * 0.3, 50); d.hown = d.herr; d.openings = []; d.items = []; }
+  /* a wall that goes on outside the photo is a guess, as long as the person has not said what was behind */ else if (!D.back.own) d.sides.forEach((s, i) => { if (i % 2 === 0 && w0.L && w0.R) return; s.seen = false; s.own = Math.max(s.own, 0.28 * s.cm); s.err = Math.hypot(s.own, s.cm * z.uerr); });
   /* the furniture, on the walls as they are now */ if (!D.example && !D.lost) try { net = E = E || (hand ? await seeing(my, true) : null); if (my !== job) return; const r = E && await N.more(P, 'room', { ...E, box: D.q, unit: z.unit, behind: Math.max(0.2, (z.D - z.d) / z.unit) }); if (r && r.ok) { const x = d.cam.eye[0] - r.at[0], y = d.cam.eye[2] - r.at[1]; d.items = r.draft.items.map(i => ({ ...i, x: i.x + x, y: i.y + y })); d.looked = true; } } catch (e) { console.warn('things', e); } if (my !== job) return;
   D.unit = z.unit; D.uerr = z.uerr; if (D.lost) d.looked = true; done(d, viewFrom({ q: D.q, unit: z.unit, at: [z.a, z.d], poly: d.poly, top: d.h, w: P.w, h: P.h, rel: z.uerr }, net), D.lost ? 'lost' : hand ? '' : only ? only : D.example || D.sure >= 0.45 ? '' : 'bad');
 }

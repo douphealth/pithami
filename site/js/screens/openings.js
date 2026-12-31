@@ -23,7 +23,7 @@ export const door = {
 export const windows = {
   get mode() { return kind; },
   draw(A, el) {
-    if (A.openId && S.room.openings.some(o => o.id === A.openId)) { panel(A, el, A.openId); return; } const has = !S.room.guess.window && S.room.openings.some(o => !isDoor(o)); A.head({ word: t(has ? 'h_window2' : 'h_window'), sub: t(has ? 's_window2' : 's_window') }); const pick = k => btn(t(k === 'window' ? 'aWindow' : 'aBalcony'), () => { kind = k; A.draw(); }, 'soft' + (kind === k ? ' on' : '')), a = pick('window'), b = pick('balcony'); a.setAttribute('aria-pressed', kind === 'window'); b.setAttribute('aria-pressed', kind === 'balcony');
+    if (A.openId && S.room.openings.some(o => o.id === A.openId)) { panel(A, el, A.openId); return; } const has = !S.room.guess.window && S.room.openings.some(o => !isDoor(o)); const door = S.room.openings.some(o => o.id === A.plan.fresh && o.kind === 'door'); /* "tap the door again" only right after it was placed */ A.head({ word: t(has ? 'h_window2' : 'h_window'), sub: t(has ? 's_window2' : door ? 's_window' : 's_door') }); const pick = k => btn(t(k === 'window' ? 'aWindow' : 'aBalcony'), () => { kind = k; A.draw(); }, 'soft' + (kind === k ? ' on' : '')), a = pick('window'), b = pick('balcony'); a.setAttribute('aria-pressed', kind === 'window'); b.setAttribute('aria-pressed', kind === 'balcony');
     const on = () => { if (S.room.guess.window) { mark(); A.use({ ...S.room, guess: { ...S.room.guess, window: false } }); unmark(); } A.go(fixedUp() ? 'answer' : 'pick'); };
     add(el, h('div', { cls: 'row' }, a, b), h('div', { cls: 'foot' }, btn(has ? t(fixedUp() ? 'done' : 'next') : t('noWindow'), on, 'main')));
   },

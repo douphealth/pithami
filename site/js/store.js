@@ -430,7 +430,7 @@ export function put(r) { const i = S.rooms.findIndex(q => q.id === r.id); if (i 
 
 export function newRoom() { const r = firstRoom(); r.id = freshId(); S.rooms.push(r); openRoom(r.id); return r; }
 export function openRoom(id) { const r = S.rooms.find(q => q.id === id); if (!r) return; S.room = r; S.sel = null; S.back = []; S.fwd = []; save(); savePast(); }
-export function removeRoom(id) { const i = S.rooms.findIndex(q => q.id === id); if (i < 0) return null; const [r] = S.rooms.splice(i, 1); S.gone.push(id); if (S.room.id === id) { if (S.rooms.length) openRoom(S.rooms.slice().sort((a, b) => (meta(b.id).t || 0) - (meta(a.id).t || 0))[0].id); else newRoom(); } save(); return () => { S.gone = S.gone.filter(q => q !== id); S.rooms.splice(i, 0, r); openRoom(id); }; }
+export function removeRoom(id) { const i = S.rooms.findIndex(q => q.id === id); if (i < 0) return null; const [r] = S.rooms.splice(i, 1), was = clone(S.meta[id]); S.gone.push(id); if (S.room.id === id) { if (S.rooms.length) openRoom(S.rooms.slice().sort((a, b) => (meta(b.id).t || 0) - (meta(a.id).t || 0))[0].id); else newRoom(); } save(); return () => { S.gone = S.gone.filter(q => q !== id); S.rooms.splice(i, 0, r); if (was) S.meta[id] = was; openRoom(id); }; } // the way in, its boxes and where the room came from belong to it
 /* did the person do anything with it? An untouched example is no room of theirs. */
 export const touched = r => r.items.length > 0 || !r.guess.size || !r.guess.door || !!r.name || !!(S.meta[r.id] && S.meta[r.id].mine);
 /* pictures without the name of the app: chosen once, kept with the rooms */

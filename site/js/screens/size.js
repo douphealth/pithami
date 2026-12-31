@@ -32,7 +32,7 @@ export default {
     $('#b-next').textContent = t(settled() ? 'done' : 'next'); $('#b-notape').textContent = t('noTape'); $('#b-notrect').textContent = t(S.room.poly.length === 4 ? 'notRect' : 'shape');
     if (quick) quick.remove(); quick = h('div', { cls: 'st-row st-usual st-sizes', role: 'group', 'aria-label': t('st_sizes') }, USUAL.map(([w, d]) => { const b = btn(metres(w).replace(/0$/, '') + ' × ' + metres(d).replace(/0$/, ''), () => { if (document.activeElement) document.activeElement.blur(); start(); set(w, d, true); end(); }, 'soft'); b.dataset.w = w; b.dataset.d = d; b.setAttribute('aria-label', t('st_usualSize', { a: metres(w), b: metres(d) })); return b; })); $('#size .pair').after(quick);
     $('#ceiling-edit')?.remove();
-    const ceiling = tapeBox({ id:'room-h', label:t('ceiling'), value:S.room.h, min:150, max:900, steps:true,
+    const ceiling = tapeBox({ id:'room-h', label:t('ceiling'), value:S.room.h, min:150, max:900, steps:true, metres:ft(),
       start, on(v) { S.room.h = v; S.room.sure = { ...(S.room.sure || {}), h: stamp(v, 'typed') }; S.room.guess.height = false; S.room.guess.verified = false; meta().mine = 1; check.checked = false; A.changed(true); live(); }, end });
     const check = h('input', {type:'checkbox', checked:!!S.room.guess.verified && !S.room.guess.size && S.room.guess.height === false && !S.room.guess.photo,
       on:{change(e) { mark(); const estimated = !e.target.checked;

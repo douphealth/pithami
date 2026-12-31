@@ -70,7 +70,8 @@ export const A = {
   photoSoon() { quietly(LATE); }, // the photo screen is one step away
   /* a picture that was chosen, dropped on the window or pasted */
   photoIn(file) { if (!file || !/^image\//.test(file.type || 'image/')) return; A.file = file; A.go('snap', S.screen === 'snap' ? 'same' : 'push'); },
-  lost(e) { console.warn(e); say(t('noOpen'), [t('tryAgain'), () => location.reload()], 9000); }
+  /* a part that is missing may belong to a version that is no longer on the server: then the newer one, if it is there, is what helps */
+  lost(e) { console.warn(e); say(t('noOpen'), [t('tryAgain'), async () => { let w = null; try { w = (await navigator.serviceWorker.getRegistration()).waiting; } catch { } if (!w) { location.reload(); return; } waitingWorker = null; flush(); w.postMessage('go'); setTimeout(() => location.reload(), 4000); }], 9000); }
 };
 /* the few steps that may be counted, after a yes (track.js) */
 const STEP = { scan: 'scan_start', snap: 'scan_start', aim: 'scan_start', got: 'scan_done', answer: 'fit_check', compare: 'compare_view' };
@@ -98,7 +99,7 @@ function chrome() {
 function measure() { const v = window.visualViewport, H = Math.round(v && v.scale < 1.02 ? v.height : innerHeight), a = $('#app'); a.style.setProperty('--h', H + 'px'); document.documentElement.classList.toggle('low', H < 470 && innerWidth < 560); $('#sheet').style.setProperty('--hs', Math.round(H * 0.9) + 'px'); a.style.top = v && v.scale < 1.02 ? Math.round(v.offsetTop) + 'px' : '0px'; if (window.scrollY && v && v.scale < 1.02 && !v.offsetTop) window.scrollTo(0, 0); if (A.plan) { A.plan.fit(); A.fitHead(); } }
 
 function start() {
-  const ROAD = /^#(aim|scan|snap|photo|way|materials|size|trace|kinds|quick|capture|compare)$/, called = ROAD.exec(location.hash), got = load(), early = boot.early.slice(), len = $('#len').value, wid = $('#wid').value; bootSize = [len, wid]; document.documentElement.lang = lang(); document.title = t('title'); chrome(); $('#app').classList.remove('fit-start'); measure(); $('#start')?.remove(); A.plan = stubPlan;
+  const ROAD = /^#(aim|scan|snap|photo|way|materials|size|trace|kinds|quick|capture|compare)$/, called = ROAD.exec(location.hash), got = load(), early = boot.early.slice(), len = $('#len').value, wid = $('#wid').value; bootSize = [len, wid]; document.documentElement.lang = lang(); document.title = t('title'); chrome(); $('#app').classList.remove('fit-start'); measure(); $('#start')?.remove(); $('#b-tools')?.remove(); A.plan = stubPlan;
   $('#b-back').onclick = () => A.back(); $('#b-undo').onclick = () => A.step(undo); $('#b-redo').onclick = () => A.step(redo); $('#b-more').onclick = () => A.menu(); $('#b-lang').onclick = () => A.language(lang() === 'el' ? 'en' : 'el');
   units(); /* a room that was just measured and not kept yet comes back, also when it is the first thing this person ever did here */ const asleep = S.screen === 'got' && S.meta.start && S.meta.start.got, to = called ? 'home' : asleep ? 'got' : history.state && /^(trace|snap)$/.test(history.state.s) && !got.got && !got.bad ? history.state.s : S.first || !(got.got || got.bad || got.again) || !got.got && /^(snap|scan|got)$/.test(S.screen) ? 'home' : S.screen; A.go(LATER[to] ? 'home' : to, 'same'); if (LATER[to]) A.go(to, 'same'); const follow = q => { if (!q) return; if (location.hash) try { history.replaceState(history.state, '', location.pathname + location.search); } catch { } A.go(q[1] === 'photo' ? 'snap' : q[1]); }; follow(called); addEventListener('hashchange', () => follow(ROAD.exec(location.hash)));
   addEventListener('popstate', e => { const s = e.state && e.state.s; if (sheetOpen()) { shut(); try { history.pushState({ s: S.screen, n: (e.state && e.state.n || 0) + 1 }, ''); } catch { } return; } if (A.sc && A.sc.pop && s !== S.screen && A.sc.pop()) { try { history.pushState({ s: S.screen, n: (e.state && e.state.n || 0) + 1 }, ''); } catch { } return; } A.go(s && (SC[s] || LATER[s]) ? s : 'home', 'pop'); });
@@ -122,8 +123,8 @@ function quietly(files) {
   const c = navigator.connection; if (c && (c.saveData || /2g/.test(c.effectiveType || ''))) return;
   const L = files.filter(f => !document.querySelector('link[href="/' + f + '"]')), one = () => { const f = L.shift(); if (!f) return; const l = document.createElement('link'); l.rel = 'modulepreload'; l.dataset.next = ''; l.href = '/' + f; l.onload = l.onerror = one; document.head.append(l); }; for (let i = 0; i < 6; i++) one();
 }
-/* photos of rooms that are no longer there */
-function sweep() { try { if (!localStorage.getItem('pithami.sweep')) return; localStorage.removeItem('pithami.sweep'); } catch { return; } import('./real-room.js').then(async m => { for (const id of await m.list()) if (!S.rooms.some(r => r.id === id)) await m.drop(id); }).catch(() => { }); }
+/* photos of rooms that are no longer there. '0': nothing is left over. Without a mark it looks once, because versions before this one left photos behind */
+function sweep() { try { if (S.first || localStorage.getItem('pithami.sweep') === '0') return; } catch { return; } import('./real-room.js').then(async m => { let all = true; for (const id of await m.list()) if (!S.rooms.some(r => r.id === id)) all = await m.drop(id) && all; if (all) localStorage.setItem('pithami.sweep', '0'); }).catch(() => { }); }
 /* cross-tab conflict prompt: neither version is lost */
 function showConflictToast(c) { if (!c) return; say(t('syncConflict'), [t('syncReview'), () => reviewConflict(c)], 14000); }
 function reviewConflict(c) {

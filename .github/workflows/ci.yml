@@ -63,6 +63,10 @@ jobs:
         env:
           NO_SANDBOX: "1"
         run: npm run test:aim-photo
+      - name: Browser E2E — Faults that must not come back
+        env:
+          NO_SANDBOX: "1"
+        run: npm run test:regressions
       - name: Publish release version marker and test summary
         if: always()
         run: |
@@ -72,6 +76,46 @@ jobs:
         with:
           name: qa-report
           path: qa-summary.json
+
+  # What passed every check above on main goes live by itself. Needs two repository secrets:
+  # CLOUDFLARE_API_TOKEN (only "Account, Cloudflare Pages, Edit") and CLOUDFLARE_ACCOUNT_ID.
+  deploy-production:
+    needs: unit-and-browser-qa
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Is there a key, and is this still the newest commit
+        id: may
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::warning::Not deployed: the Cloudflare secrets are not set"; exit 0; fi
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]; then echo "::notice::Not deployed: main has moved on, the newer run deploys"; exit 0; fi
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+      # From inside site/, so that functions/ stays out: payments are off (docs/PAYMENTS.md).
+      - name: Deploy to Cloudflare Pages
+        if: steps.may.outputs.go == 'yes'
+        working-directory: site
+        run: npx --yes wrangler@4.177.0 pages deploy . --project-name pithami --branch main --commit-hash "$GITHUB_SHA"
+      - name: The live site answers with this version
+        if: steps.may.outputs.go == 'yes'
+        run: |
+          want=$(grep -m1 -o "pithami2-[0-9a-f]*" site/sw.js)
+          for i in $(seq 1 30); do
+            got=$(curl -fsS https://pithami.pages.dev/sw.js | grep -m1 -o "pithami2-[0-9a-f]*" || true)
+            [ "$got" = "$want" ] && { echo "Live: $got"; exit 0; }
+            sleep 5
+          done
+          echo "::error::The live site answers $got, not $want"; exit 1
 
   production-smoke-readonly:
     if: github.event_name == 'workflow_dispatch' && inputs.production_smoke == true

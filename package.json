@@ -15,6 +15,7 @@
     "test:remediation": "node test/remediation-browser.cjs",
     "test:acceptance": "node test/e2e-full-acceptance.cjs",
     "test:aim-photo": "node test/aim-photo-browser.cjs",
+    "test:regressions": "node test/regressions-browser.cjs",
     "test:upgrade:live": "node test/upgrade-production.cjs --live"
   },
   "devDependencies": {

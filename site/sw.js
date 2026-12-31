@@ -1,15 +1,15 @@
 /* Keeps one complete set of files on the phone. A set is taken only if every file has exactly the expected fingerprint,
    and it is never mixed with another one. Both lists are written by test/stamp.mjs; do not edit them by hand. */
-const V = 'pithami2-f95f0d910d';
+const V = 'pithami2-1ff453bac0';
 const FILES = {
   'aim.css': 'sha256-NbNoRIT91B9fcKXJXadDkn/WTewj1P0IhJV2IimAn8M=',
-  'app.css': 'sha256-0rZ3WLfz98kA3JylkQ6hzzAW4oUFbnfl4D669H3YQRU=',
+  'app.css': 'sha256-QUlPBCS1udPYFmEoi83oJfBRtG0HVcvHs0Veax5NiR4=',
   'app.webmanifest': 'sha256-JA7hobqvu7LHd1ciDDE/SdNucRxRN0zJqQxUHj6bDcs=',
   'cam.css': 'sha256-pKkizJYiO2KCG6RmetwsqBvPE2LfYN0rFfdqOgAA8/I=',
   'el/door-clearance/index.html': 'sha256-agq+KBEUOYgP+k6m7mMdTe/BzN7Vqoh0GI86O9qohYg=',
   'el/floor-plan/index.html': 'sha256-+geXlf881FU5W+ugRVE5+ToUeja/JvNDPZ8quz6NP+Y=',
   'el/furniture-fit/index.html': 'sha256-IVFa6QritC44b9S2aLaHj2NnM2REDitd4aBPN6puUN0=',
-  'el/index.html': 'sha256-sZ72qmJ6Y/25XMoueoF0aJha+g/knJhunfKhk/YcZaI=',
+  'el/index.html': 'sha256-4lVWoME7PM4YXkF/Fblnj2GXNvNN61NdUSFEuKxOfAc=',
   'el/paint-flooring/index.html': 'sha256-5fYkfwRlkjcSB/XCbdp0K44RCy4sSk6ljVUqg5PYpZw=',
   'el/photo-estimate/index.html': 'sha256-JWPT5vHdbayD36goHpBgA7BaI8qNpZuxaEXCU+gmGfE=',
   'el/room-planner/index.html': 'sha256-Wq/41hH/ovzOQ+3n1vICaw1G7f3wtjclJlQg+KNt2S8=',
@@ -17,7 +17,7 @@ const FILES = {
   'en/door-clearance/index.html': 'sha256-imngSE1M1xhpZuXlc9D8BJzvFbNA9j417CT0QBJ4mo8=',
   'en/floor-plan/index.html': 'sha256-RZKn653HZw/hKND6a6fYgzilQu8DAeO1UQdEbwNPk54=',
   'en/furniture-fit/index.html': 'sha256-TjyWC9b5sYAmFfG63tCBGwZke6a2GPyFgALLdGtbcCA=',
-  'en/index.html': 'sha256-hvVK+8oXPKY+v2iKKjWli8Wpy9kXhET2Y/WzOMCkAp4=',
+  'en/index.html': 'sha256-DVJNOQG6sSiiAgnUY410akxWMsygVHquYsZXysLlOlM=',
   'en/paint-flooring/index.html': 'sha256-euRs2G5zu5sHTD21wSSDWlvbNLUvH+EE6r4yEzVLNG0=',
   'en/photo-estimate/index.html': 'sha256-/E0V56DgQOuBLW83Sna7WFFSPw5QUCqmd9M8s4aDBeU=',
   'en/room-planner/index.html': 'sha256-Dyincz5SRbHemnjJ0Jti5Cf314CNPaGiApqz4TTa8Ok=',
@@ -30,7 +30,7 @@ const FILES = {
   'icon-512.png': 'sha256-Zyn5WtbrZsDyvYrt7TFWbAtNConfArxNu9LvomRLirE=',
   'icon.svg': 'sha256-jmByTzdl9V6lpN6WBLDcBpnhXwwxAv7yvXF9nTyfHIY=',
   'ideas.css': 'sha256-kpKfq+dEUdekMotuHghWSCIGHa3ZWZbxOKX9C5YHssM=',
-  'index.html': 'sha256-hvVK+8oXPKY+v2iKKjWli8Wpy9kXhET2Y/WzOMCkAp4=',
+  'index.html': 'sha256-DVJNOQG6sSiiAgnUY410akxWMsygVHquYsZXysLlOlM=',
   'js/aim-geo.js': 'sha256-ki32csDUc2XAtDG7LRD8PByZAKlziUPmfbczxRk7TlM=',
   'js/aim.js': 'sha256-Sj2t3/8nEa9eL5zoIOPd9rVLweDg+jIgy0VvreLVSzI=',
   'js/app.js': 'sha256-dIg6SbH+331dNLH/KhONw2bQPp4+nJt86Xig22zBT+M=',

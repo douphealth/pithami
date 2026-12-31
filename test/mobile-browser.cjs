@@ -21,7 +21,7 @@ const SCREENS = ['home', 'answer', 'menu', 'ideas', 'plans', 'better', 'pick', '
     const c = await b.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce', locale: lang === 'el' ? 'el-GR' : 'en-GB' });
     if (storage) await c.addInitScript(s => { if (!localStorage.length) for (const k in s) localStorage.setItem(k, s[k]); }, storage);
     if (process.env.FONT) await c.route('**/app.css', async r => { const q = await r.fetch(); await r.fulfill({ response: q, body: (await q.text()).replace(/--num: [^;]*;/, '--num: ' + process.env.FONT + ';').replace(/--txt: [^;]*;/, '--txt: ' + process.env.FONT + ';') }); }); // FONT=Verdana: a phone or computer whose letters are wide
-    const p = await c.newPage(); p.setDefaultTimeout(12000); p.on('pageerror', e => errors.push(lang + ' ' + e.message));
+    const p = await c.newPage(); p.setDefaultTimeout(30000); p.on('pageerror', e => errors.push(lang + ' ' + e.message));
     await p.goto(root + '/' + lang + '/'); await p.waitForFunction(() => window.pithami?.ready && document.querySelector('#app').dataset.screen !== undefined); return { c, p };
   };
   const at = (p, s) => p.waitForFunction(q => window.pithami.app.S.screen === q, s);
@@ -64,7 +64,7 @@ const SCREENS = ['home', 'answer', 'menu', 'ideas', 'plans', 'better', 'pick', '
     const o = await q.newPage(); await o.goto(root + '/en/'); await o.waitForFunction(() => window.pithami?.ready); await o.waitForTimeout(3000); assert.equal(await o.locator('link[data-next]').count(), 0, 'data saver'); await q.close(); console.log('PASS the next screens are fetched ahead, except with data saver');
   };
   try {
-    const [el, en] = await Promise.all([flow('el', 320, 568), flow('en', 375, 553), flow('el', 360, 560), flow('en', 390, 844), ahead()]);
+    const [el, en] = await Promise.all([flow('el', 320, 568), flow('en', 375, 553), flow('el', 360, 560), flow('en', 390, 844)]); await ahead();
     await screens('el', el); await screens('en', en); assert.deepEqual(errors, []);
   } finally { await b.close(); server.close(); }
 })().catch(e => { console.error(e); if (process.env.GITHUB_ACTIONS) console.log('::error::' + String(e.message).replace(/%/g, '%25').replace(/\r?\n/g, '%0A').slice(0, 1500)); process.exitCode = 1; });

@@ -115,7 +115,7 @@ button.accuracy.su-how { display: block; width: 100%; min-height: 44px; text-dec
 @keyframes coming { from { background-position: -60% 0; } to { background-position: 160% 0; } }
 @media (prefers-reduced-motion: reduce) { .loading #app::after { animation: none; background: #FFCE1F; } }
 /* a line under the answer that can be tapped keeps its look and gets the room of a finger */
-#sub button { position: relative; } #sub button::after { content: ''; position: absolute; inset: -9px -10px; }
+#sub button { position: relative; } #sub button::after { content: ''; position: absolute; inset: -9px 0; }
 /* the narrowest phones: width and depth still stand side by side, and the drawing keeps its height */
 @media (max-width: 345px) { .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .stp { width: 40px; } .st .mid input { font-size: 1.45rem; } }
 /* buttons that stay at the bottom while the rest scrolls under them: nothing shows below them */

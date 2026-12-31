@@ -268,5 +268,7 @@ function tidy(L, P) {
       if (out.some(q => (!FLAT[q.kind] || q.kind === i.kind) && over(i, q) > (i.kind === 'chair' || i.kind === 'stool' ? 0.6 : 0.4))) continue; }
     else if (out.some(q => (q.kind === i.kind || HUNG[q.kind] && HUNG[i.kind]) && over(i, q) > 0.25)) continue;
     out.push(i); }
+  // avoid hallucinating 4 decorative chairs on detected tables when real chairs were detected in the room
+  for (const t of out) if ((t.kind === 'dining' || t.kind === 'round') && out.some(q => q.kind === 'chair' && Math.hypot(q.x - t.x, q.y - t.y) < Math.max(t.w, t.d) / 2 + 100)) t.seats = 0;
   return out;
 }

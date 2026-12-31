@@ -93,7 +93,7 @@ function least(res, x, steps, h = 1e-5, want) {
 }
 /** the ways the phone may have been held: { R, f, v } the best first */
 function aims(p, A, S, K) {
-  const tell = !!p.f, C = [], f0 = p.f || 0.76, add = (R, f, own) => { // fold: the wall in front looks at the lens as squarely as it can
+  const tell = !!p.f && !(p.ferr >= 0.05), C = [], f0 = p.f || 0.76, add = (R, f, own) => { // fold: the wall in front looks at the lens as squarely as it can
     let y = Math.atan2(R[2], R[5]); const k = Math.round(y / (Math.PI / 2)); if (k) R = about(R, k * Math.PI / 2); const t = tune(S, R, f, K, tell); C.push({ ...t, own }); };
   const near = (K.uperr || 1) * 3.5 * RAD + 2 * RAD;
   for (const d of (p.D || []).slice(0, 5)) { const R = K.fromBox(d.q); if (K.up && angle(upOf(R), K.up) > near) continue; add(R, tell ? p.f : Math.exp(d.q[0])); }
@@ -308,7 +308,7 @@ export function whole(P) {
 export function solve(p, K = {}) {
   trustIn(p.sharp ? EXACT : QUICK);
   p = { ...p, lab: indoors(silver(p), p.W, p.H) };
-  const S = Math.max(p.w, p.h), tell = !!p.f, f0 = p.f0 || p.f || 0.77; K = { ...K, lens: p.f || 0.76, ferr: p.ferr }; const lines = strokes(p.L), tries = [];
+  const S = Math.max(p.w, p.h), tell = !!p.f && !(p.ferr >= 0.05), f0 = p.f0 || p.f || 0.77; K = { ...K, lens: p.f || 0.76, ferr: p.ferr }; const lines = strokes(p.L), tries = [];
   const base = dots(p, (p.f || 0.76) * S / p.w, (p.f || 0.76) * S / p.h); if (base.length < 200) return { ok: false, why: 'few' };
   for (const a of aims(p, base, lines, K)) {
     // the metres were made for the lens f0: another lens, other metres

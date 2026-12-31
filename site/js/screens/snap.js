@@ -86,9 +86,9 @@ const steps = () => h('ul', { cls: 'sn-steps', role: 'status' }, WORK.map(([k, v
 /* A guessed box can be adjusted, but it never becomes a result without review. */
 async function look(my) {
   pending = null; delete D.checked;
-  E = made = null; note = null; only = ''; busy = 'sn_work'; if (!WORK.length) WORK = [['open', 1], ['lines', 0], ['see', 0], ['size', 0]]; show(); work('open', 2); work('lines', 1); const lines = N.read(P).then(r => { if (my === job) work('lines', 2); return r; }).catch(e => { console.warn('read', e); return null; }); if (!D.example) work('see', 1); else { WORK = WORK.filter(w => w[0] !== 'see'); show(); }
+  E = made = null; lateJob = null; lastPlus = {}; lastLines = null; note = null; only = ''; busy = 'sn_work'; if (!WORK.length) WORK = [['open', 1], ['lines', 0], ['see', 0], ['size', 0]]; show(); work('open', 2); work('lines', 1); const lines = N.read(P).then(r => { if (my === job) work('lines', 2); return r; }).catch(e => { console.warn('read', e); return null; }); if (!D.example) work('see', 1); else { WORK = WORK.filter(w => w[0] !== 'see'); show(); }
   const w = D.example ? null : await seeing(my), a4 = w ? lines.then(q => sheet(w, q)) : null, r = await lines; if (my !== job) return; const no = w && !D.sure2 ? other4(w.lab) : ''; if (no) { refuse(no); return; } if (w) work('see', 2); else if (!D.example) { WORK = WORK.filter(q => q[0] !== 'see'); show(); } work('size', 1);
-  if (w) { let z = null; let plus = {}; try { const s = await a4; if (my !== job) return; z = await N.more(P, 'room', { ...w, ...plus = (s ? { sheet: s, /* a sheet that lies on the floor also shows which way is up */ ...(s.up && !w.up ? { up: s.up, uperr: Math.max(0.3, s.uperr || 0) } : {}) } : {}) }); } catch (e) { console.warn('room', e); } if (my !== job) return; if (z && z.ok && !D.sure2 && (z.scale && z.scale.by) !== 'typed' && (z.close && D.fault === 'blur' || wild(z.draft))) { refuse(D.fault === 'blur' ? 'blur' : 'little'); return; } E = w; if (z && z.ok) { done(...reading(z, w, r, { items: [], later: pieces(w, plus, z.draft.items), sharp: second(w, plus, r) })); return; } }
+  if (w) { let z = null; let plus = {}; try { const s = await a4; if (my !== job) return; z = await N.more(P, 'room', { ...w, ...plus = (s ? { sheet: s, /* a sheet that lies on the floor also shows which way is up */ ...(s.up && !w.up ? { up: s.up, uperr: Math.max(0.3, s.uperr || 0) } : {}) } : {}) }); } catch (e) { console.warn('room', e); } if (my !== job) return; if (z && z.ok && !D.sure2 && (z.scale && z.scale.by) !== 'typed' && (z.close && D.fault === 'blur' || wild(z.draft))) { refuse(D.fault === 'blur' ? 'blur' : 'little'); return; } E = z && z.ok && z.corr ? { ...w, corr: z.corr } : w; lastPlus = plus; lastLines = r; if (z && z.ok) { done(...reading(z, E, r, { items: [], later: pieces(E, plus, z.draft.items), sharp: second(E, plus, r) })); return; } }
   /* only the lines */ if (r && r.q) Object.assign(D, { q: r.q, rows: r.rows, sup: r.sup, sure: r.sure, ways: [r.q, ...r.more], lost: false }); else { const f = P.f || G.F0, tall = P.h > P.w; Object.assign(D, { q: [Math.log(f), tall ? 0.5 : 0, -0.07, 0, Math.log(1.3), Math.log(tall ? 1.5 : 1.3), Math.log(0.86), Math.log(tall ? 2.3 : 3.5 * f)], rows: [], sup: {}, sure: 0, ways: [], lost: true }); } D.pins = []; D.way = 0; D.unit = 0; D.by = 'guess'; D.H = D.lost ? [] : null; D.hq = D.q; D.back = { kind: '', g: 150, a: 0 };
   if (D.example) await build(my);
   else review();
@@ -127,9 +127,12 @@ async function seeing(my, quiet) {
   } catch (e) { if (e && e.why !== 'stop') { console.warn('nets', e); if (e.why === 'net') only = 'net'; } else only = 'hand'; return null; } finally { if (halt === way) halt = null; if (my === job) note = null; }
 }
 /* The furniture comes after the room: the finder looks at the photo while the person already looks at the walls. → Promise of the things for screens/got.js (come). The room is read once more with the frames, which takes less than a second and gives the same walls */
-let late = 0;
+let late = 0, lateJob = null, lastPlus = {}, lastLines = null;
 function pieces(w, extra, old) {
-  const p = P; late++; return (async () => { try { const b = await N.nets(), q = await b.look(p.canvas, { just: 'boxes' }); if (P !== p) return []; if (!q.box) return old; const all = { ...w, ...extra, boxes: q.box || [], pix: small(p.canvas) }; if (E === w) E = all; const r = await N.more(p, 'room', all); return P === p && r && r.ok ? r.draft.items : old; } catch (e) { if (!e || e.why !== 'stop') console.warn('things', e); return old; } finally { if (!--late && S.screen !== 'snap') { N.blink(); N.rest(); } } })();
+  const p = P; late++;
+  const run = (async () => { try { const b = await N.nets(), q = await b.look(p.canvas, { just: 'boxes' }); if (P !== p) return []; if (!q.box) return old; const all = { ...w, ...extra, ...(E && E.corr ? { corr: E.corr } : {}), boxes: q.box || [], pix: small(p.canvas) }; if (E === w || E && E.lab === w.lab) E = all; const r = await N.more(p, 'room', all); return P === p && r && r.ok ? r.draft.items : old; } catch (e) { if (!e || e.why !== 'stop') console.warn('things', e); return old; } finally { if (!--late && S.screen !== 'snap') { N.blink(); N.rest(); } } })();
+  lateJob = { p, run };
+  return run;
 }
 /* while somebody looks for the best corner the nets are fetched and made ready, so that the photo does not wait for them */
 let woken = false; const wakeNets = () => { if (woken || !modelsAllowed()) return; woken = true; N.nets().then(async b => { if (!b.able()) return; await b.start({ skip: 'boxes' }); await b.ahead('boxes'); }).catch(() => { woken = false; }); };
@@ -152,7 +155,27 @@ async function build(my, hand) {
   const [o, z] = measure(); o.scale = z.by.slice().sort((a, b) => b.part - a.part)[0].kind; const d = G.draft(o, z, P.canvas), w0 = view(); let net = E;
   if (D.lost) { d.sides.forEach(s => { s.seen = false; s.own = Math.max(s.cm * 0.5, 50); s.err = Math.max(s.cm * 0.5, 50); }); d.herr = Math.max(d.h * 0.3, 50); d.hown = d.herr; d.openings = []; d.items = []; }
   /* a wall that goes on outside the photo is a guess, as long as the person has not said what was behind */ else if (!D.back.own) d.sides.forEach((s, i) => { if (i % 2 === 0 && w0.L && w0.R) return; s.seen = false; s.own = Math.max(s.own, 0.28 * s.cm); s.err = Math.hypot(s.own, s.cm * z.uerr); });
-  /* the furniture, on the walls as they are now */ if (!D.example && !D.lost) try { net = E = E || (hand ? await seeing(my, true) : null); if (my !== job) return; const r = E && await N.more(P, 'room', { ...E, box: D.q, unit: z.unit, behind: Math.max(0.2, (z.D - z.d) / z.unit) }); if (r && r.ok) { const x = d.cam.eye[0] - r.at[0], y = d.cam.eye[2] - r.at[1]; d.items = r.draft.items.map(i => ({ ...i, x: i.x + x, y: i.y + y })); d.looked = true; } } catch (e) { console.warn('things', e); } if (my !== job) return;
+  /* the furniture, on the walls as they are now */ if (!D.example && !D.lost) try { net = E = E || (hand ? await seeing(my, true) : null); if (my !== job) return; const r = E && await N.more(P, 'room', { ...E, box: D.q, unit: z.unit, behind: Math.max(0.2, (z.D - z.d) / z.unit) }); if (r && r.ok) { const x = d.cam.eye[0] - r.at[0], y = d.cam.eye[2] - r.at[1]; d.items = r.draft.items.map(i => ({ ...i, x: i.x + x, y: i.y + y })); d.looked = true; }
+    if (E) {
+      d.sharp = second(E, lastPlus, lastLines);
+      if (!E.boxes) {
+        const pNow = P, qBox = D.q.slice(), unitNow = z.unit, behindNow = Math.max(0.2, (z.D - z.d) / z.unit), baseItems = d.items;
+        late++;
+        d.later = (async () => {
+          try {
+            if (lateJob && lateJob.p === pNow) await lateJob.run;
+            else { const b = await N.nets(), q = await b.look(pNow.canvas, { just: 'boxes' }); if (P === pNow && q && q.box) E = { ...E, boxes: q.box, pix: small(pNow.canvas) }; }
+            if (P !== pNow || !E || !E.boxes) return baseItems;
+            const r2 = await N.more(pNow, 'room', { ...E, box: qBox, unit: unitNow, behind: behindNow });
+            if (P !== pNow || !r2 || !r2.ok) return baseItems;
+            const x2 = d.cam.eye[0] - r2.at[0], y2 = d.cam.eye[2] - r2.at[1];
+            return r2.draft.items.map(i => ({ ...i, x: i.x + x2, y: i.y + y2 }));
+          } catch (e) { if (!e || e.why !== 'stop') console.warn('things', e); return baseItems; }
+          finally { if (!--late && S.screen !== 'snap') { N.blink(); N.rest(); } }
+        })();
+      }
+    }
+  } catch (e) { console.warn('things', e); } if (my !== job) return;
   D.unit = z.unit; D.uerr = z.uerr; if (D.lost) d.looked = true; done(d, viewFrom({ q: D.q, unit: z.unit, at: [z.a, z.d], poly: d.poly, top: d.h, w: P.w, h: P.h, rel: z.uerr }, net), D.lost ? 'lost' : hand ? '' : only ? only : D.example || D.sure >= 0.45 ? '' : 'bad');
 }
 const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-4), byHand = () => { if (!reviewed()) { review(); return; } const my = ++job; WORK = [['size', 1]]; busy = 'sn_work'; show(); build(my, true); };
@@ -345,7 +368,7 @@ export const snapScreen = {
   draw(app, e) {
     A = app; el = e; stage(); setTimeout(() => { if (S.screen !== 'snap') return; N.early(); N.nets().catch(() => { }); import('./got.js').then(m => m.ready).catch(() => { }); }, 300); if (D === null && first) D = N.readDraft(); const k = n(), hand = A.byHand, anew = A.fresh, retry = A.again; A.byHand = A.fresh = A.again = null;
     /* from the result page: another photo, or the corners of this one by hand, in the scale that the result has now */
-    if (anew) { D = P = E = made = null; first = false; N.dropDraft(); fresh4 = anew; } else if (hand && D && D.q) { first = false; if (hand.k) D.unit *= hand.k; if (hand.trust) { D.by = hand.trust.by; D.uerr = hand.trust.err; } D.hist = { [k]: 'box' }; D.step = D.last = 'box'; D.u = {}; D.sel = -1; D.ref = ''; D.open = true; keep(); tag(); if (!P) wake(); else show(); return; } else if (hand) say(t('sn_noPic'), null, 8000);
+    if (anew) { D = P = E = made = null; lateJob = null; lastPlus = {}; lastLines = null; first = false; N.dropDraft(); fresh4 = anew; } else if (hand && D && D.q) { first = false; if (hand.k) D.unit *= hand.k; if (hand.trust) { D.by = hand.trust.by; D.uerr = hand.trust.err; } D.hist = { [k]: 'box' }; D.step = D.last = 'box'; D.u = {}; D.sel = -1; D.ref = ''; D.open = true; keep(); tag(); if (!P) wake(); else show(); return; } else if (hand) say(t('sn_noPic'), null, 8000);
     /* the same photo once more, now that there may be internet */ if (retry && D) { Object.assign(D, { q: null, done: false, step: 'photo', last: '', hist: { [k]: 'photo' }, u: {}, open: true }); first = false; keep(); tag(); if (P) look(++job); else wake(); return; }
     /* a new visit, not the way back: a finished room makes place for the next photo, an unfinished one starts with its photo */ if (D && (!D.run || (history.state || {}).d !== D.run)) { if (D.done) { D = P = null; N.dropDraft(); N.dropPic(); } else { D.hist = {}; D.open = false; D.run = D.run || D.id; } }
     if (D) { if (first && D.open) D.hist[k] = D.step; D.step = allowed(D.hist[k] || 'photo'); D.sel = -1; D.ref = ''; D.open = true; if (D.step !== 'photo') D.last = D.step; keep(); tag(); } first = false;

@@ -59,6 +59,10 @@ jobs:
         env:
           NO_SANDBOX: "1"
         run: npm run test:acceptance
+      - name: Browser E2E — Camera Floor-Corner Aiming & 3D 8-Chair Fidelity
+        env:
+          NO_SANDBOX: "1"
+        run: npm run test:aim-photo
       - name: Publish release version marker and test summary
         if: always()
         run: |

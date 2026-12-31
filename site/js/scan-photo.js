@@ -47,7 +47,16 @@ function free(p, B, f0, o) {
 }
 /** the walls as a box that somebody else has found (snap-worker.js) or that the person has put right: q of snap-geo.js */
 function boxed(p, B, f0, b, o) {
-  const { F, h, eye, top0 } = frame(p, B, f0), { a, b: r, c, d } = box(b), g = o.behind ?? 0.3, H = h * (1 + c), e = o.fixed ? 1 : 0.02 * h * d; F.map = atlas(); F.edges = []; const S = Math.max(p.w, p.h), see = o.see || inView(b, p.w / S / 2, p.h / S / 2), w = (yes, err) => ({ n: yes === false ? 0 : 20, made: false, err });
+  const { F, h, eye, top0 } = frame(p, B, f0), { a, b: r, c, d } = box(b), g = o.behind ?? 0.3, H = h * (1 + c), e = o.fixed ? 1 : 0.02 * h * d;
+  if (Array.isArray(p.corr) && p.corr.length === 4 && F.dep) {
+    const cr = p.corr, dep = new Float32Array(F.dep.length);
+    for (let y = 0, i = 0; y < F.dh; y++) for (let x = 0; x < F.dw; x++, i++) {
+      const z = F.dep[i] * 100;
+      dep[i] = z > 0 ? z * Math.exp(cr[0] + cr[1] * Math.log(z / 250) + cr[2] * ((x + 0.5) / F.dw - 0.5) + cr[3] * ((y + 0.5) / F.dh - 0.5)) / 100 : 0;
+    }
+    F.dep = dep;
+  }
+  F.map = atlas(); F.edges = []; const S = Math.max(p.w, p.h), see = o.see || inView(b, p.w / S / 2, p.h / S / 2), w = (yes, err) => ({ n: yes === false ? 0 : 20, made: false, err });
   const out = { ok: true, th: 0, H, M: { H, tilt: 0, lean: 0, drift: 0, arm: 0, h: 1 }, poly: [[-a, d], [r, d], [r, -g], [-a, -g]].map(q => q.map(v => v * h)), walls: [w(see.B), w(see.R), w(false), w(see.L)], err: [e, e, 0.15 * h, e] };
   return { ok: true, F, out, q: { photo: true, eye, roof: see.C ?? !!top0, sharp: !!p.sharp, ...o }, eye, B, box: true };
 }

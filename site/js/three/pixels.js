@@ -3,14 +3,22 @@ import { clamp, inside, el } from './base.js';
 
 /* → { turn 1…8, f35 (mm, 0 = unknown), w, h as stored } from the first bytes of a JPEG */
 export function exif(buf) {
-  const v = new DataView(buf), o = { turn: 1, f35: 0, w: 0, h: 0 }; if (v.byteLength < 12 || v.getUint16(0) !== 0xFFD8) return o; let p = 2;
+  const v = new DataView(buf), o = { turn: 1, f35: 0, w: 0, h: 0 }; if (v.byteLength < 12 || v.getUint16(0) !== 0xFFD8) return o; let p = 2, fl = 0, fpx = 0, fpy = 0, fpu = 2, px = 0, py = 0;
   try {
     while (p + 9 < v.byteLength) {
       if (v.getUint8(p) !== 0xFF) break; const m = v.getUint8(p + 1), n = v.getUint16(p + 2); if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) { o.h = v.getUint16(p + 5); o.w = v.getUint16(p + 7); break; }
-      if (m === 0xE1 && v.getUint32(p + 4) === 0x45786966) { const t = p + 10, le = v.getUint16(t) === 0x4949, u2 = q => v.getUint16(t + q, le), u4 = q => v.getUint32(t + q, le), dir = (at, f) => { const c = u2(at); for (let i = 0; i < c; i++) { const e = at + 2 + i * 12; f(u2(e), u2(e + 2), e + 8); } }; let sub = 0; try { dir(u4(4), (tag, ty, e) => { if (tag === 0x112) o.turn = clamp(u2(e), 1, 8); if (tag === 0x8769) sub = u4(e); }); if (sub) dir(sub, (tag, ty, e) => { if (tag === 0xA405) o.f35 = ty === 4 ? u4(e) : u2(e); }); } catch (x) { /* damaged note: go without */ } }
+      if (m === 0xE1 && v.getUint32(p + 4) === 0x45786966) { const t = p + 10, le = v.getUint16(t) === 0x4949, u2 = q => v.getUint16(t + q, le), u4 = q => v.getUint32(t + q, le), rat = q => { const at = u4(q), d = u4(at + 4); return d ? u4(at) / d : 0; }, dir = (at, f) => { const c = u2(at); for (let i = 0; i < c; i++) { const e = at + 2 + i * 12; f(u2(e), u2(e + 2), e + 8); } }; let sub = 0; try { dir(u4(4), (tag, ty, e) => { if (tag === 0x112) o.turn = clamp(u2(e), 1, 8); if (tag === 0x8769) sub = u4(e); }); if (sub) dir(sub, (tag, ty, e) => { if (tag === 0xA405) o.f35 = ty === 4 ? u4(e) : u2(e); else if (tag === 0x920A && ty === 5) fl = rat(e); else if (tag === 0xA20E && ty === 5) fpx = rat(e); else if (tag === 0xA20F && ty === 5) fpy = rat(e); else if (tag === 0xA210) fpu = u2(e); else if (tag === 0xA002) px = ty === 4 ? u4(e) : u2(e); else if (tag === 0xA003) py = ty === 4 ? u4(e) : u2(e); }); } catch (x) { /* damaged note: go without */ } }
       if (m === 0xDA) break; p += 2 + n;
     }
-  } catch (x) { /* short file */ } if (!(o.f35 > 8 && o.f35 < 400)) o.f35 = 0; return o;
+  } catch (x) { /* short file */ }
+  if (!(o.f35 > 8 && o.f35 < 400) && fl > 0.5 && fl < 200 && (fpx > 0 || fpy > 0)) {
+    const mm = { 2: 25.4, 3: 10, 4: 1, 5: 0.001 }[fpu] || 25.4, pw = px || o.w, ph = py || o.h;
+    const sw = fpx > 0 && pw > 0 ? pw / fpx * mm : 0, sh = fpy > 0 && ph > 0 ? ph / fpy * mm : 0;
+    const sensor = sw > 0 && sh > 0 ? Math.hypot(sw, sh) : 0;
+    if (sensor > 1.5 && sensor < 100) o.f35 = fl * 43.27 / sensor;
+    else if (Math.max(sw, sh) > 1.5 && Math.max(sw, sh) < 100) o.f35 = fl * 36 / Math.max(sw, sh);
+  }
+  if (!(o.f35 > 8 && o.f35 < 400)) o.f35 = 0; return o;
 }
 
 /* a photo of many dots is made small beside the page: 50 million dots in one go hold everything up for two seconds. null: the browser cannot, or turns it another way than the picture itself → the plain way */

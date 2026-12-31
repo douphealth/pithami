@@ -140,7 +140,7 @@ export function bestFit(aims, n, o = {}) {
   /* every corner was aimed at under the ceiling and nothing on the floor: then the typed wall tells how high the ceiling is, not how long the metre of the phone is */
   if (o.wall && o.wall.cm && !o.high && !o.roof && aims.some(isUp) && !aims.some(a => isLow(a) || a.k === 'w')) { const f = bestFit(aims, n, { ...o, wall: null }); if (f.ok) { const eye = o.ar ? aims.reduce((s, a) => s + a.o[2], 0) / aims.length : f.g.H; return bestFit(aims, n, { ...o, high: 1, roof: [eye + (f.top - eye) * o.wall.cm / f.len[o.wall.i], 5 * USUAL.top[1]] }); } }
   if (o.wall && o.wall.cm && !o.high) { const f = bestFit(aims, n, { ...o, wall: null }), k = f.ok ? o.wall.cm / f.len[o.wall.i] : 1; if (Math.abs(k - 1) > (o.ar ? 0.035 : 0.12)) { if (!o.ar) return bestFit(aims.filter(a => a.k !== 'b' && a.k !== 'd'), n, { ...o, high: k * f.g.H / (o.body ? eyesOf(o.body) : USUAL.H)[0] }); /* the tape is believed, not the usual height of a door */ const m = v => v.map(c => c * k), up = a => ({ ...a, way: (a.way || 0) * k, ...(a.o ? { o: m(a.o) } : {}), ...(a.p ? { p: m(a.p) } : {}) }), g = bestFit(aims.map(up), n, { ...o, high: 1, planes: (o.planes || []).map(up) }); if (g.ok) { const ray = g.ray; g.ray = a => ray(up(a)); } return g; } }
-  let best = settle(aims, n, o); if (!o.ar) for (const k of ['yawG', 'yawH']) if (aims.every(a => Number.isFinite(a[k]))) { const g = settle(aims.map(a => ({ ...a, yaw: a[k] })), n, o); if (g.ok && (!best.ok || g.E < best.E)) { best = g; best.by = k; const ray = g.ray; best.ray = a => ray(Number.isFinite(a[k]) ? { ...a, yaw: a[k] } : a); } }
+  let best = settle(aims, n, o); if (!o.ar) for (const k of ['yawG', 'yawH', 'yawC']) if (aims.every(a => Number.isFinite(a[k]))) { const g = settle(aims.map(a => ({ ...a, yaw: a[k] })), n, o); if (g.ok && (!best.ok || g.E < best.E)) { best = g; best.by = k; const ray = g.ray; best.ray = a => ray(Number.isFinite(a[k]) ? { ...a, yaw: a[k] } : a); } }
   if (!best.ok && !o.free) { const g = settle(aims, n, { ...o, free: 1 }); if (g.ok) best = g; } return best;
 }
 const place = (p, yaw, m) => { const c = Math.cos(-yaw), s = Math.sin(-yaw); return [p[0] * c - p[1] * s + m[0], p[0] * s + p[1] * c + m[1]]; };
@@ -175,5 +175,15 @@ export function toDraft(fit, pairs = [], o = {}) {
 /* alpha, beta, gamma in degrees as the browser gives them → which way the back camera looks and which way is up for it: { yaw, el, roll } */
 export function lookOf(al, be, ga) { const a = al * RAD, b = be * RAD, c = ga * RAD, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(c), sg = Math.sin(c); return { d: [-(ca * sg + sa * sb * cg), -(sa * sg - ca * sb * cg), -cb * cg], up: [-sa * cb, ca * cb, sb], right: [ca * cg - sa * sb * sg, sa * cg + ca * sb * sg, -cb * sg] }; } // east, north, up
 export const yawEl = d => [Math.atan2(d[0], d[1]), Math.asin(Math.max(-1, Math.min(1, d[2] / (hyp(...d) || 1))))];
-/* the middle of several looks, and how much they shake (degrees) */
-export function steady(L) { const m = [0, 1, 2].map(i => L.reduce((s, d) => s + d[i], 0) / L.length), l = hyp(...m) || 1, q = m.map(v => v / l); return { d: q, shake: Math.sqrt(L.reduce((s, d) => s + sq(d[0] - q[0]) + sq(d[1] - q[1]) + sq(d[2] - q[2]), 0) / L.length) / RAD }; }
+/* the middle of several looks, and how much they shake (degrees); trims isolated tap-jolt outliers when enough samples exist */
+export function steady(L) {
+  const meanDir = A => { const m = [0, 1, 2].map(i => A.reduce((s, d) => s + d[i], 0) / A.length), l = hyp(...m) || 1; return m.map(v => v / l); };
+  let A = L;
+  if (L.length >= 6) {
+    const q0 = meanDir(L), cut = Math.max(1, Math.floor(L.length * 0.15));
+    const scored = L.map(d => [d, sq(d[0] - q0[0]) + sq(d[1] - q0[1]) + sq(d[2] - q0[2])]).sort((a, b) => a[1] - b[1]);
+    A = scored.slice(0, L.length - cut).map(x => x[0]);
+  }
+  const q = meanDir(A);
+  return { d: q, shake: Math.sqrt(A.reduce((s, d) => s + sq(d[0] - q[0]) + sq(d[1] - q[1]) + sq(d[2] - q[2]), 0) / A.length) / RAD };
+}

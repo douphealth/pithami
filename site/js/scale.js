@@ -76,7 +76,7 @@ export function tops(m) {
 /** r: { eye: height of the lens, H, doors: [{ h, leaf }], net: [1 = right], tops } in units */
 export function guesses(r, o) {
   const L = [], U = o.photo ? USUAL : TURNED, add = ([cm, sd, wild], unit, by, f = 1) => { const v = Math.log(cm / unit); if (isFinite(v)) L.push({ v, sd: sd * f, by, wild }); };
-  if (o.eye !== 0 || !r.net.length) add(o.body && !o.photo ? [o.body * 0.936 + 1, U.body, 0.05] : U.held, r.eye, 'held'); if (!o.photo || o.roof) add(U.roof, r.H, 'ceiling');
+  if (o.eye !== 0 || !r.net.length) add(o.body && (!o.photo || o.tracked) ? [o.body * 0.936 + 1, U.body || TURNED.body, 0.05] : U.held, r.eye, 'held'); if ((!o.photo && !o.bare) || o.roof) add(U.roof, r.H, 'ceiling');
   if (r.doors.length) { const leaf = r.doors.filter(d => d.leaf), D = leaf.length ? leaf : r.doors; add(leaf.length ? U.leaf : U.door, med(D.map(d => d.h)), 'door', D.length > 1 ? 0.85 : 1); }
   if (r.net.length) add(o.photo && o.sharp ? U.exact : U.net, med(r.net), 'depth'); for (const g in r.tops || {}) { const [z, n, part] = r.tops[g]; if (U[g] && n > 150 && part > 0.45) add(U[g], z, g); }
   return L;

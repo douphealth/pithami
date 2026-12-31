@@ -64,7 +64,7 @@ export class Painter { // o.bare: single pieces of exact size, no room; o.open: 
   before(room) { this.toss(this.was); this.old = room || null; this.was = room ? this.skin({ ...this.room, style: room.style, floor: room.floor, look: room.look, wall: room.wall }, room.items) : null; this.lit = false; }
   /* all colours of one look, ready for the shader */
   skin(room, items) {
-    const st = styleOf(room), fk = floorOf(room)[1], A = this.deco ? this.deco.accent : -1, q = { col: slots(room), st, fk, W: this.ws.map((w, i) => lin(wallColour(room, i, A, st))), it: null, floor: null, glow: null }; q.paint = items => { q.it = new Map(items.filter(i => i.c).map(i => [i.id, lin(i.c)])); }; q.paint(items);
+    const st = styleOf(room), fk = floorOf(room)[1], A = this.deco ? this.deco.accent : -1, q = { col: slots(room), st, fk, W: this.ws.map((w, i) => lin(wallColour(room, i, A, st))), it: null, floor: null, glow: null }; q.paint = items => { q.it = new Map(items.map(i => [i.id, i.c || i.col]).filter(([, c]) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)).map(([id, c]) => [id, lin(c)])); }; q.paint(items);
     if (!this.empty) { if (!this.floors.has(fk)) this.floors.set(fk, this.bake(fk, 1024)); q.floor = this.floors.get(fk); } return q;
   }
   toss(q) { if (q && q.glow) { this.gl.deleteTexture(q.glow); q.glow = null; } }

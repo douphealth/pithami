@@ -75,7 +75,7 @@ class Hold {
   start() { // iPhone: both questions straight out of the tap
     const ask = c => { try { return c && c.requestPermission ? c.requestPermission() : Promise.resolve('granted'); } catch (e) { return Promise.reject(e); } }, a = ask(window.DeviceOrientationEvent), b = ask(window.DeviceMotionEvent); b.catch(() => { });
     return a.catch(() => 'denied').then(async yes => {
-      const dumb = () => { if (!this.o.blind) throw fail('noSensor'); this.blind = true; }; if (yes !== 'granted') dumb(); this.hear = e => { if ([e.alpha, e.beta, e.gamma].every(Number.isFinite)) this.T.push(clock(), about(heldR(e.alpha, e.beta, e.gamma, (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0), this.by)); }; addEventListener('deviceorientation', this.hear);
+      const dumb = () => { if (!this.o.blind) throw fail('noSensor'); this.blind = true; }; if (yes === 'denied') dumb(); this.hear = e => { if ([e.alpha, e.beta, e.gamma].every(Number.isFinite)) this.T.push(clock(), about(heldR(e.alpha, e.beta, e.gamma, (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0), this.by)); }; addEventListener('deviceorientation', this.hear);
       const t0 = clock(); while (!this.T.L.length && !this.blind) { if (this.over) return; if (clock() - t0 > (this.o.blind ? 1500 : 2500)) { dumb(); break; } await new Promise(r => setTimeout(r, 40)); } await this.camera(); this.awake(); const step = () => { if (this.over) return; requestAnimationFrame(step); if (this.tick) this.tick(this.look()); }; requestAnimationFrame(step);
     });
   }
@@ -230,7 +230,7 @@ export class Work {
   /** later: true (js/cam.js): the walls need names and distances only, and the finder of things takes as long as both together. So it looks at a picture only when nothing else waits, and never while somebody waits for the room (hush) */
   async thing() {
     if (!this.later || this.hush || this.busy || this.held || !this.load.ready || this.over || this.wait.length) return; const f = this.F.find(f => f.img && f.lab); if (!f) { if (this.found) this.found(true); return; } const img = f.img; f.img = null; this.busy = 'thing';
-    try { const r = await show(this.brain, img, f.fx, { just: 'boxes', quick: true }); if (this.over) return; if (r.box) { f.box = r.box; f.pix = dabs(img); if (this.W && this.F.includes(f)) this.W.postMessage({ op: 'box', id: f.id, box: f.box, pix: f.pix }); } } catch (e) { if (this.over) return; console.warn('things', e); if (this.found) this.found(false); } img.width = 0; this.busy = false; this.run();
+    try { const r = await show(this.brain, img, f.fx, { just: 'boxes', quick: this.F.length > 10 }); if (this.over) return; if (r.box) { f.box = r.box; f.pix = dabs(img); if (this.W && this.F.includes(f)) this.W.postMessage({ op: 'box', id: f.id, box: f.box, pix: f.pix }); } } catch (e) { if (this.over) return; console.warn('things', e); if (this.found) this.found(false); } img.width = 0; this.busy = false; this.run();
   }
   /** → true when the finder has seen every picture, false when it could not */
   things() { return new Promise(r => { this.found = v => { this.found = null; r(v); }; this.run(); }); }

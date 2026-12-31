@@ -29,7 +29,7 @@ const cut = (L, q) => L.length ? L[clamp(q * L.length | 0, 0, L.length - 1)] : N
    wall: how many cm away a wall still draws it. Middle values from shops' usual sizes (see catalog.js), spreads fitted on two thirds of the measured rooms (lab/things-check.mjs). */
 const SEAT = [19, 23, 30, 31, 39, 57, 69, 75, 97, 110, 7], TOP = [15, 33, 64, 56], STORE = [10, 24, 35, 44, 55, 62, 99, 45, 70, 73, 67], KITCHEN = [45, 70, 73, 10, 47, 71, 118, 129, 50];
 export const USUAL = {
-  chair: { w: [54, 0.17], d: [55, 0.17], h: [86, 0.1], say: { 3: 1, 48: 0.12, 25: 0.12, 51: 0.06 }, names: SEAT, back: 1 },
+  chair: { w: [47, 0.17], d: [48, 0.17], h: [85, 0.1], say: { 3: 1, 48: 0.12, 25: 0.12, 51: 0.06 }, names: SEAT, back: 1 },
   office: { w: [62, 0.12], d: [62, 0.12], h: [98, 0.14], say: { 3: 0.75 }, like: { 75: 1 }, names: SEAT, back: 1 },
   armchair: { w: [80, 0.15], d: [80, 0.14], h: [80, 0.13], say: { 3: 0.35, 51: 0.75, 25: 0.1 }, like: { 30: 1, 23: 0.5 }, names: SEAT, wall: 20, back: 1 },
   sofa: { w: [190, 0.3], d: [92, 0.13], h: [80, 0.13], say: { 51: 1, 25: 0.25, 3: 0.03 }, like: { 23: 1 }, names: SEAT, wall: 30, back: 1 },
@@ -80,10 +80,12 @@ const size = b => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]), both = (a
 const sort = c => [3, 25, 48, 51].includes(c) ? 'seat' : [10, 99, 168, 169, 122].includes(c) ? 'table' : c === 13 ? 'store' : [150, 135, 269].includes(c) ? 'hob' : String(c);
 export function frames(boxes, least = 0.25) {
   const L = []; for (const b of boxes.slice().sort((a, b) => b[5] - a[5])) {
-    const f = b.slice(0, 4).map(v => clamp(v, 0, 1)); if (size(f) < 0.0004) continue; const g = sort(b[4]); let m = null, best = 0; for (const c of L) { const o = same(c.box, f); if (o > (c.sort === g ? 0.62 : 0.8) && o > best) { best = o; m = c; } }
+    const f = b.slice(0, 4).map(v => clamp(v, 0, 1)); if (size(f) < 0.0004) continue; const g = sort(b[4]); let m = null, best = 0; for (const c of L) { const o = same(c.box, f), thr = c.sort === g ? (g === 'seat' ? 0.76 : 0.62) : 0.8; if (o > thr && o > best) { best = o; m = c; } }
     if (!m) { m = { box: f, sort: g, say: {}, top: b[5], sum: [0, 0, 0, 0], w: 0 }; L.push(m); } for (let i = 4; i < b.length; i += 2) m.say[b[i]] = Math.max(m.say[b[i]] || 0, b[i + 1]); if (b[5] > 0.5 * m.top) { const w = b[5] ** 2; m.w += w; for (let i = 0; i < 4; i++) m.sum[i] += w * f[i]; }
   }
-  for (const c of L) c.box = c.sum.map(v => v / c.w); return L.filter(c => c.top >= least);
+  for (const c of L) c.box = c.sum.map(v => v / c.w);
+  const hasTable = L.some(c => c.top >= least && ((c.say[99] || 0) >= least || (c.say[10] || 0) >= least));
+  return L.filter(c => { if (c.top >= least) return true; if (hasTable && (c.say[3] || 0) >= Math.min(least, 0.15)) { c.softSeat = true; return true; } return false; });
 }
 
 /* ---------- 2 the dots of the picture in the room ---------- */
@@ -93,25 +95,61 @@ function field(v) {
     if (x > 0 && y > 0 && x < v.dw - 1 && y < v.dh - 1) { const o = y * v.dw + x, e = Math.max(Math.abs(v.dep[o + 1] - v.dep[o - 1]), Math.abs(v.dep[o + v.dw] - v.dep[o - v.dw])) / 2; F.ok[i] = a > 20 && a < 1000 && e < 0.045 * a ? 1 : 0; } } // not the smeared rim of a thing
   return F;
 }
+const CLASH = { seat: new Uint8Array(256), table: new Uint8Array(256) };
+for (const l of TOP) CLASH.seat[l] = 1;
+for (const l of SEAT) CLASH.table[l] = 1;
 /** the dots inside a frame that belong to the thing: right name (or at least something that stands in the room), and one piece on the floor plan */
 function dots(c, F, v, room, W, names) {
-  const b = c.box, x0 = clamp(Math.floor(b[0] * F.nx), 0, F.nx - 1), x1 = clamp(Math.ceil(b[2] * F.nx), 1, F.nx), y0 = clamp(Math.floor(b[1] * F.ny), 0, F.ny - 1), y1 = clamp(Math.ceil(b[3] * F.ny), 1, F.ny), all = (x1 - x0) * (y1 - y0), st = Math.max(1, Math.round(Math.sqrt(all / 2600))), L = []; let strong = 0, n = 0;
-  for (let y = y0; y < y1; y += st) for (let x = x0; x < x1; x += st) { const i = y * F.nx + x; n++; const l = F.l[i], good = names[l]; if (good) strong++; if (!F.ok[i]) continue; const z = F.z[i], X = v.p[0] + F.D[3 * i] * z, Y = v.p[1] + F.D[3 * i + 1] * z, Z = v.p[2] + F.D[3 * i + 2] * z; if (Z < 2 && !good || Z > room.h + 10) continue; let w = good ? 1 : BACK[l] ? 0 : 0.3;
-    if (!good && BACK[l] && !FLOOR[l] && !CEIL[l]) { let off = 1e9; for (const q of W) { const s = (X - q.a[0]) * q.t[0] + (Y - q.a[1]) * q.t[1]; if (s > -20 && s < q.len + 20) off = Math.min(off, (X - q.a[0]) * q.n[0] + (Y - q.a[1]) * q.n[1]); } if (off > 12 + 0.03 * z && Z > 6) w = 0.08; } if (!w) continue;
+  const b = c.box, clash = CLASH[c.sort] || null, x0 = clamp(Math.floor(b[0] * F.nx), 0, F.nx - 1), x1 = clamp(Math.ceil(b[2] * F.nx), 1, F.nx), y0 = clamp(Math.floor(b[1] * F.ny), 0, F.ny - 1), y1 = clamp(Math.ceil(b[3] * F.ny), 1, F.ny), all = (x1 - x0) * (y1 - y0), st = Math.max(1, Math.round(Math.sqrt(all / 2600))), L = []; let strong = 0, n = 0;
+  for (let y = y0; y < y1; y += st) for (let x = x0; x < x1; x += st) { const i = y * F.nx + x, l = F.l[i], good = names[l], occl = !good && clash && clash[l]; if (!occl) n++; if (good) strong++; if (!F.ok[i]) continue; const z = F.z[i], X = v.p[0] + F.D[3 * i] * z, Y = v.p[1] + F.D[3 * i + 1] * z, Z = v.p[2] + F.D[3 * i + 2] * z; if (Z < 2 && !good || Z > room.h + 10) continue; let w = good ? 1 : (BACK[l] || occl) ? 0 : 0.3;
+    if (!good && !occl && BACK[l] && !FLOOR[l] && !CEIL[l]) { let off = 1e9; for (const q of W) { const s = (X - q.a[0]) * q.t[0] + (Y - q.a[1]) * q.t[1]; if (s > -20 && s < q.len + 20) off = Math.min(off, (X - q.a[0]) * q.n[0] + (Y - q.a[1]) * q.n[1]); } if (off > 12 + 0.03 * z && Z > 6) w = 0.08; } if (!w) continue;
     const cx = ((x + 0.5) / F.nx - (b[0] + b[2]) / 2) / (b[2] - b[0]), cy = ((y + 0.5) / F.ny - (b[1] + b[3]) / 2) / (b[3] - b[1]); L.push({ u: (x + 0.5) / F.nx, v: (y + 0.5) / F.ny, z, x: X, y: Y, h: Z, w, c: Math.exp(-5 * (cx * cx + cy * cy)), l }); }
+  /* thin or partially occluded furniture (e.g. far-side dining chair backs) loses pixels on the coarse depth grid: retry at full depth resolution for labeled pixels */
+  if (L.length < 10 && v.dep) {
+    const fx0 = clamp(Math.floor(b[0] * v.dw), 1, v.dw - 2), fx1 = clamp(Math.ceil(b[2] * v.dw), 2, v.dw - 1), fy0 = clamp(Math.floor(b[1] * v.dh), 1, v.dh - 2), fy1 = clamp(Math.ceil(b[3] * v.dh), 2, v.dh - 1);
+    const fst = Math.max(1, Math.round(Math.sqrt((fx1 - fx0) * (fy1 - fy0) / 1200))), L2 = []; let s2 = 0, n2 = 0;
+    for (let y = fy0; y < fy1; y += fst) for (let x = fx0; x < fx1; x += fst) {
+      const u = (x + 0.5) / v.dw, vv = (y + 0.5) / v.dh, l = v.lab[Math.min(v.H - 1, vv * v.H | 0) * v.W + Math.min(v.W - 1, u * v.W | 0)], good = names[l], occl = !good && clash && clash[l];
+      if (!occl) n2++; if (good) s2++; if (!good) continue;
+      const o = y * v.dw + x, a = v.dep[o]; if (!(a > 20 && a < 1000)) continue;
+      const e = Math.max(Math.abs(v.dep[o + 1] - v.dep[o - 1]), Math.abs(v.dep[o + v.dw] - v.dep[o - v.dw])) / 2; if (e >= 0.13 * a) continue;
+      const d = ray(v, u, vv), X = v.p[0] + d[0] * a, Y = v.p[1] + d[1] * a, Z = v.p[2] + d[2] * a; if (Z > room.h + 10) continue;
+      const cx = (u - (b[0] + b[2]) / 2) / (b[2] - b[0]), cy = (vv - (b[1] + b[3]) / 2) / (b[3] - b[1]);
+      L2.push({ u, v: vv, z: a, x: X, y: Y, h: Z, w: 1, c: Math.exp(-5 * (cx * cx + cy * cy)), l });
+    }
+    if (L2.length > L.length) { L.length = 0; L.push(...L2); strong = Math.max(strong, s2); n = Math.max(n, n2); }
+  }
   c.share = strong / Math.max(1, n); if (c.share > 0.12) for (let i = L.length; i--;) if (L[i].w < 0.2) L.splice(i, 1);
-  return L.length < 8 ? null : piece(L, 14);
+  return L.length < (strong >= 3 ? 4 : 8) ? null : pieceAll(L, 14);
 }
-/** the piece on the floor plan with the most dots near the middle of the frame, and the pieces that nearly touch it */
-function piece(L, B) {
+/** distinct spatial clusters on the floor plan (up to 3, strongest first): separates an occluded furniture piece behind another piece of the same class (e.g. far-side dining chairs behind near chairs) */
+function pieceAll(L, B) {
   const M = new Map(), key = (a, b) => a * 10007 + b; L.forEach(p => { const a = Math.floor(p.x / B), b = Math.floor(p.y / B), k = key(a, b); (M.get(k) || M.set(k, { a, b, L: [], id: -1 }).get(k)).L.push(p); });
-  const C = []; for (const q of M.values()) { if (q.id >= 0) continue; const id = C.length, S = [q], c = { L: [], w: 0, n: 0 }; q.id = id; while (S.length) { const e = S.pop(); c.L.push(...e.L); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const f = M.get(key(e.a + i, e.b + j)); if (f && f.id < 0) { f.id = id; S.push(f); } } } for (const p of c.L) { c.w += p.w * p.c; c.n += p.w; } C.push(c); }
-  C.sort((a, b) => b.w - a.w); const m = C[0]; let out = m.L; for (const c of C.slice(1)) { if (c.n < 0.12 * m.n) continue; let near = 1e9; for (let i = 0; i < c.L.length; i += 3) for (let j = 0; j < m.L.length; j += 7) near = Math.min(near, Math.hypot(c.L[i].x - m.L[j].x, c.L[i].y - m.L[j].y)); if (near < 34) out = out.concat(c.L); } return out;
+  const C = []; for (const q of M.values()) { if (q.id >= 0) continue; const id = C.length, S = [q], c = { L: [], w: 0, n: 0 }; q.id = id; while (S.length) { const e = S.pop(); c.L.push(...e.L); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const f = M.get(key(e.a + i, e.b + j)); if (f && f.id < 0) { f.id = id; S.push(f); } } } for (const p of c.L) { const sw = p.w >= 0.9 ? 2.2 : p.w; c.w += sw * p.c; c.n += sw; } C.push(c); }
+  C.sort((a, b) => b.w - a.w);
+  const used = new Uint8Array(C.length), totalN = C.reduce((s, c) => s + c.n, 0) || 1, groups = [];
+  for (let a = 0; a < C.length && groups.length < 3; a++) {
+    if (used[a]) continue;
+    const m = C[a];
+    if (groups.length > 0 && (m.L.length < 4 || m.n < 0.06 * totalN)) continue;
+    used[a] = 1;
+    let out = m.L;
+    for (let b = a + 1; b < C.length; b++) {
+      if (used[b]) continue;
+      const c = C[b];
+      if (c.n < 0.12 * m.n) continue;
+      let near = 1e9;
+      for (let i = 0; i < c.L.length; i += 3) for (let j = 0; j < m.L.length; j += 7) near = Math.min(near, Math.hypot(c.L[i].x - m.L[j].x, c.L[i].y - m.L[j].y));
+      if (near < 34) { used[b] = 1; out = out.concat(c.L); }
+    }
+    if (out.length >= 4) groups.push(out);
+  }
+  return groups.length ? groups : null;
 }
 /** which sides of the frame are the thing's own end: 1 = yes, 0 = the picture ends there, or something nearer hides the rest */
 function ends(c, P, F) {
   const b = c.box, z = med(P.map(p => p.z)), out = [1, 1, 1, 1], at = (u, w) => { const x = Math.floor(u * F.nx), y = Math.floor(w * F.ny); return x < 0 || y < 0 || x >= F.nx || y >= F.ny ? -1 : y * F.nx + x; }; c.cut = [b[0] < 0.012, b[1] < 0.012, b[2] > 0.988, b[3] > 0.988];
-  for (let k = 0; k < 4; k++) { if (c.cut[k]) { out[k] = 0; continue; } let hid = 0, n = 0; for (let i = 1; i < 12; i++) { const t = i / 12, e = 0.02, u = k === 0 ? b[0] - e : k === 2 ? b[2] + e : b[0] + (b[2] - b[0]) * t, w = k === 1 ? b[1] - e : k === 3 ? b[3] + e : b[1] + (b[3] - b[1]) * t, u1 = k === 0 ? b[0] + e : k === 2 ? b[2] - e : u, w1 = k === 1 ? b[1] + e : k === 3 ? b[3] - e : w, a = at(u, w), d = at(u1, w1); if (a < 0 || d < 0) continue; n++; if (F.z[a] < 0.9 * Math.min(F.z[d], z) && !FLOOR[F.l[a]]) hid++; } if (n && hid > 0.45 * n) out[k] = 0; } return out;
+  for (let k = 0; k < 4; k++) { if (c.cut[k]) { out[k] = 0; continue; } let hid = 0, n = 0; for (let i = 1; i < 12; i++) { const t = i / 12, e = 0.02, u = k === 0 ? b[0] - e : k === 2 ? b[2] + e : b[0] + (b[2] - b[0]) * t, w = k === 1 ? b[1] - e : k === 3 ? b[3] + e : b[1] + (b[3] - b[1]) * t, u1 = k === 0 ? b[0] + e : k === 2 ? b[2] - e : u, w1 = k === 1 ? b[1] + e : k === 3 ? b[3] - e : w, a = at(u, w), d = at(u1, w1); if (a < 0 || d < 0) continue; n++; if ((F.z[a] < 0.9 * z && !FLOOR[F.l[a]]) || (k === 3 && F.z[d] < 0.88 * z && !FLOOR[F.l[d]])) hid++; } if (n && hid > 0.45 * n) out[k] = 0; } return out;
 }
 
 /* ---------- 3 a box through them ---------- */
@@ -174,11 +212,21 @@ const LEAST = 0.28, SHY = { stool: 0.75, pouf: 0.75, lamp: 0.8, mirror: 0.6 }; /
 export function lift(views, room, o = {}) {
   const W = wallsOf(room.poly), base = (() => { let b = 0, r = 0; for (const w of W) if (w.len > b) { b = w.len; r = Math.atan2(w.t[1], w.t[0]) / RAD; } return ((r % 90) + 90) % 90; })(), all = [], small = [], out = [];
   views.forEach(({ v, boxes }, vi) => {
-    const F = field(v), own = []; for (const c of frames(boxes, o.least)) {
+    const F = field(v), own = []; for (const c of frames(boxes, o.least).sort((a, b) => b.top - a.top)) {
       c.v = v; c.vi = vi; c.F = F; const top = +Object.keys(c.say).reduce((a, b) => c.say[b] > c.say[a] ? b : a); if (MORE[top]) { const s = loose(c, MORE[top], F, v, room, W); if (s) small.push(s); continue; } if (top === 61 || top === 29) continue; // rugs come from the names of the floor, cushions belong to their sofa
       const names = new Uint8Array(256); let any = 0; for (const k in USUAL) if (fits(c, USUAL[k]) > 0.15) { any++; for (const l of USUAL[k].names) names[l] = 1; } if (!any) continue;
-      const P = dots(c, F, v, room, W, names); if (!P) continue; c.names = {}; let s = 0; for (const p of P) { s += p.w; c.names[p.l] = (c.names[p.l] || 0) + p.w; } for (const k in c.names) c.names[k] /= s; const st = Math.max(1, Math.ceil(P.length / 90)); c.P = P.filter((_, i) => i % st === 0); c.sum = c.P.reduce((s, p) => s + p.w, 0); c.ends = ends(c, P, F); c.askew = askew(c.P, base);
-      const f = judge([c], W, base); if (f) own.push({ ...f, obs: [c], box: c.box }); }
+      const groups = dots(c, F, v, room, W, names); if (!groups) continue;
+      let best = null;
+      for (const P of groups) {
+        const ck = groups.length === 1 ? c : { ...c };
+        ck.names = {}; let s = 0; for (const p of P) { s += p.w; ck.names[p.l] = (ck.names[p.l] || 0) + p.w; } for (const k in ck.names) ck.names[k] /= s;
+        const st = Math.max(1, Math.ceil(P.length / 90)); ck.P = P.filter((_, i) => i % st === 0); ck.sum = ck.P.reduce((s, p) => s + p.w, 0); ck.ends = ends(ck, P, F); ck.askew = askew(ck.P, base);
+        const f = judge([ck], W, base); if (!f) continue;
+        const g = sort2(f.kind), dup = own.some(q => sort2(q.kind) === g && Math.min(f.up + f.h, q.up + q.h) - Math.max(f.up, q.up) > 0.3 * Math.min(f.h, q.h) && over(f, q) > 0.45);
+        const sc = f.v + (dup ? 22 : 0);
+        if (!best || sc < best.sc) best = { f, ck, sc };
+      }
+      if (best) own.push({ ...best.f, obs: [best.ck], box: best.ck.box }); }
     const M = small.filter(s => s.vi === vi && s.what === 'mirror' && s.sure > 0.4); all.push(settle(own.filter(f => !M.some(m => both(m.box, f.box) > 0.92 * size(f.box) && size(f.box) < 0.6 * size(m.box))), room, 0.6 * (o.sure ?? LEAST), out)); });
   const L = settle(views.length > 1 ? join(all, W, base, views) : all[0], room, o.sure ?? LEAST), beds = L.filter(f => sort2(f.kind) === 'bed' && f.obs.some(c => (c.say[76] || 0) > 1.6 * (c.say[51] || 0))); if (beds.length > 1) { // two beds in one room stand the same way, and are single beds if what is seen of them allows it
     let best = null; for (const r of [base, base + 90]) { const Q = beds.map(f => { const one = judge(f.obs, W, base, 'single', r), two = f.kind === 'bed' ? judge(f.obs, W, base, 'bed', r) : null; return !one || two && one.cost > two.cost + 9 ? two : one; }), sum = Q.reduce((s, q) => s + (q ? q.cost : 99), 0); if (!best || sum < best.sum) best = { Q, sum }; }
@@ -198,9 +246,11 @@ const outBy = (P, x, y) => inside(P, x, y) ? 0 : Math.min(...P.map((p, i) => { c
 const sort2 = k => ({ chair: 'seat', office: 'seat', armchair: 'seat', sofa: 'seat', bench: 'seat', stool: 'seat', pouf: 'seat', desk: 'table', dining: 'table', coffee: 'table', side: 'table', night: 'table', bed: 'bed', single: 'bed', wardrobe: 'store', bookcase: 'store', shelf: 'store', dresser: 'store', sideboard: 'store', filing: 'store', counter: 'store', wallunit: 'store', wallshelf: 'store', sink: 'store', hob: 'store', basin: 'store' })[k] || k;
 /** the surer thing keeps its place; what lies in it is the same thing once more */
 function settle(L, room, least, out) {
-  const keep = []; for (const f of L.filter(f => f.sure >= least).sort((a, b) => b.rank - a.rank)) {
-    const far = outBy(room.poly, f.x, f.y); if (far > (USUAL[f.kind].wall ? 45 : 30)) { if (out && f.sure > 0.5 && !out.some(q => q.kind === f.kind && Math.hypot(q.x - f.x, q.y - f.y) < 80)) out.push({ kind: f.kind, x: Math.round(f.x), y: Math.round(f.y), w: Math.round(f.w), d: Math.round(f.d), h: Math.round(f.h), r: f.r, by: Math.round(far), sure: r2(f.sure), box: r4(f.box) }); continue; } const g = sort2(f.kind); if (keep.some(q => {
-      const one = q.obs[0].v === f.obs[0].v, in2 = one ? both(q.box, f.box) / Math.min(size(q.box), size(f.box)) : 1, tall = Math.min(f.up + f.h, q.up + q.h) - Math.max(f.up, q.up); if (tall < 0.3 * Math.min(f.h, q.h)) return false; const ov = over(f, q), h = sort2(q.kind);
+  const softMin = Math.min(least, 0.13), tables = L.filter(f => f.sure >= least && (f.kind === 'dining' || f.kind === 'desk') && outBy(room.poly, f.x, f.y) <= 45);
+  const keep = []; for (const f of L.filter(f => f.sure >= least || (f.kind === 'chair' && f.obs.some(c => c.softSeat) && f.sure >= softMin && tables.some(t => Math.hypot(f.x - t.x, f.y - t.y) < Math.max(t.w, t.d) / 2 + 105))).sort((a, b) => b.rank - a.rank)) {
+    const far = outBy(room.poly, f.x, f.y); if (far > (USUAL[f.kind].wall || f.kind === 'chair' ? 45 : 30)) { if (out && f.sure > 0.5 && !out.some(q => q.kind === f.kind && Math.hypot(q.x - f.x, q.y - f.y) < 80)) out.push({ kind: f.kind, x: Math.round(f.x), y: Math.round(f.y), w: Math.round(f.w), d: Math.round(f.d), h: Math.round(f.h), r: f.r, by: Math.round(far), sure: r2(f.sure), box: r4(f.box) }); continue; } const g = sort2(f.kind); if (keep.some(q => {
+      const one = q.obs[0].v === f.obs[0].v, in2 = one ? both(q.box, f.box) / Math.min(size(q.box), size(f.box)) : 1, tall = Math.min(f.up + f.h, q.up + q.h) - Math.max(f.up, q.up); if (tall < 0.3 * Math.min(f.h, q.h)) return false; const ov = over(f, q), h = sort2(q.kind), chairs = f.kind === 'chair' && q.kind === 'chair';
+      if (chairs) return ov > 0.62 && in2 > 0.55 || ov > 0.78 || (Math.hypot(q.x - f.x, q.y - f.y) < 20 && in2 > 0.5);
       return h === g ? ov > 0.3 && in2 > 0.35 || ov > 0.6 : one && ov > 0.55 && in2 > 0.6 && !(g === 'seat' && h === 'table' || g === 'table' && h === 'seat'); })) continue;
     // a frame around several things that are known already
     const inn = keep.filter(q => q.obs[0].v === f.obs[0].v && sort2(q.kind) === g && both(q.box, f.box) > 0.8 * size(q.box) && size(q.box) < 0.75 * size(f.box)); if (inn.length > 1 && f.sure < 0.75 * Math.max(...inn.map(q => q.sure))) continue; keep.push(f); }
@@ -246,7 +296,38 @@ function onTop(f, items, more, room, W) {
 function gather(L, small, room, W) {
   const items = [], val = s => s.sure * (s.box[0] < 0.01 || s.box[1] < 0.01 || s.box[2] > 0.99 || s.box[3] > 0.99 ? 0.5 : 1), more = small.filter(s => s.sure * (SHY[s.what] || 1) > 0.35).sort((a, b) => val(b) - val(a)).filter((s, i, A) => !A.slice(0, i).some(q => q.what === s.what && (q.vi === s.vi ? same(q.box, s.box) > 0.5 : Math.hypot(q.x - s.x, q.y - s.y) < 0.55 * (q.w + s.w) && Math.min(q.up + q.h, s.up + s.h) > Math.max(q.up, s.up)))), S = []; halves(more, W);
   for (const f of L) { if (f.kind === 'walltv' || (f.kind === 'lamp' || f.kind === 'plant') && f.obs[0].ends[3] && lowest(f) > 35) S.push(f); else items.push(item(f, L, room, W)); }
-  for (const i of items) back(i, W); for (const f of S) onTop(f, items, more, room, W); const L2 = apart(items, W); L2.more = more; return L2;
+  for (const i of items) back(i, W); for (const f of S) onTop(f, items, more, room, W); seatTable(items, W); const L2 = apart(items, W); L2.more = more; return L2;
+}
+/** chairs around a dining table face the nearest table edge, and a chair whose depth scatter dropped its center deep inside the table is nudged cleanly to that edge */
+function seatTable(items, W) {
+  const T = items.filter(i => i.kind === 'dining' || i.kind === 'round');
+  if (!T.length) return;
+  for (const ch of items) {
+    if (ch.kind !== 'chair' && ch.kind !== 'stool') continue;
+    let best = null;
+    for (const tb of T) {
+      const a = (tb.r || 0) * RAD, ca = Math.cos(a), sa = Math.sin(a), dx = ch.x - tb.x, dy = ch.y - tb.y;
+      const u = dx * ca + dy * sa, v = -dx * sa + dy * ca, hw = tb.w / 2, hd = tb.d / 2;
+      const outU = Math.max(0, Math.abs(u) - hw), outV = Math.max(0, Math.abs(v) - hd), dist = Math.hypot(outU, outV);
+      if (dist < 75 && (!best || dist < best.dist)) best = { tb, ca, sa, u, v, hw, hd, dist };
+    }
+    if (!best) continue;
+    const { tb, ca, sa, u, v, hw, hd } = best;
+    const du = hw - Math.abs(u), dv = hd - Math.abs(v);
+    let nu = u, nv = v, side = 0; // 0: +v (bottom), 1: -v (top), 2: +u (right), 3: -u (left)
+    if (du > 0 && dv > 0) {
+      // center landed inside table footprint: nudge out to nearest edge (still tucked partly under)
+      if (dv <= du) { side = v >= 0 ? 0 : 1; nv = (v >= 0 ? 1 : -1) * (hd + 10); }
+      else { side = u >= 0 ? 2 : 3; nu = (u >= 0 ? 1 : -1) * (hw + 10); }
+      ch.x = tb.x + nu * ca - nv * sa; ch.y = tb.y + nu * sa + nv * ca; hold(ch, W);
+    } else {
+      if (Math.abs(v) - hd >= Math.abs(u) - hw) side = v >= 0 ? 0 : 1;
+      else side = u >= 0 ? 2 : 3;
+    }
+    // face the table edge cleanly: front(r) = [-sin(r), cos(r)]
+    const deg = [180, 0, 90, 270][side];
+    ch.r = (((tb.r || 0) + deg) % 360 + 360) % 360;
+  }
 }
 /** a picture on the wall that the edge of one photo and the edge of the next cut in two is one picture */
 function halves(more, W) {
@@ -258,9 +339,15 @@ function back(i, W) { const K = USUAL[i.kind]; if (!K || !K.wall || i.up) return
 /** two things cannot stand in one another: the less certain one gives way, and goes when there is no room for it. A chair may be pushed under a table */
 function apart(items, W) {
   const L = items.slice(), out = new Set(), under = (a, b) => ['chair', 'office', 'stool', 'pouf'].includes(a.kind) && sort2(b.kind) === 'table', ends2 = (P, x, y) => { let a = 1e9, b = -1e9; for (const p of P) { const e = p[0] * x + p[1] * y; a = Math.min(a, e); b = Math.max(b, e); } return [a, b]; };
-  for (const i of L) hold(i, W); for (let n = 0; n < 6; n++) for (let j = 1; j < L.length; j++) for (let i = 0; i < j; i++) { const a = L[i], b = L[j]; if (out.has(a) || out.has(b) || under(a, b) || under(b, a)) continue; const ua = a.up || 0, ub = b.up || 0; if (Math.min(ua + a.h, ub + b.h) - Math.max(ua, ub) < 6) continue;
+  for (const i of L) hold(i, W); for (let n = 0; n < 14; n++) for (let j = 1; j < L.length; j++) for (let i = 0; i < j; i++) { const a = L[i], b = L[j]; if (out.has(a) || out.has(b) || under(a, b) || under(b, a)) continue; const ua = a.up || 0, ub = b.up || 0; if (Math.min(ua + a.h, ub + b.h) - Math.max(ua, ub) < 6) continue;
     const P = corner(a), Q = corner(b); let m = null; for (const r of [a.r, a.r + 90, b.r, b.r + 90]) { const x = Math.cos(r * RAD), y = Math.sin(r * RAD), p = ends2(P, x, y), q = ends2(Q, x, y), o = Math.min(p[1] - q[0], q[1] - p[0]); if (o <= 0) { m = null; break; } if (!m || o < m.o) m = { o, x, y, s: p[0] + p[1] < q[0] + q[1] ? 1 : -1 }; } if (!m || m.o < 1.5) continue;
-    const less = a.sure < b.sure ? a : b, small = Math.min(a.w, a.d, b.w, b.d); if (n === 5 ? m.o > 12 && over(a, b) > 0.15 : sort2(a.kind) === sort2(b.kind) && m.o > 0.7 * small && over(a, b) > 0.5) { out.add(less); continue; } const k = a.err.at ** 2 / (a.err.at ** 2 + b.err.at ** 2 || 1), go = Math.min(m.o, 40) + 0.5; a.x -= m.x * m.s * go * k; a.y -= m.y * m.s * go * k; b.x += m.x * m.s * go * (1 - k); b.y += m.y * m.s * go * (1 - k); hold(a, W); hold(b, W); }
+    const less = a.sure < b.sure ? a : b, small = Math.min(a.w, a.d, b.w, b.d), chairs = a.kind === 'chair' && b.kind === 'chair';
+    if (chairs) {
+      if (over(a, b) > 0.68 && Math.hypot(a.x - b.x, a.y - b.y) < 18) { out.add(less); continue; }
+      if (n >= 10 && m.o > 2 && m.o < 16 && a.w > 36 && b.w > 36) { const trim = Math.min(m.o / 2, 4); a.w = Math.max(36, Math.round(a.w - trim)); b.w = Math.max(36, Math.round(b.w - trim)); continue; }
+      if (n === 13 && m.o > 18 && over(a, b) > 0.45) { out.add(less); continue; }
+    } else if (n === 13 ? m.o > 12 && over(a, b) > 0.15 : sort2(a.kind) === sort2(b.kind) && m.o > 0.7 * small && over(a, b) > 0.5) { out.add(less); continue; }
+    const k = a.err.at ** 2 / (a.err.at ** 2 + b.err.at ** 2 || 1), go = Math.min(m.o, 40) + 0.5; a.x -= m.x * m.s * go * k; a.y -= m.y * m.s * go * k; b.x += m.x * m.s * go * (1 - k); b.y += m.y * m.s * go * (1 - k); hold(a, W); hold(b, W); }
   return L.filter(i => !out.has(i));
 }
 /** which side is the front: away from the wall behind it, away from the backrest, a chair looks at its table */
@@ -275,7 +362,7 @@ function face(f, L, room, W) {
 const DOUBT = { w: 3.6, d: 3.1, h: 3.1, at: 2.9 };
 function item(f, L, room, W) {
   const K = KINDS[f.kind], r = face(f, L, room, W), turned = Math.abs(Math.round((r - f.r) / 90)) % 2 === 1, w = turned ? f.d : f.w, d = turned ? f.w : f.d, fitTo = (v, q) => Math.round(clamp(v, q[0], q[1])), k = 1.65;
-  const it = make(f.kind, { x: f.x, y: f.y, r: Math.abs(r - Math.round(r)) < 0.01 ? Math.round(r) % 360 : r, w: fitTo(w, K.w), d: K.disc ? fitTo(w, K.w) : fitTo(d, K.d), h: fitTo(f.h, K.h) }); if (USUAL[f.kind].up) it.up = Math.round(f.up);
+  const it = make(f.kind, { x: f.x, y: f.y, r: Math.abs(r - Math.round(r)) < 0.01 ? Math.round(r) % 360 : r, w: fitTo(w, K.w), d: K.disc ? fitTo(w, K.w) : fitTo(d, K.d), h: fitTo(f.h, K.h) }); if (USUAL[f.kind].up) it.up = Math.round(f.up); if (K.role === 'table' || K.role === 'desk') it.seats = 0;
   const own = f.obs.some(c => c.ends[0] && c.ends[2]), sw = clamp(f.ext.w / f.w, 0, 1) * (own ? 1 : 0.9), sd = clamp(f.ext.d / f.d, 0, 1); it.box = r4(f.box); it.vi = f.obs[0].vi; it.sure = r2(f.sure); it.col = ''; it.seen = { w: r2(turned ? sd : sw), d: r2(turned ? sw : sd), h: f.obs.some(c => c.ends[1]) ? 1 : 0.5 };
   it.err = { w: Math.round(k * DOUBT.w * (turned ? f.sd.d : f.sd.w)), d: Math.round(k * DOUBT.d * (turned ? f.sd.w : f.sd.d)), h: Math.round(k * DOUBT.h * f.sd.h), at: Math.round(k * DOUBT.at * f.sd.at) }; for (const [n, s] of [['w', it.w], ['d', it.d], ['h', it.h], ['at', (it.w + it.d) / 2]]) it.err[n] = Math.min(it.err[n], Math.round(0.6 * s)); it.score = f.rank; it.dot = f.obs[0].P.flatMap(p => p.w > 0.25 ? [p.u, p.v] : []); return it;
 }
@@ -332,5 +419,5 @@ export function tint(items, views) {
 
 /* ---------- 11 one photo ---------- */
 export function things(p, r, boxes) {
-  const v = r.view || viewOf(r, p.w, p.h), D = r.draft, V = [{ v, boxes, pix: p.pix }]; return tint(add(lift(V, { poly: D.poly, h: D.h }), D.items || [], V), V);
+  const v = r.s && r.F && r.plan ? viewOf(r, p.w, p.h) : (r.view || viewOf(r, p.w, p.h)), D = r.draft, V = [{ v, boxes, pix: p.pix }]; return tint(add(lift(V, { poly: D.poly, h: D.h }), D.items || [], V), V);
 }

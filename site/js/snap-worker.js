@@ -220,7 +220,7 @@ export const jobs = {
     /* one photo hardly ever shows a room of more than eight corners: then furniture was taken for walls, and every corner is made dearer until the plan is one that can be read */ for (const k of [2, 4]) { if (box || r.draft.poly.length <= 8) break; const { corner, jump } = COST; COST.corner = corner * k; COST.jump = jump * k; try { const q = photo(P, O); if (q.ok && q.draft.poly.length < r.draft.poly.length) r = q; } catch (e) { console.warn('corners', e); } finally { COST.corner = corner; COST.jump = jump; } }
     /* a guess about a room that was read badly is worth less */ if (r.scale && r.scale.by === 'guess') { const err = unsure(r.scale.err, r.bad); if (err > 1.02 * r.scale.err) { r.draft = { ...rescale(r.draft, 1, err, 'guess'), scale: r.draft.scale }; r.scale = { ...r.scale, err }; if (r.view) r.view.rel = err; } }
     /* the furniture: one box for every thing the finder framed, in the room as it is now */ if (w.boxes) try { const L = things(w, r, w.boxes); r.draft.items = L; r.draft.more = L.more; r.draft.out = L.out; } catch (e) { console.warn('things', e); }
-    return { ok: true, draft: r.draft, view: r.view, scale: box && scale || r.scale, q: r.q, unit: r.unit, at: r.at, bad: r.bad, close: r.close, floor: !!r.eye, shape: r.shape, part: r.part, rows: strong(r.q), tried: r.tried };
+    return { ok: true, draft: r.draft, view: r.view, scale: box && scale || r.scale, q: r.q, unit: r.unit, at: r.at, bad: r.bad, close: r.close, floor: !!r.eye, shape: r.shape, part: r.part, rows: strong(r.q), tried: r.tried, corr: r.s ? r.s.corr : (w.corr || null) };
   },
   /* the same photo once more, with some places put right by hand: everything else is looked for anew */
   again({ q, pins }) {

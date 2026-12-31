@@ -19,52 +19,95 @@ import { h, tapeBox } from './dom.js';
 import { simple, area } from './geom.js';
 import { buzz } from './plan.js';
 import { NUM } from './draw.js';
-import { areaText } from './start-kit.js';
+import { areaText, kept as startKept } from './start-kit.js';
 
-const hyp = Math.hypot, dist = (a, b) => hyp(a[0] - b[0], a[1] - b[1]), KEY = 'pithami.aim', SHAKE = 0.6, clock = () => performance.now();
+const hyp = Math.hypot, dist = (a, b) => hyp(a[0] - b[0], a[1] - b[1]), KEY = 'pithami.aim', SHAKE = 1.4, clock = () => performance.now();
+const CANDS = () => [0, 1].flatMap(ax => [1, -1, 1 / RAD, -1 / RAD].map(k => ({ ax, k, e: 0 })));
+const meanAngle = (S, k) => { let s = 0, c = 0; for (const q of S) { s += Math.sin(q[k]); c += Math.cos(q[k]); } return Math.atan2(s, c); };
+const lensRatio = ratio => { try { const q = JSON.parse(localStorage.getItem('pithami.lens') || 'null'); return q && q.f > 0.4 && q.f < 1.8 && (!q.ratio || Math.abs(q.ratio - ratio) < 0.05) ? q.f : 0; } catch { return 0; } };
 export async function able() { let ar = false; try { ar = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); } catch { } const hand = matchMedia('(pointer: coarse)').matches || ar, cam = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); const u = navigator.userAgent; return { ar, aim: hand && cam && 'DeviceOrientationEvent' in window, hand, cam, chrome: !ar && /Android/.test(u) && /SamsungBrowser|EdgA|OPR\/|Firefox|DuckDuckGo|; wv\)|FBA[NV]|Instagram|MiuiBrowser|HuaweiBrowser/.test(u) }; }
 
 /* ---------- keeping: only angles and lengths, for two days ---------- */
-export const fresh = way => ({ v: 2, way, step: way === 'ar' ? 'look' : 'stand', next: '', n: 0, closed: false, walls: false, aims: [], pairs: [], straight: [], fine: [], tape: null, door: 205, body: 0, run: 0, id: 1, far: 0, what: '', said: null });
+export const fresh = way => { const tl = startKept().tall; return { v: 2, way, step: way === 'ar' ? 'look' : 'stand', next: '', n: 0, closed: false, walls: false, aims: [], pairs: [], straight: [], fine: [], tape: null, door: 205, body: tl > 120 && tl < 220 ? tl : 0, run: 0, id: 1, far: 0, what: '', said: null }; };
 export const kept = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return d && d.v === 2 && Array.isArray(d.aims) && Date.now() - d.at < 1728e5 && (d.draft || d.n) ? d : null; } catch { return null; } };
 export const forget = () => { try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '.back'); } catch { } };
 const keep = (D, hist) => { D.at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(D)); if (hist) localStorage.setItem(KEY + '.back', JSON.stringify(hist.slice(-14))); } catch { } }, steps = () => { try { const q = JSON.parse(localStorage.getItem(KEY + '.back')); return Array.isArray(q) ? q.filter(s => typeof s === 'string') : []; } catch { return []; } };
 
 /* ---------- what an eye has seen lately ---------- */
-/* the looks in the third of a second before the finger came down */
-const before = (L, at) => { const S = L.filter(q => q.t > at - 380 && q.t < at - 30); return S.length > 4 ? S : L.filter(q => q.t > at - 700 && q.t <= at); };
+/* the calmest contiguous recent window in the third of a second before the finger came down (avoids including the sweep onto the corner) */
+const before = (L, at) => {
+  const S = L.filter(q => q.t > at - 380 && q.t < at - 20);
+  if (S.length < 5) return L.filter(q => q.t > at - 700 && q.t <= at);
+  if (S.length < 7) return S;
+  let best = S, bs = steady(S.map(q => q.d)).shake;
+  for (let i = 0; i < S.length - 4; i++) {
+    let j = i + 4;
+    while (j + 1 < S.length && S[j + 1].t - S[i].t <= 165) j++;
+    const sub = S.slice(i, j + 1);
+    if (sub.length < 5 || S[j].t < at - 230) continue;
+    const sh = steady(sub.map(q => q.d)).shake;
+    if (sh < bs - 0.12 || (Math.abs(sh - bs) <= 0.12 && S[j].t > best[best.length - 1].t)) { bs = sh; best = sub; }
+  }
+  return best;
+};
 const mean = (S, k) => S.reduce((s, q) => s + q[k], 0) / S.length, push = (L, q) => { L.push(q); if (L.length > 260) L.splice(0, 100); };
 
 /* the camera picture and the motion sensor: the phone knows only where it looks */
 class Held {
-  constructor(root, D) { this.root = root; this.D = D; this.L = []; this.turn = this.g = this.gh = 0; this.motion = false; this.fix = { yaw: 0, g: 0, h: 0 }; this.wakeUp(); this.video = h('video', { playsinline: true, muted: true, autoplay: true, 'aria-hidden': 'true' }); this.video.muted = true; this.cv = h('canvas', { cls: 'am-gl', 'aria-hidden': 'true' }); root.prepend(this.video, this.cv); }
+  constructor(root, D) { this.root = root; this.D = D; this.L = []; this.turn = this.g = this.gh = 0; this.motion = false; this.fix = { yaw: 0, fy: 0, g: 0, h: 0 }; this.cal = { c: CANDS(), turn: 0, ok: null, lg: 0, lh: 0, fy: null, ft: 0 }; this.wakeUp(); this.video = h('video', { playsinline: true, muted: true, autoplay: true, 'aria-hidden': 'true' }); this.video.muted = true; this.cv = h('canvas', { cls: 'am-gl', 'aria-hidden': 'true' }); root.prepend(this.video, this.cv); }
   wakeUp() { const a = this.D.aims[this.D.aims.length - 1]; this.t0 = clock(); this.base = a ? a.t + 5 : 0; } // seconds go on where they stopped
   start() { // iPhone: both questions straight out of the tap
     const ask = c => { try { return c && c.requestPermission ? c.requestPermission() : Promise.resolve('granted'); } catch (e) { return Promise.reject(e); } }, a = ask(window.DeviceOrientationEvent), b = ask(window.DeviceMotionEvent); b.catch(() => { });
-    return a.catch(() => 'denied').then(async yes => { if (yes !== 'granted') throw new Error('noSensor'); this.see = e => this.look(e); this.feel = e => this.move(e); addEventListener('deviceorientation', this.see); addEventListener('devicemotion', this.feel); const t1 = clock(); while (!this.L.length) { if (this.over) return; if (clock() - t1 > 2000) throw new Error('noSensor'); await new Promise(r => setTimeout(r, 40)); } await this.camera(); this.awake(); this.paint(); });
+    return a.catch(() => 'denied').then(async yes => { if (yes === 'denied') throw new Error('noSensor'); this.see = e => this.look(e); this.feel = e => this.move(e); addEventListener('deviceorientation', this.see); addEventListener('devicemotion', this.feel); const t1 = clock(); while (!this.L.length) { if (this.over) return; if (clock() - t1 > 2000) throw new Error('noSensor'); await new Promise(r => setTimeout(r, 40)); } await this.camera(); this.awake(); this.paint(); });
   }
   async camera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('noCamera'); let s; for (let i = 0; !s; i++) try { s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } }); } catch (e) { if (i < 8 && !this.over && /NotReadable|Abort/.test(e && e.name)) { await new Promise(r => setTimeout(r, 300)); continue; } /* the real room held the camera a moment ago */ throw new Error(/NotAllowed|Security/.test(e && e.name) ? 'denied' : /NotFound|Overconstrained|NotReadable/.test(e && e.name) ? 'noCamera' : 'failed'); }
     if (this.over) { s.getTracks().forEach(q => q.stop()); return; } if (this.stream) this.stream.getTracks().forEach(q => q.stop()); this.stream = s; this.video.srcObject = s; await this.video.play().catch(() => { });
   }
   awake() { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (this.over) l.release(); else this.lock = l; }, () => { }); }
-  look(e) { // where the back of the phone looks, 60 times a second
-    if (![e.alpha, e.beta, e.gamma].every(Number.isFinite)) return; const q = lookOf(e.alpha, e.beta, e.gamma), y = Math.atan2(q.d[0], q.d[1]), at = clock(); if (this.last !== undefined && hyp(q.d[0], q.d[1]) > 0.2) this.turn += wrap(y - this.last); this.last = y; this.q = q; push(this.L, { t: at, d: q.d, turn: this.turn, g: this.g, h: this.gh });
+  look(e) { // where the back of the phone looks, 60 times a second; auto-calibrates gyro axis/unit against smooth motion and rejects indoor magnetic jumps
+    if (![e.alpha, e.beta, e.gamma].every(Number.isFinite)) return; const q = lookOf(e.alpha, e.beta, e.gamma), y = Math.atan2(q.d[0], q.d[1]), at = clock(), flat = hyp(q.d[0], q.d[1]), C = this.cal;
+    if (this.last !== undefined && flat > 0.2) {
+      const dy = wrap(y - this.last); this.turn += dy;
+      if (this.motion && flat > 0.35 && Math.abs(dy) > 0.006 && Math.abs(dy) < 0.22 && C.turn < 3.0) {
+        const sg = this.g - C.lg, sh = this.gh - C.lh;
+        if (Math.max(Math.abs(sg), Math.abs(sh)) > 5e-5) {
+          for (const c of C.c) c.e += Math.min(0.06, Math.abs(c.k * (c.ax ? sh : sg) - dy));
+          C.turn += Math.abs(dy);
+          if (C.turn > 0.35) {
+            const S = C.c.slice().sort((a, b) => a.e - b.e), b = S[0], b2 = S[1];
+            if (b.e / C.turn < 0.24 && (b2.e > b.e * 1.4 || b.e / C.turn < 0.12)) {
+              const had = !!C.ok; C.ok = { ax: b.ax, k: b.k };
+              if (!had) {
+                C.fy = y; C.ft = this.turn;
+                if (this.D.run === 0 && (b.ax !== 0 || b.k !== 1)) for (const a of this.D.aims) if (a.run === 0 && Number.isFinite(a.yawG) && Number.isFinite(a.yawH)) a.yawG = b.k * (b.ax ? a.yawH : a.yawG);
+              }
+            }
+          }
+        }
+      }
+      C.lg = this.g; C.lh = this.gh;
+    } else { C.lg = this.g; C.lh = this.gh; }
+    if (C.fy === null || !C.ok) { C.fy = y; C.ft = this.turn; }
+    else { const innov = wrap(y - C.fy); C.fy = wrap(C.fy + (Math.abs(innov) < 4 * RAD ? 0.025 * innov : Math.sign(innov) * 0.004 * RAD)); }
+    this.last = y; this.q = q; push(this.L, { t: at, d: q.d, turn: this.turn, ft: C.ft, g: this.g, h: this.gh, fy: C.fy });
   }
   move(e) { // the plain turning speed, added up by us; the second sum is for phones that name the axes x, y, z instead of z, x, y
-    const r = e.rotationRate, q = this.q, at = clock(), dt = this.tm ? Math.min(0.1, (at - this.tm) / 1000) : 0; this.tm = at; if (!r || r.alpha === null || r.alpha === undefined || !q) return; this.motion = true; const d = q.d, flat = d[0] * d[0] + d[1] * d[1]; if (flat < 0.03) return;
-    const rate = (x, y, z) => { const w = [0, 1, 2].map(i => (q.right[i] * x + q.up[i] * y - d[i] * z) * RAD), v = [w[1] * d[2] - w[2] * d[1], w[2] * d[0] - w[0] * d[2]]; return -(d[0] * v[1] - d[1] * v[0]) / flat; }; this.g += rate(r.beta, r.gamma, r.alpha) * dt; this.gh += rate(r.alpha, r.beta, r.gamma) * dt;
+    const r = e.rotationRate, q = this.q, at = clock(), rawDt = this.tm ? (at - this.tm) / 1000 : 0, dt = rawDt > 1 ? 0 : Math.min(0.4, rawDt); this.tm = at; if (!r || r.alpha === null || r.alpha === undefined || !q) return; this.motion = true; const d = q.d, flat = d[0] * d[0] + d[1] * d[1]; if (flat < 0.03) return;
+    const rate = (x, y, z) => { const w = [0, 1, 2].map(i => (q.right[i] * x + q.up[i] * y - d[i] * z) * RAD), v = [w[1] * d[2] - w[2] * d[1], w[2] * d[0] - w[0] * d[2]]; return -(d[0] * v[1] - d[1] * v[0]) / flat; };
+    const dg = rate(r.beta, r.gamma, r.alpha) * dt, dh = rate(r.alpha, r.beta, r.gamma) * dt; this.g += dg; this.gh += dh;
+    const C = this.cal; if (C.ok) { const step = C.ok.k * (C.ok.ax ? dh : dg); C.ft += step; if (C.fy !== null) C.fy = wrap(C.fy + step); }
   }
-  one(S) { const m = steady(S.map(q => q.d)), [yaw, el] = yawEl(m.d), f = this.fix; return { yaw: wrap(yaw - f.yaw), el, shake: m.shake, t: this.base + (S[S.length - 1].t - this.t0) / 1000, turn: mean(S, 'turn'), run: this.D.run, ...(this.motion ? { yawG: mean(S, 'g') - f.g, yawH: mean(S, 'h') - f.h } : {}) }; }
+  one(S) { const m = steady(S.map(q => q.d)), [yawC0, el] = yawEl(m.d), f = this.fix, C = this.cal, yawC = wrap(yawC0 - f.yaw), yaw = C.ok ? wrap(meanAngle(S, 'fy') - f.fy) : yawC, gRaw = mean(S, 'g'), hRaw = mean(S, 'h'), yawG = (C.ok ? C.ok.k * (C.ok.ax ? hRaw : gRaw) : gRaw) - f.g; return { yaw, yawC, el, shake: m.shake, t: this.base + (S[S.length - 1].t - this.t0) / 1000, turn: C.ok ? mean(S, 'ft') : mean(S, 'turn'), run: this.D.run, ...(this.motion ? { yawG, yawH: hRaw - f.h } : {}) }; }
   at(stamp) { const S = before(this.L, stamp); return S.length > 2 ? this.one(S) : null; }
   now() { const L = this.L, n = L.length; return n && clock() - L[n - 1].t < 900 ? this.one(L.slice(-7)) : null; }
   /* after a sleep the sensor may count from somewhere else: the corner that is aimed at again brings it back */
-  again() { this.L = []; this.last = undefined; this.turn = this.g = this.gh = 0; this.fix = { yaw: 0, g: 0, h: 0 }; this.wakeUp(); const s = this.stream && this.stream.getVideoTracks()[0]; if (!s || s.readyState !== 'live' || s.muted) this.camera().catch(e => this.gone && this.gone(e.message)); else this.video.play().catch(() => { }); this.awake(); }
-  link(aims, first) { const a = aims[0], b = first[0]; this.fix = { yaw: wrap(a.yaw - b.yaw), g: (a.yawG || 0) - (b.yawG || 0), h: (a.yawH || 0) - (b.yawH || 0) }; return aims.map(q => ({ ...q, yaw: wrap(q.yaw - this.fix.yaw), ...(q.yawG === undefined ? {} : { yawG: q.yawG - this.fix.g, yawH: q.yawH - this.fix.h }) })); }
+  again() { this.L = []; this.last = undefined; this.tm = 0; this.turn = this.g = this.gh = 0; this.fix = { yaw: 0, fy: 0, g: 0, h: 0 }; this.cal.fy = null; this.cal.ft = 0; this.cal.lg = this.cal.lh = 0; this.wakeUp(); const s = this.stream && this.stream.getVideoTracks()[0]; if (!s || s.readyState !== 'live' || s.muted) this.camera().catch(e => this.gone && this.gone(e.message)); else this.video.play().catch(() => { }); this.awake(); }
+  link(aims, first) { const a = aims[0], b = first[0], ayc = a.yawC ?? a.yaw, byc = b.yawC ?? b.yaw; this.fix = { yaw: wrap(ayc - byc), fy: wrap(a.yaw - b.yaw), g: (a.yawG || 0) - (b.yawG || 0), h: (a.yawH || 0) - (b.yawH || 0) }; return aims.map(q => ({ ...q, yaw: wrap(q.yaw - this.fix.fy), ...(q.yawC === undefined ? {} : { yawC: wrap(q.yawC - this.fix.yaw) }), ...(q.yawG === undefined ? {} : { yawG: q.yawG - this.fix.g, yawH: q.yawH - this.fix.h }) })); }
   paint() { // yellow tapes that lie on the floor of the camera picture. Without WebGL there is still the small plan
     let p = null; try { p = new Painter(this.cv, { bare: true, plain: true }); } catch (e) { console.warn(e); } this.p = p; const step = () => { if (this.over) return; requestAnimationFrame(step); const q = this.now(); this.tick(q); if (!p || p.gl.isContextLost()) return; const W = innerWidth, H = innerHeight, k = Math.min(2, devicePixelRatio || 1), cv = this.cv; if (cv.width !== Math.round(W * k) || cv.height !== Math.round(H * k)) { cv.width = Math.round(W * k); cv.height = Math.round(H * k); } clean(p, null, 0, 0, cv.width, cv.height); if (!q) return;
       const see = this.seen(q), a = (((screen.orientation && screen.orientation.angle) ?? window.orientation) || 0) * RAD, R = this.q.right, U = this.q.up, roll = Math.atan2(R[2] * Math.cos(a) - U[2] * Math.sin(a), R[2] * Math.sin(a) + U[2] * Math.cos(a)), cy = Math.cos(see.yaw), sy = Math.sin(see.yaw), ce = Math.cos(see.el), se = Math.sin(see.el), d = [sy * ce, se, -cy * ce], r0 = [cy, 0, sy], u0 = [-sy * se, ce, cy * se], cr = Math.cos(roll), sr = Math.sin(roll), r = r0.map((v, i) => v * cr + u0[i] * sr), u = u0.map((v, i) => v * cr - r0[i] * sr), e = [sy * see.arm, see.H, -cy * see.arm], dot = v => -(v[0] * e[0] + v[1] * e[1] + v[2] * e[2]);
-      const v = this.video, vw = v.videoWidth || 1280, vh = v.videoHeight || 720, f = 0.8 * Math.max(vw, vh) * Math.max(W / vw, H / vh), V = new Float32Array([r[0], u[0], -d[0], 0, r[1], u[1], -d[1], 0, r[2], u[2], -d[2], 0, dot(r), dot(u), -dot(d), 1]); this.draw(p, mul(persp(2 * Math.atan(H / 2 / f), W / H, 5, 4000), V), e, z => z); }; requestAnimationFrame(step);
+      const v = this.video, vw = v.videoWidth || 1280, vh = v.videoHeight || 720, lr = lensRatio(Math.min(vw, vh) / Math.max(vw, vh)) || 0.78, f = lr * Math.max(vw, vh) * Math.max(W / vw, H / vh), V = new Float32Array([r[0], u[0], -d[0], 0, r[1], u[1], -d[1], 0, r[2], u[2], -d[2], 0, dot(r), dot(u), -dot(d), 1]); this.draw(p, mul(persp(2 * Math.atan(H / 2 / f), W / H, 5, 4000), V), e, z => z); }; requestAnimationFrame(step);
   }
   bake(a) { return a; } hold() { } planes() { return []; }
   end() { this.over = true; removeEventListener('deviceorientation', this.see); removeEventListener('devicemotion', this.feel); if (this.stream) this.stream.getTracks().forEach(q => q.stop()); this.video.srcObject = null; if (this.lock) this.lock.release().catch(() => { }); if (this.p) this.p.end(); }
@@ -138,7 +181,7 @@ const CALM = new Set(['tape', 'body', 'slant', 'size', 'high', 'gap', 'doorh', '
 /* "4,2 m." at the end of a sentence has its full stop already */
 const tx = (k, v) => t(k, v).replace(/\.\.(?!\.)/g, '.');
 /* cm. FAR: from further away a corner on the floor is seen too flat. WALK: before the phone has been carried this far it does not know how long a metre is. STAND: the floor is at least this far below a phone in the hand, a bed is not */
-const FAR = 330, WALK = 60, STAND = 115;
+const FAR = 420, WALK = 60, STAND = 115;
 function layer(D) {
   css(); const ar = D.way === 'ar', root = h('div', { cls: 'x-root am', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('am_title'), 'data-way': D.way }), say = h('p', { cls: 'am-say', role: 'status', 'aria-live': 'polite' }), no = h('p', { cls: 'am-no', role: 'alert' }), box = h('div', { cls: 'am-set' }), cm = h('div', { cls: 'am-cm', 'aria-hidden': 'true' }), plan = h('canvas', { cls: 'am-plan', role: 'img', 'aria-label': t('am_plan') }), bar = h('div', { cls: 'am-bar' }), b = (word, click, cls = '') => h('button', { type: 'button', cls: 'x-btn ' + cls, on: { click } }, word), out = b(t('am_out'), () => close('closed'), 'am-x'), live2 = h('div', { cls: 'vh', role: 'status', 'aria-live': 'polite' }), top = h('div', { cls: 'am-top' }, say, box, no);
   root.append(h('div', { cls: 'am-paper', 'aria-hidden': 'true' }), top, cm, plan, out, bar, live2); if (!ar) root.append(document.importNode(new DOMParser().parseFromString(RING, 'image/svg+xml').documentElement, true)); document.body.append(root); const app = document.querySelector('#app'); if (app) app.inert = true;
@@ -162,13 +205,13 @@ function layer(D) {
   const right = () => { if (REST.has(D.step) || D.step === 'look' || D.step === 'stand') return; if (ar && eye.Y === null) { D.next = D.step === 'back' ? D.next : D.step; D.step = 'look'; since = clock(); return; } mend(); };
   const calm0 = () => { near = false; on = null; root.classList.remove('first'); }, act = f => { const s = JSON.stringify(D); warn = nice = ''; if (f() === false || over) return false; hist.push(s); if (hist.length > 60) hist.shift(); D.far = eye.way || 0; calm0(); right(); sums(); if (D.closed && !fit && D.step !== 'bad') { hist.pop(); Object.assign(D, JSON.parse(s)); sums(); show(); return oops('am_nofit'); } keep(D, hist); show(); return true; };
   const undo = () => { const s = hist.pop(); if (!s) return; const run = D.run, o = JSON.parse(s); for (const k in D) delete D[k]; Object.assign(D, o); D.run = run; pend = []; warn = nice = ''; calm0(); right(); sums(); keep(D, hist); show(); live2.textContent = t('am_undone'); };
-  const put = (q, more) => { const { shake, ...a } = q; if (!ar) a.sd = Math.min(0.01, shake * RAD * 0.5); const z = { ...a, ...more, id: D.id++ }; D.aims.push(z); return z; };
+  const put = (q, more) => { const { shake, ...a } = q; if (!ar) a.sd = Math.min(0.025, shake * RAD * 0.55); const z = { ...a, ...more, id: D.id++ }; D.aims.push(z); return z; };
   const oops = (k, v) => { no.textContent = t(k, v); clearTimeout(note); note = setTimeout(() => { no.textContent = warn || nice; }, 6000); buzz(30); return false; };
   const onFloor = q => q.el < -0.06 && (() => { const s = spot(q, G()); return s && dist(s, q.o || [0, 0]) < 1300 ? s : null; })();
   /* a corner or the edge of a wall, low or high: what is aimed at, and where it stands on the plan. null: half way up the wall */
   const aimed = q => { if (q.el < -0.06) { const s = onFloor(q); return s && { k: 'c', s }; } if (q.el < 4 * RAD) return null; const s = spot({ ...q, k: 't' }, G()); return s && dist(s, q.o || [0, 0]) < 1300 ? { k: 't', s } : null; }, rim = q => { const z = aimed(q); return z && (z.k === 'c' ? 's' : 'e'); }, toward = (a, p) => Math.abs(wrap(a.yaw - yawOf(p[0] - (a.o ? a.o[0] : 0), p[1] - (a.o ? a.o[1] : 0))));
   /* the first corner again. Once round, a looser look is enough. Low and high are the same corner; as long as the height is not known, a high one lies nearer or further than it seems, but never to the side */
-  const isFirst = q => { if (D.closed || D.n < 3 || !q) return false; const a = where(0), z = a && aimed(q); if (!z) return false; const same = z.k === a.k; if (ar) { const b = eye.bake(a), p = spot(b, G()); if (!p) return false; const far = same ? z.k === 'c' ? 0 : dist(q.o, b.o) : dist(z.k === 't' ? q.o : b.o, p); return dist(z.s, p) < 30 + (roof() ? 0.05 : 0.25) * far && (same || (z.k === 't' ? toward(q, p) : toward(b, z.s)) < 5 * RAD); } const k = Math.abs(q.turn - a.turn) > 300 * RAD ? 2 : 1; return Math.abs(wrap(q.yaw - a.yaw)) < 5 * k * RAD && (!same || Math.abs(q.el - a.el) < 3 * k * RAD); };
+  const isFirst = q => { if (D.closed || D.n < 3 || !q) return false; const a = where(0), z = a && aimed(q); if (!z) return false; const same = z.k === a.k; if (ar) { const b = eye.bake(a), p = spot(b, G()); if (!p) return false; const far = same ? z.k === 'c' ? 0 : dist(q.o, b.o) : dist(z.k === 't' ? q.o : b.o, p); return dist(z.s, p) < 30 + (roof() ? 0.05 : 0.25) * far && (same || (z.k === 't' ? toward(q, p) : toward(b, z.s)) < 5 * RAD); } const round = Math.abs(q.turn - a.turn) > 270 * RAD, yLim = (round ? 13 : 6) * RAD, eLim = (round ? 7.8 : 4) * RAD, yOff = Math.abs(wrap(q.yaw - a.yaw)), gOff = Number.isFinite(q.yawG) && Number.isFinite(a.yawG) ? Math.abs(wrap(q.yawG - a.yawG)) : yOff; return Math.min(yOff, gOff) < yLim && (!same || Math.abs(q.el - a.el) < eLim); };
   /* the corner that was just set, aimed at a second time at its other end: that is no new corner, it tells the height */
   const twin = (q, z) => { const L = D.aims.filter(a => isCorner(a) && a.i === D.n - 1 && !a.again); if (!L.length || L.some(a => a.k === z.k)) return false; const l = { ...eye.bake(L[0]) }, [low, high] = z.k === 'c' ? [q, l] : [l, q], p = z.k === 'c' ? z.s : spot(low, G()); if (!p || toward(high, p) > 3.5 * RAD) return false; const d = high.o ? dist(p, high.o) : hyp(...p) - USUAL.arm[0], v = (high.o ? high.o[2] : H0()) + d * Math.tan(high.el); return v > 205 && v < 430; };
   /* the height: straight above a corner of ours, or anywhere along the edge between a wall and the ceiling */
@@ -181,7 +224,7 @@ function layer(D) {
   /* --- the room is closed: what only a person can know is asked, each thing once --- */
   function closeRoom(q) { if (D.n < 3) return oops(D.walls ? 'am_few2' : 'am_few'); if (q && !D.walls) put(q, { k: aimed(q).k, i: 0, again: 1 }); D.closed = true; sums(); if (!fit) { D.closed = false; D.step = 'bad'; return true; } live2.textContent = tx('am_closed', { a: areaText(area(fit.P)) }); doubts(); return true; }
   function doubts() { if (blind() && !D.fine.includes('foot')) { D.step = 'foot'; return; } const a = area(fit.P), S = fit.square, i = S.filter(k => k !== null).length > 1 ? S.findIndex((k, i) => k === null && !D.fine.includes(i)) : -1; if ((a > 60e4 || a < 2.5e4) && !D.fine.includes('size')) D.step = 'size'; else if (ar && !blind() && fit.close > (where(0) && where(0).k === 't' ? 24 : 15) && !D.fine.includes('gap')) D.step = 'gap'; else if (i >= 0) { D.ask = i; D.step = 'slant'; } else D.step = D.aims.some(isUp) && (blind() || (ar ? fit.herr : fit.hown) < 14) ? 'open' : 'top'; }
-  const yes = k => () => { D.fine.push(k); doubts(); }, afresh = () => { D.aims = []; D.n = 0; D.closed = false; D.pairs = []; D.fine = []; D.straight = []; D.said = null; D.tape = null; D.run = 0; D.step = first0(); if (ar) { eye.fix = null; eye.A.clear(); eye.of.clear(); } else eye.fix = { yaw: 0, g: 0, h: 0 }; };
+  const yes = k => () => { D.fine.push(k); doubts(); }, afresh = () => { D.aims = []; D.n = 0; D.closed = false; D.pairs = []; D.fine = []; D.straight = []; D.said = null; D.tape = null; D.run = 0; D.step = first0(); if (ar) { eye.fix = null; eye.A.clear(); eye.of.clear(); } else eye.fix = { yaw: 0, fy: 0, g: 0, h: 0 }; };
   const first0 = () => { D.walls = ar && eye.W.length > 0 && !D.plain; return D.walls ? 'wall' : 'corner'; };
   const longest = () => { const L = fit.len; return L.indexOf(Math.max(...L)); }, doubt = () => { const e = Math.max(...fit.err.filter((_, i) => !D.tape || i !== D.tape.i)); return small(ar || unit() === 'ft' ? Math.ceil(e) : Math.ceil(e / 5) * 5); };
   /* the tape: every key changes the plan at once */
@@ -220,7 +263,7 @@ function layer(D) {
   /* --- after a sleep: known corners (or walls) are aimed at again, so that old and new fit together --- */
   const need = () => ar ? 2 : 1, seenC = () => Array.from({ length: D.n }, (_, i) => where(i)).filter(Boolean), pair = () => { const W = D.aims.filter(a => a.k === 'w' && !a.again); for (let j = W.length - 1; j > 0; j--) for (let i = j - 1; i >= 0; i--) if (Math.abs(W[i].n[0] * W[j].n[1] - W[i].n[1] * W[j].n[0]) > 0.5) return [W[j], W[i]]; return []; }, targets = () => D.walls ? pair() : seenC().slice(-need()).reverse(), linked = () => D.aims.some(a => a.run === D.run) || !D.aims.length, target = () => { const q = D.step === 'back' && targets()[pend.length]; return q ? q.i : -1; };
   function mend() { // what the step has to be, now that the phone has a new start
-    if (linked()) { if (D.step === 'back') { D.step = D.next || first0(); D.next = ''; } return; } if (targets().length < need() && D.closed) { D.step = 'open'; D.next = ''; warn = t('am_backNo2'); return; } if (targets().length < need()) { const o = fresh(D.way); for (const k of ['aims', 'pairs', 'n', 'closed', 'straight', 'fine', 'tape', 'said', 'run']) D[k] = o[k]; if (D.step !== 'look') D.step = ar ? first0() : 'stand'; D.next = ''; fit = null; return; } if (D.step !== 'back') { eye.fix = ar ? null : { yaw: 0, g: 0, h: 0 }; D.next = D.step === 'o2' ? 'o1' : D.step === 'wf2' ? 'wall' : D.step === 'look' || D.step === 'stand' ? D.next || (D.walls ? 'wall' : 'corner') : D.step; if (D.step === 'wf2') D.aims.pop(); D.step = 'back'; }
+    if (linked()) { if (D.step === 'back') { D.step = D.next || first0(); D.next = ''; } return; } if (targets().length < need() && D.closed) { D.step = 'open'; D.next = ''; warn = t('am_backNo2'); return; } if (targets().length < need()) { const o = fresh(D.way); for (const k of ['aims', 'pairs', 'n', 'closed', 'straight', 'fine', 'tape', 'said', 'run']) D[k] = o[k]; if (D.step !== 'look') D.step = ar ? first0() : 'stand'; D.next = ''; fit = null; return; } if (D.step !== 'back') { eye.fix = ar ? null : { yaw: 0, fy: 0, g: 0, h: 0 }; D.next = D.step === 'o2' ? 'o1' : D.step === 'wf2' ? 'wall' : D.step === 'look' || D.step === 'stand' ? D.next || (D.walls ? 'wall' : 'corner') : D.step; if (D.step === 'wf2') D.aims.pop(); D.step = 'back'; }
   }
   function link(q) {
     const L = targets(); if (D.walls) { const w = eye.sees(q); if (!w) return oops('am_noWall'); if (pend.length && Math.abs(pend[0].n[0] * w.n[1] - pend[0].n[1] * w.n[0]) < 0.4) return oops('am_sameWall'); pend.push(w); if (pend.length < 2) { show(); return false; } const z = eye.linkWalls(pend, L); pend = []; if (!z) { show(); return oops('am_backNo'); } z.forEach((a, i) => { const id = D.id++; D.aims.push({ k: 'w', i: L[i].i, again: 1, p: a.p, n: a.n, half: a.half, way: q.way, t: q.t, turn: 0, run: D.run, id }); eye.watch(id, a.w); }); D.step = D.next || 'wall'; D.next = ''; return; }
@@ -241,7 +284,7 @@ function layer(D) {
   function shoot(at) {
     const s = STEP[D.step] && STEP[D.step](); if (!ready || over || !s || !s.aim || clock() - took < 450) return; const q = eye.at(at); if (!q) { oops(ar ? 'am_lost' : 'am_still'); return; } if (q.shake > SHAKE) { oops('am_still'); return; } if (act(() => s.aim(q))) { took = clock(); buzz(12); root.classList.add('took'); setTimeout(() => root.classList.remove('took'), 180); }
   }
-  root.addEventListener('pointerdown', e => { down = { t: clock(), x: e.clientX, y: e.clientY }; }); root.addEventListener('click', e => { if (e.target.closest('button, input, .am-num, .am-say, .am-no')) return; const s = STEP[D.step]; if (!s || !s().aim) return; const r = root.getBoundingClientRect(); if (down && e.detail !== 0 && hyp(down.x - r.width / 2, down.y - r.height / 2) > 74) { if (ready) oops('am_ring'); return; } shoot(e.detail === 0 || !down ? clock() : down.t); });
+  root.addEventListener('pointerdown', e => { down = { t: clock(), x: e.clientX, y: e.clientY }; }); root.addEventListener('click', e => { if (e.target.closest('button, input, .am-num, .am-say, .am-no')) return; const s = STEP[D.step]; if (!s || !s().aim) return; const r = root.getBoundingClientRect(); if (down && e.detail !== 0 && hyp(down.x - r.width / 2, down.y - r.height / 2) > 86) { if (ready) oops('am_ring'); return; } shoot(e.detail === 0 || !down ? clock() : down.t); });
   root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close('closed'); } else if (e.key === 'Tab') { const L = [...root.querySelectorAll('button, input')].filter(q => q.offsetParent && !q.disabled), i = L.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === L.length - 1) { e.preventDefault(); L[e.shiftKey ? L.length - 1 : 0].focus(); } } });
 
   /* --- with every picture --- */
@@ -250,7 +293,7 @@ function layer(D) {
     if (q && D.step === 'corner') { first = isFirst(q); const p = P[D.n - 1], m = aimed(q), z = m && m.s; if (ar && z && !first && dist(z, q.o) > FAR) text = t('am_nearer2'); else if (p && z && !first && dist(p, z) > 20) text = about(dist(p, z)); }
     else if (q && D.step === 'top') { const z = above(q); if (z && z.z > 120 && z.z < 900 && q.el > 3 * RAD) text = '≈ ' + tall(z.z); }
     else if (q && ar && (D.step === 'wall' || D.step === 'back' && D.walls)) { w = eye.sees(q); first = D.step === 'wall' && !!w && firstWall(w); if (D.step === 'wall' && !D.n && !eye.W.length && now - since > 5000 && !slept) { D.plain = true; D.walls = false; D.step = 'corner'; warn = t('am_noWalls'); on = null; near = false; keep(D, hist); show(); return; } }
-    cm.textContent = text; if (first !== near || !!w !== !!on) { const again = first !== near; near = first; on = w; root.classList.toggle('first', near || !!on); eye.ring = near || on ? 'g' : 'y'; if (again) show(); } on = w; if (q) sketch(q);
+    cm.textContent = text; root.classList.toggle('shaky', !!(q && q.shake > SHAKE)); if (first !== near || !!w !== !!on) { const again = first !== near; near = first; on = w; root.classList.toggle('first', near || !!on); eye.ring = near || on ? 'g' : 'y'; if (again) show(); } on = w; if (q) sketch(q);
   };
   /* the floor of the real room: taken by itself when the phone is as far above it as a standing person holds it, asked about when it could be a table or a bed. And then two steps, so that the phone learns how long a metre is */
   function floor(now, q) {
@@ -266,7 +309,7 @@ function layer(D) {
     }
     if (eye.lost > 45) { line('am_lost'); slept = true; } else if (slept) { slept = false; since = now; show(); }
     /* the floor is learnt more and more exactly: a finger's breadth more or less changes the far corners by twice as much. Much lower than thought: it was a bed after all */
-    if (best !== null && eye.Y !== null && Math.abs(best - eye.Y) > (best < eye.Y - 0.08 ? 0.08 : 0.006) && (best < eye.Y || eye.Y - best > -0.08)) { const by = (eye.Y - best) * 100, big = by > 8; eye.Y = best; for (const a of [...D.aims, ...D.pairs.flatMap(z => [z.a, z.b]), ...(D.half ? [D.half] : [])]) if (a.run === D.run && a.o) a.o[2] += by; if (big) { sums(); keep(D); } }
+    if (best !== null && eye.Y !== null && eye.cam - best > 0.35 && eye.cam - best < 2.25 && (how === 'touch' || !D.floor || Math.abs(best - eye.Y) < 0.08) && Math.abs(best - eye.Y) > (best < eye.Y - 0.08 ? 0.08 : 0.006) && (best < eye.Y || eye.Y - best > -0.08)) { const by = (eye.Y - best) * 100, big = by > 8; eye.Y = best; for (const a of [...D.aims, ...D.pairs.flatMap(z => [z.a, z.b]), ...(D.half ? [D.half] : [])]) if (a.run === D.run && a.o) a.o[2] += by; if (big) { sums(); keep(D); } }
   }
   const line = k => { const w = t(k); if (say.textContent !== w) say.textContent = w; };
   /* where the held phone looks after everything that is known about it */

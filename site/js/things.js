@@ -38,6 +38,7 @@ export const USUAL = {
   pouf: { w: [58, 0.25], d: [58, 0.25], h: [42, 0.15], say: { 48: 0.6, 51: 0.3, 25: 0.3, 168: 0.15 }, like: { 97: 1 }, names: SEAT, disc: 1 },
   desk: { w: [140, 0.28], d: [72, 0.17], h: [74, 0.05], say: { 10: 1, 99: 0.35, 169: 0.1 }, like: { 33: 1 }, names: TOP.concat(10), wall: 30 },
   dining: { w: [135, 0.3], d: [88, 0.18], h: [74, 0.05], say: { 99: 1, 10: 0.7, 168: 0.1 }, like: { 15: 1 }, names: TOP },
+  round: { w: [125, 0.25], d: [125, 0.25], h: [74, 0.05], say: {}, names: TOP, disc: 1 }, // never asked for by a name: slab() finds out that a table is round
   coffee: { w: [105, 0.25], d: [60, 0.22], h: [43, 0.17], say: { 168: 1, 169: 0.3, 10: 0.3, 99: 0.2, 25: 0.15 }, like: { 64: 1 }, names: TOP },
   side: { w: [54, 0.2], d: [54, 0.2], h: [55, 0.13], say: { 169: 1, 168: 0.4, 10: 0.3, 122: 0.3, 99: 0.1, 48: 0.1 }, like: { 64: 0.3 }, names: TOP, disc: 1 },
   night: { w: [48, 0.2], d: [43, 0.16], h: [56, 0.15], say: { 122: 1, 169: 0.35, 13: 0.15, 10: 0.1 }, like: { 44: 0.3 }, names: TOP.concat(STORE), wall: 25 },
@@ -222,19 +223,73 @@ export function lift(views, room, o = {}) {
         ck.names = {}; let s = 0; for (const p of P) { s += p.w; ck.names[p.l] = (ck.names[p.l] || 0) + p.w; } for (const k in ck.names) ck.names[k] /= s;
         const st = Math.max(1, Math.ceil(P.length / 90)); ck.P = P.filter((_, i) => i % st === 0); ck.sum = ck.P.reduce((s, p) => s + p.w, 0); ck.ends = ends(ck, P, F); ck.askew = askew(ck.P, base);
         const f = judge([ck], W, base); if (!f) continue;
-        const g = sort2(f.kind), dup = own.some(q => sort2(q.kind) === g && Math.min(f.up + f.h, q.up + q.h) - Math.max(f.up, q.up) > 0.3 * Math.min(f.h, q.h) && over(f, q) > 0.45);
+        const g = sort2(f.kind), dup = g !== 'seat' && own.some(q => sort2(q.kind) === g && Math.min(f.up + f.h, q.up + q.h) - Math.max(f.up, q.up) > 0.3 * Math.min(f.h, q.h) && over(f, q) > 0.45);
         const sc = f.v + (dup ? 22 : 0);
         if (!best || sc < best.sc) best = { f, ck, sc };
       }
-      if (best) own.push({ ...best.f, obs: [best.ck], box: best.ck.box }); }
-    const M = small.filter(s => s.vi === vi && s.what === 'mirror' && s.sure > 0.4); all.push(settle(own.filter(f => !M.some(m => both(m.box, f.box) > 0.92 * size(f.box) && size(f.box) < 0.6 * size(m.box))), room, 0.6 * (o.sure ?? LEAST), out)); });
+      if (best) own.push(slab({ ...best.f, obs: [best.ck], box: best.ck.box }, F, base)); }
+    const M = small.filter(s => s.vi === vi && s.what === 'mirror' && s.sure > 0.4); all.push(settle(seats(own, v, room, W, base).filter(f => !M.some(m => both(m.box, f.box) > 0.92 * size(f.box) && size(f.box) < 0.6 * size(m.box))), room, 0.6 * (o.sure ?? LEAST), out)); });
   const L = settle(views.length > 1 ? join(all, W, base, views) : all[0], room, o.sure ?? LEAST), beds = L.filter(f => sort2(f.kind) === 'bed' && f.obs.some(c => (c.say[76] || 0) > 1.6 * (c.say[51] || 0))); if (beds.length > 1) { // two beds in one room stand the same way, and are single beds if what is seen of them allows it
     let best = null; for (const r of [base, base + 90]) { const Q = beds.map(f => { const one = judge(f.obs, W, base, 'single', r), two = f.kind === 'bed' ? judge(f.obs, W, base, 'bed', r) : null; return !one || two && one.cost > two.cost + 9 ? two : one; }), sum = Q.reduce((s, q) => s + (q ? q.cost : 99), 0); if (!best || sum < best.sum) best = { Q, sum }; }
     beds.forEach((f, i) => { if (best.Q[i] && best.Q[i].cost < f.cost + 20) Object.assign(f, best.Q[i], { sure: f.sure, rank: f.rank }); }); }
   turned(L, W, base); let items = gather(L, small, room, W); if (cooks(views, items)) items = kitchen(items, W); items.out = out; try { items = rest(views, items, room, W, base); } catch (e) { console.warn('rest', e); } return items;
 }
+/** the frame that a thing at this place would have in the picture, or null */
+function project(v, f) {
+  const R = v.R; let a = 9, b = 9, c = -9, d = -9; for (const [x, y] of corner(f)) for (const z of [f.up || 0, (f.up || 0) + f.h]) { const p = x - v.p[0], q = y - v.p[1], e = z - v.p[2], k = R[2] * p + R[5] * q + R[8] * e; if (k < 5) return null; const u = 0.5 + (R[0] * p + R[3] * q + R[6] * e) / k * v.fx, w = 0.5 - (R[1] * p + R[4] * q + R[7] * e) / k * v.fy; a = Math.min(a, u); c = Math.max(c, u); b = Math.min(b, w); d = Math.max(d, w); }
+  const f4 = [a, b, c, d].map(q => clamp(q, 0, 1)); return size(f4) > 1e-4 ? f4 : null;
+}
+/** The finder gives several frames to one chair and, in a row of chairs, frames around parts of two. Which chairs are there is asked the other way round: each fitted chair is
+    looked at from the lens again, and the frames that it explains are its witnesses. The chair that explains most of what is still open is taken, until too little is left. */
+const EXPLAIN = { from: 0.35, full: 0.75, least: 0.36, apart: 34, more: 0.3, trust: 0.8, same: 0.55, slide: 60, lone: 8, feet: 1 };
+function seats(own, v, room, W, base) {
+  const T = own.filter(f => sort2(f.kind) === 'table' && f.h > 60 && f.sure >= 0.3 && f.w * f.d > 2500).sort((a, b) => b.sure - a.sure), rest = [], C = [];
+  const reach = f => T.some(t => gapTo(t, f.x, f.y) < 110);
+  for (const f of own) {
+    const c = f.obs[0], top = +Object.keys(c.say).reduce((a, b) => c.say[b] > c.say[a] ? b : a); if (top !== 3 || !reach(f) && f.kind !== 'chair') { rest.push(f); continue; }
+    let q = f; if (f.kind !== 'chair') { const g = judge([c], W, base, 'chair'); if (!g || f.kind === 'sofa' && f.v + 6 < g.v && f.sure > 0.1) { /* a sofa at the table stays one */ rest.push(f); continue; } q = { ...g, obs: [c], box: c.box }; } if (outBy(room.poly, q.x, q.y) > 45) { if (!c.softSeat) rest.push(f); continue; } const put = (f0, more) => { const f = snug(f0, T, v), t = T.filter(t => gapTo(t, f.x, f.y) < 150).map(t => atTable(t, f)).sort((a, b) => b - a)[0]; C.push({ f, id: C.id, p: c.top, box: c.box, see: project(v, f0) || c.box, k: Math.exp(-Math.max(0, f.cost + more - 12) / 60) * ((t ?? 0.8) * (1 - EXPLAIN.trust * clamp((c.top - 0.35) / 0.35, 0, 1)) + EXPLAIN.trust * clamp((c.top - 0.35) / 0.35, 0, 1)) }); }; C.id = (C.id || 0) + 1; put({ ...q, obs: [c] }, 0);
+    if (T.length) { /* the distances of thin things are often those of what stands behind them: the same frame once more, held by its rim and the usual size alone */ const g = judge([{ ...c, sum: c.sum * 30 }], W, base, 'chair'); if (g && outBy(room.poly, g.x, g.y) <= 45 && Math.hypot(g.x - q.x, g.y - q.y) > 12) put({ ...g, obs: [c], box: c.box, sure: q.sure, rank: q.rank }, 5); }
+  }
+  if (!C.length) return own; const g = i => clamp((i - EXPLAIN.from) / (EXPLAIN.full - EXPLAIN.from), 0, 1), n = C.length, G = C.map((a, i) => C.map((b, j) => a.id === b.id ? 1 : Math.max(g(same(a.see, b.box)), g(same(a.box, b.box) - 0.05)))), open = C.map(() => 1), gone = new Set(), out = [];
+  for (;;) {
+    let best = -1, m = 0; for (let i = 0; i < n; i++) { if (gone.has(i)) continue; let s = 0; for (let j = 0; j < n; j++) if (!j || C[j].id !== C[j - 1].id) s += (C[j].id === C[i].id ? 1 : EXPLAIN.more) * C[j].p * Math.min(open[j], G[i][j]); s *= C[i].k; if (s > m) { m = s; best = i; } }
+    if (best < 0) break; if (m < EXPLAIN.least) { /* a weak frame that no other chair explains, that a chair fits exactly and that stands at the table: the back of a chair on the far side */ best = -1; for (let i = 0; i < n; i++) if (!gone.has(i) && C[i].p >= 0.18 && C[i].f.cost < EXPLAIN.lone && C[i].k > 0.9 && open[i] > 0.9 && reach(C[i].f) && !out.some(q => same(q.box, C[i].box) > 0.2 || both(q.box, C[i].box) > 0.5 * size(C[i].box)) && (best < 0 || C[i].p > C[best].p)) best = i; if (best < 0) break; m = C[best].p; } const b = C[best]; gone.add(best); for (let j = 0; j < n; j++) { open[j] = Math.min(open[j], 1 - G[best][j]); if (C[j].id === b.id || twin(C[j].box, b.box) && (C[j].p < 0.5 || same(C[j].box, b.box) > 0.5) || Math.hypot(C[j].f.x - b.f.x, C[j].f.y - b.f.y) < EXPLAIN.apart && (C[j].p < 0.5 || same(C[j].box, b.box) > EXPLAIN.same)) gone.add(j); }
+    out.push(Object.assign(b.f, { set: 1, sure: clamp(Math.max(b.f.sure, 0.5 * Math.min(1.6, m)), 0.3, 0.95), rank: Math.max(b.f.rank, 0.3) }));
+  }
+  // chairs of one set measure the same: what one photo shows badly of the one, it shows of another
+  const set = out.filter(f => reach(f)); if (set.length > 2) for (const k of ['w', 'd', 'h']) { const m = med(set.map(f => f[k])); for (const f of set) if (Math.abs(f[k] / m - 1) < 0.35) f[k] = m; }
+  // and a stool or a bench that is made of parts of these chairs is none
+  const part = f => { const b = f.obs[0].box; let n = 0; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const x = b[0] + (b[2] - b[0]) * (i + 0.5) / 8, y = b[1] + (b[3] - b[1]) * (j + 0.5) / 8; if (out.some(q => q.box[0] < x && q.box[2] > x && q.box[1] < y && q.box[3] > y)) n++; } return n / 64; };
+  return [...rest.filter(f => !(out.length > 1 && ['stool', 'pouf', 'bench', 'office', 'chair'].includes(f.kind) && f.obs[0].top < 0.6 && part(f) > 0.6)), ...out];
+}
+/** how well a chair stands at a table, 0…1: before it or half under it, not in the middle of it and not far behind */
+const atTable = (t, f) => { const a = t.r * RAD, c = Math.cos(a), s = Math.sin(a), p = f.x - t.x, q = f.y - t.y, u = Math.abs(p * c + q * s) - t.w / 2, w = Math.abs(q * c - p * s) - t.d / 2, out = Math.hypot(Math.max(0, u), Math.max(0, w)), inn = Math.max(0, Math.min(-u, -w)); return Math.exp(-Math.max(0, out - 42) / 40 - Math.max(0, inn - 14) / 20); };
+/** Sideways a photo is exact, along the line of sight it is not: a chair that seems to stand in the table or some way behind it is moved on that line, to the edge of the table */
+function snug(f, T, v) {
+  let best = null; for (const t of T) { const g = gapTo(t, f.x, f.y); if (g < 110 && (!best || g < best.g)) best = { t, g }; } if (!best) return f; const { t, g } = best, deep = q => { const a = t.r * RAD, C = Math.cos(a), S = Math.sin(a), p = q[0] - t.x, e = q[1] - t.y; return Math.min(t.w / 2 - Math.abs(p * C + e * S), t.d / 2 - Math.abs(e * C - p * S)); };
+  if (g > 0 && g <= 34 || !g && deep([f.x, f.y]) <= 6) return f; const dx = f.x - v.p[0], dy = f.y - v.p[1], z = Math.hypot(dx, dy) || 1; let m = null, want = 0;
+  /* where its feet are seen, the floor says how far away it is */ const c = f.obs && f.obs[0], D = c && c.ends[3] ? ray(v, (c.box[0] + c.box[2]) / 2, c.box[3]) : null; if (D && D[2] < -0.12) want = clamp(-v.p[2] / D[2] * Math.hypot(D[0], D[1]) + f.d * 0.4 - z, -EXPLAIN.slide, EXPLAIN.slide) * EXPLAIN.feet;
+  for (let s = -EXPLAIN.slide; s <= EXPLAIN.slide; s += 3) { const q = [f.x + dx / z * s, f.y + dy / z * s], o = gapTo(t, ...q), i = o ? 0 : deep(q), bad = Math.max(0, o - 22) + Math.max(0, i) * 1.5 + (o < 8 ? (8 - o) * 0.5 : 0) + 0.25 * Math.abs(s - want); if (!m || bad < m.bad) m = { bad, q }; } return { ...f, x: m.q[0], y: m.q[1] };
+}
+/** two frames of one chair: they begin at the same height and stand on the same line of sight. A chair further away begins higher up, or lower when the lens is low */
+const twin = (a, b) => { const w = Math.min(a[2] - a[0], b[2] - b[0]), h = Math.min(a[3] - a[1], b[3] - b[1]); return Math.abs(a[0] + a[2] - b[0] - b[2]) / 2 < 0.35 * w && Math.abs(a[1] - b[1]) < 0.18 * h || both(a, b) > 0.9 * Math.min(size(a), size(b)) && Math.abs(a[1] - b[1]) < 0.12 * h; /* or one lies in the other and begins with it: its back alone, and all of it */ };
+/** The top of a table is a flat piece at a known height: every dot of it, seen from the lens, has one place on the plan, whatever the distances say. That gives its real outline: how
+    long and how wide it is, how it is turned, and whether it is round (then its corners are empty) */
+const TABLE = 75, OFTOP = new Uint8Array(256); for (const l of [15, 33, 64]) OFTOP[l] = 1;
+function slab(f, F, base) {
+  if (!(f.kind === 'dining' || f.kind === 'desk') || f.h < 60) return f; const c = f.obs[0], v = c.v, b = c.box, P = [], K = []; let edge = 0; if (v.p[2] < TABLE + 35) return f; // too flat a look at it
+  for (let y = Math.max(0, Math.floor(b[1] * F.ny)), y1 = Math.min(F.ny, Math.ceil(b[3] * F.ny)); y < y1; y++) for (let x = Math.max(0, Math.floor(b[0] * F.nx)), x1 = Math.min(F.nx, Math.ceil(b[2] * F.nx)); x < x1; x++) { const i = y * F.nx + x, dz = F.D[3 * i + 2]; if (!OFTOP[F.l[i]] || dz > -0.08 || v.p[2] + dz * F.z[i] < TABLE - 17) continue; const s = (TABLE - v.p[2]) / dz; if (s < 900) { P.push([v.p[0] + F.D[3 * i] * s, v.p[1] + F.D[3 * i + 1] * s]); K.push(F.z[i] / s); if (x < 2 || y < 2 || x > F.nx - 3 || y > F.ny - 3) edge++; } }
+  if (P.length < 120) return f; const k = clamp(med(K), 0.92, 1.08); for (const p of P) for (const i of [0, 1]) p[i] = v.p[i] + (p[i] - v.p[i]) * k; const span = r => { const a = r * RAD, C = Math.cos(a), S = Math.sin(a), U = P.map(p => p[0] * C + p[1] * S).sort((x, y) => x - y), V = P.map(p => p[1] * C - p[0] * S).sort((x, y) => x - y); return { r, u0: cut(U, 0.01), u1: cut(U, 0.99), v0: cut(V, 0.01), v1: cut(V, 0.99) }; }, area = q => (q.u1 - q.u0) * (q.v1 - q.v0);
+  let m = span(base); const own = 0.86 * area(m); let least = own; for (let g = 10; g <= 80; g += 5) { const q = span(base + g); if (area(q) < least) { least = area(q); m = q; } }
+  const a = m.r * RAD, C = Math.cos(a), S = Math.sin(a); const q = 1.02 * k ** -0.4; let w = q * (m.u1 - m.u0), d = q * (m.v1 - m.v0), n = 0, far = 0; const mu = (m.u0 + m.u1) / 2, mv = (m.v0 + m.v1) / 2; for (const p of P) { const x = 2 * (p[0] * C + p[1] * S - mu) / w, y = 2 * (p[1] * C - p[0] * S - mv) / d; if (Math.abs(x) < 1 && Math.abs(y) < 1) { n++; if (x * x + y * y > 1.05) far++; } }
+  const long = Math.max(w, d), short = Math.min(w, d); if (long < 60 || short < 45 || long > 330 || short > 190) return f; const round = f.kind !== 'desk' && short > 0.82 * long && far < 0.15 * n && long <= 200; if (!round && short > 145) return f;
+  let x = mu * C - mv * S, y = mu * S + mv * C, r = m.r; if (edge > 4 && long * short < f.w * f.d) return f; /* the picture shows only a part of it */ if (d > w) { [w, d] = [d, w]; r += 90; } if (round) w = d = Math.min(180, (w + d) / 2);
+  return { ...f, kind: round ? 'round' : f.kind, x, y, w, d, r: round ? 0 : r, slab: P.length, sd: { ...f.sd, w: 0.02 * w, d: 0.02 * d, at: Math.min(f.sd.at, 3) }, ext: { w, d } };
+}
+/** how far a place on the floor is from the edge of a thing, 0 = in it */
+const gapTo = (t, x, y) => { const a = t.r * RAD, c = Math.cos(a), s = Math.sin(a), p = x - t.x, q = y - t.y; return Math.hypot(Math.max(0, Math.abs(p * c + q * s) - t.w / 2), Math.max(0, Math.abs(q * c - p * s) - t.d / 2)); };
 /** a thing that would stand in surer things may stand the other way */
-function turned(L, W, base) {
+function turned(L, W, base) { L = L.slice();
   const tall = (a, b) => Math.min(a.up + a.h, b.up + b.h) - Math.max(a.up, b.up) > 6, pair = (a, b) => { const p = sort2(a.kind), q = sort2(b.kind); return p === 'seat' && q === 'table' || p === 'table' && q === 'seat'; }; L.sort((a, b) => b.rank - a.rank);
   for (let i = 1; i < L.length; i++) { const f = L[i], bad = g => 25 * L.slice(0, i).reduce((s, q) => s + (tall(q, g) && !pair(q, g) ? over(q, g) : 0), 0), b0 = bad(f); if (b0 < 5) continue; let best = null, m = f.v + b0; for (const r of [base, base + 90]) { const q = judge(f.obs, W, base, undefined, r); if (q && q.v + bad(q) < m - 1) { m = q.v + bad(q); best = q; } } if (best) Object.assign(f, best, { sure: Math.min(f.sure, best.sure), rank: f.rank }); }
 }
@@ -243,15 +298,17 @@ const corner = q => { const a = q.r * RAD, c = Math.cos(a), s = Math.sin(a); ret
 const over = (a, b) => { const [p, q] = a.w * a.d < b.w * b.d ? [a, b] : [b, a], A = corner(p), B = corner(q); let n = 0; for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const u = (i + 0.5) / 6, w = (j + 0.5) / 6; if (inside(B, A[0][0] + (A[1][0] - A[0][0]) * u + (A[3][0] - A[0][0]) * w, A[0][1] + (A[1][1] - A[0][1]) * u + (A[3][1] - A[0][1]) * w)) n++; } return n / 36; };
 /** how far a place is outside the room, 0 = inside */
 const outBy = (P, x, y) => inside(P, x, y) ? 0 : Math.min(...P.map((p, i) => { const e = P[(i + 1) % P.length], t = clamp(((x - p[0]) * (e[0] - p[0]) + (y - p[1]) * (e[1] - p[1])) / ((e[0] - p[0]) ** 2 + (e[1] - p[1]) ** 2 || 1), 0, 1); return Math.hypot(p[0] + (e[0] - p[0]) * t - x, p[1] + (e[1] - p[1]) * t - y); }));
-const sort2 = k => ({ chair: 'seat', office: 'seat', armchair: 'seat', sofa: 'seat', bench: 'seat', stool: 'seat', pouf: 'seat', desk: 'table', dining: 'table', coffee: 'table', side: 'table', night: 'table', bed: 'bed', single: 'bed', wardrobe: 'store', bookcase: 'store', shelf: 'store', dresser: 'store', sideboard: 'store', filing: 'store', counter: 'store', wallunit: 'store', wallshelf: 'store', sink: 'store', hob: 'store', basin: 'store' })[k] || k;
+const sort2 = k => ({ chair: 'seat', office: 'seat', armchair: 'seat', sofa: 'seat', bench: 'seat', stool: 'seat', pouf: 'seat', desk: 'table', dining: 'table', round: 'table', coffee: 'table', side: 'table', night: 'table', bed: 'bed', single: 'bed', wardrobe: 'store', bookcase: 'store', shelf: 'store', dresser: 'store', sideboard: 'store', filing: 'store', counter: 'store', wallunit: 'store', wallshelf: 'store', sink: 'store', hob: 'store', basin: 'store' })[k] || k;
 /** the surer thing keeps its place; what lies in it is the same thing once more */
 function settle(L, room, least, out) {
-  const softMin = Math.min(least, 0.13), tables = L.filter(f => f.sure >= least && (f.kind === 'dining' || f.kind === 'desk') && outBy(room.poly, f.x, f.y) <= 45);
+  const softMin = Math.min(least, 0.13), tables = L.filter(f => f.sure >= least && (f.kind === 'dining' || f.kind === 'round' || f.kind === 'desk') && outBy(room.poly, f.x, f.y) <= 45);
   const keep = []; for (const f of L.filter(f => f.sure >= least || (f.kind === 'chair' && f.obs.some(c => c.softSeat) && f.sure >= softMin && tables.some(t => Math.hypot(f.x - t.x, f.y - t.y) < Math.max(t.w, t.d) / 2 + 105))).sort((a, b) => b.rank - a.rank)) {
     const far = outBy(room.poly, f.x, f.y); if (far > (USUAL[f.kind].wall || f.kind === 'chair' ? 45 : 30)) { if (out && f.sure > 0.5 && !out.some(q => q.kind === f.kind && Math.hypot(q.x - f.x, q.y - f.y) < 80)) out.push({ kind: f.kind, x: Math.round(f.x), y: Math.round(f.y), w: Math.round(f.w), d: Math.round(f.d), h: Math.round(f.h), r: f.r, by: Math.round(far), sure: r2(f.sure), box: r4(f.box) }); continue; } const g = sort2(f.kind); if (keep.some(q => {
       const one = q.obs[0].v === f.obs[0].v, in2 = one ? both(q.box, f.box) / Math.min(size(q.box), size(f.box)) : 1, tall = Math.min(f.up + f.h, q.up + q.h) - Math.max(f.up, q.up); if (tall < 0.3 * Math.min(f.h, q.h)) return false; const ov = over(f, q), h = sort2(q.kind), chairs = f.kind === 'chair' && q.kind === 'chair';
-      if (chairs) return ov > 0.62 && in2 > 0.55 || ov > 0.78 || (Math.hypot(q.x - f.x, q.y - f.y) < 20 && in2 > 0.5);
+      if (chairs && one && f.set && q.set) return false; if (chairs) return ov > 0.62 && in2 > 0.55 || ov > 0.78 || (Math.hypot(q.x - f.x, q.y - f.y) < 20 && in2 > 0.5);
       return h === g ? ov > 0.3 && in2 > 0.35 || ov > 0.6 : one && ov > 0.55 && in2 > 0.6 && !(g === 'seat' && h === 'table' || g === 'table' && h === 'seat'); })) continue;
+    // beside a table that is surely there, a doubtful second one is mostly a part of it, or what stands on it
+    if (g === 'table' && f.h > 60 && f.sure < 0.45 && keep.some(q => q.obs[0].v === f.obs[0].v && sort2(q.kind) === 'table' && q.h > 60 && q.sure > 0.6)) continue;
     // a frame around several things that are known already
     const inn = keep.filter(q => q.obs[0].v === f.obs[0].v && sort2(q.kind) === g && both(q.box, f.box) > 0.8 * size(q.box) && size(q.box) < 0.75 * size(f.box)); if (inn.length > 1 && f.sure < 0.75 * Math.max(...inn.map(q => q.sure))) continue; keep.push(f); }
   return keep;
@@ -261,7 +318,7 @@ function join(all, W, base, views) {
   // the nearest pairs first, never two things of one picture. Sideways a picture is exact, along the line of sight it is not
   const G = all.flat().map(f => ({ f, L: [f] })), at = G.map((_, i) => i), top = i => { while (at[i] !== i) i = at[i]; return i; }, S = []; for (let i = 0; i < G.length; i++) for (let j = 0; j < i; j++) { const a = G[i].f, b = G[j].f, p = a.obs[0], q = b.obs[0]; if (p.vi === q.vi || sort2(a.kind) !== sort2(b.kind)) continue; const x = a.x - b.x, y = a.y - b.y, ex = (a.x + b.x - p.v.p[0] - q.v.p[0]) / 2, ey = (a.y + b.y - p.v.p[1] - q.v.p[1]) / 2, z = Math.hypot(ex, ey) || 1, far = Math.abs(x * ex + y * ey) / z, side = Math.abs(x * ey - y * ex) / z, w = (a.w + b.w + a.d + b.d) / 4, s = 1 - Math.hypot(side / (0.35 * w + 12), far / (0.45 * w + 0.08 * z + 12)); if (s > 0 && Math.min(a.up + a.h, b.up + b.h) - Math.max(a.up, b.up) > 0.3 * Math.min(a.h, b.h)) S.push([s, i, j]); }
   for (const [, i, j] of S.sort((a, b) => b[0] - a[0])) { const a = top(i), b = top(j); if (a === b || G[a].L.some(f => G[b].L.some(q => q.obs[0].vi === f.obs[0].vi))) continue; G[a].L.push(...G[b].L); if (G[b].f.rank > G[a].f.rank) G[a].f = G[b].f; at[b] = a; }
-  return G.filter((_, i) => at[i] === i).map(g => { const best = g.L.reduce((m, q) => Math.max(m, q.sure), 0), M = g.L.filter(q => q.sure > 0.45 * best).sort((a, b) => worth(b.obs[0]) - worth(a.obs[0])).slice(0, 4); let could = 0, obs = []; for (const { v } of views) if (faces(v, g.f)) could++; let f = M[0]; for (let n = M.length; n > 1; n--) { const L = M.slice(0, n), q = judge(L.map(m => m.obs[0]), W, base), more = q ? q.cost * n ** 0.7 - L.reduce((s, m) => s + m.cost, 0) : 1e9; if (more < 9 * (n - 1)) { f = q; obs = L.map(m => m.obs[0]); break; } } if (!obs.length) obs = f.obs; /* pictures that contradict each other are not mixed */ const no = g.L.reduce((s, q) => s * (1 - 0.8 * q.sure), 1), part = Math.min(1, g.L.length / Math.max(1, could)); return { ...f, obs, box: obs[0].box, sure: clamp((1 - no) * (0.55 + 0.45 * Math.min(1, part * 1.6)), 0, 1), rank: clamp((1 - no) * (0.5 + 0.5 * part), 0, 1) }; });
+  return G.filter((_, i) => at[i] === i).map(g => { const best = g.L.reduce((m, q) => Math.max(m, q.sure), 0), M = g.L.filter(q => q.sure > 0.45 * best).sort((a, b) => worth(b.obs[0]) - worth(a.obs[0])).slice(0, 4); let could = 0, obs = []; for (const { v } of views) if (faces(v, g.f)) could++; let f = M[0]; for (let n = M.length; n > 1; n--) { const L = M.slice(0, n), q = judge(L.map(m => m.obs[0]), W, base), more = q ? q.cost * n ** 0.7 - L.reduce((s, m) => s + m.cost, 0) : 1e9; if (more < 9 * (n - 1)) { f = q; obs = L.map(m => m.obs[0]); break; } } if (!obs.length) obs = f.obs; /* pictures that contradict each other are not mixed */ const no = g.L.reduce((s, q) => s * (1 - 0.8 * q.sure), 1), part = Math.min(1, g.L.length / Math.max(1, could)); const t = g.L.filter(q => q.slab).sort((a, b) => b.slab - a.slab)[0]; if (t && sort2(f.kind) === 'table') f = { ...f, kind: t.kind, x: t.x, y: t.y, w: t.w, d: t.d, r: t.r, sd: t.sd, ext: t.ext, slab: t.slab }; return { ...f, obs, box: obs[0].box, sure: clamp((1 - no) * (0.55 + 0.45 * Math.min(1, part * 1.6)), 0, 1), rank: clamp((1 - no) * (0.5 + 0.5 * part), 0, 1) }; });
 }
 const worth = c => c.top * Math.sqrt(size(c.box)) * (c.ends.reduce((a, b) => a + b, 0) + 1);
 /** would this picture show it? */
@@ -324,6 +381,7 @@ function seatTable(items, W) {
       if (Math.abs(v) - hd >= Math.abs(u) - hw) side = v >= 0 ? 0 : 1;
       else side = u >= 0 ? 2 : 3;
     }
+    if (tb.kind === 'round') { const m = Math.hypot(u, v) || 1, far = Math.max(m, hw + 8); ch.x = tb.x + (ch.x - tb.x) / m * far; ch.y = tb.y + (ch.y - tb.y) / m * far; ch.r = ((Math.atan2(ch.x - tb.x, tb.y - ch.y) / RAD) % 360 + 360) % 360; hold(ch, W); continue; }
     // face the table edge cleanly: front(r) = [-sin(r), cos(r)]
     const deg = [180, 0, 90, 270][side];
     ch.r = (((tb.r || 0) + deg) % 360 + 360) % 360;

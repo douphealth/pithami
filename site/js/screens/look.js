@@ -5,6 +5,8 @@ import { t, thing, metres, one, lang, addWords } from '../words.js';
 import { $, h, add, btn, icon, say, sheet, shut } from '../dom.js';
 import { cleanLook, colour } from '../look-room.js';
 import { send } from './menu.js';
+import { screenOf } from './shelves.js';
+import { pushIn } from '../fit.js';
 import { can, view } from '../three/index.js';
 import { PlanView } from '../three/plan-view.js';
 import { STYLES, SETS, FLOORS, PAINTS, CLOTHS, WOODS, styleOf, floorOf, table, mainSlot, MAT } from '../three/style.js';
@@ -158,7 +160,7 @@ function sit(id) { if (!V || V.flat) return; if (id === 'door') { const o = S.ro
 function insidePart(el) {
   const eye = (k, w) => { const b = chip(t(w), !seat && eyes === k, () => { eyes = k; if (!V) return; V.eye(k === 'child' ? CHILD : ADULT); if (seat || !V.inTo) { seat = null; V.stand(false); V.stand(true); } refresh(); }, null, 'e' + k); return b; }, Q = seats(clean(S.room)), n = new Map(), many = k => Q.filter(q => q.kind === k).length > 1, o = S.room.openings.some(q => q.kind === 'door' || q.kind === 'opening');
   el.append(strip('eyes', t('lo_eyes'), eye('adult', 'lo_adult'), eye('child', 'lo_child'), o ? chip(t('lo_door'), false, () => sit('door'), null, 'door') : null, Q.map(q => { n.set(q.kind, (n.get(q.kind) || 0) + 1); return chip(up(t(roleOf(q) === 'desk' ? 'lo_at' : 'lo_on', { s: thing(q.kind, 's'), b: thing(q.kind, 'b') })) + (many(q.kind) ? ' ' + n.get(q.kind) : ''), seat === q.id, () => sit(q.id), null, 'q' + q.id); })));
-  const q = spot(); if (q && q.tv) { const [a, b] = suits(q.tv.cm), cv = h('canvas', { cls: 'lo-inch', role: 'img', 'aria-label': t('lo_inches') + ': ' + a + ' - ' + b + ', ' + t('lo_yours', { n: q.tv.inch }) }), P = SIZES.filter(s => s >= a && s <= b), pick = [...new Set([P[0], P[Math.floor((P.length - 1) / 2)], P[P.length - 1]])].filter(s => s && s !== q.tv.inch); el.append(cv, h('p', { cls: 'hint' }, t('lo_rule')), pick.length ? h('div', { cls: 'row lo-inches' }, pick.map(s => btn(t('lo_setTv', { n: s }), () => { change(r => { const i = r.items.find(x => x.id === q.tv.id); if (i) i.inch = s; }); }, 'soft'))) : null); requestAnimationFrame(() => { if (cv.isConnected) inchTape(cv, a, b, q.tv.inch, t('lo_yours', { n: q.tv.inch })); }); }
+  const q = spot(); if (q && q.tv) { const [a, b] = suits(q.tv.cm), cv = h('canvas', { cls: 'lo-inch', role: 'img', 'aria-label': t('lo_inches') + ': ' + a + ' - ' + b + ', ' + t('lo_yours', { n: q.tv.inch }) }), P = SIZES.filter(s => s >= a && s <= b), pick = [...new Set([P[0], P[Math.floor((P.length - 1) / 2)], P[P.length - 1]])].filter(s => s && s !== q.tv.inch); el.append(cv, h('p', { cls: 'hint' }, t('lo_rule')), pick.length ? h('div', { cls: 'row lo-inches' }, pick.map(s => btn(t('lo_setTv', { n: s }), () => { change(r => { const i = r.items.find(x => x.id === q.tv.id); if (!i) return; i.inch = s; if (i.kind === 'walltv') { Object.assign(i, screenOf(s)); delete i.guess; pushIn(r, i); } }); }, 'soft'))) : null); requestAnimationFrame(() => { if (cv.isConnected) inchTape(cv, a, b, q.tv.inch, t('lo_yours', { n: q.tv.inch })); }); }
 }
 
 /* ----- the picture ----- */
@@ -181,7 +183,7 @@ function picturePart(el) {
 const shown = new Map();
 async function preview() {
   const key = colours(S.room) + JSON.stringify([S.room.items, S.room.poly, S.room.openings, S.room.look, lang()]), put = () => { for (const c of body.querySelectorAll('canvas[data-form]')) { const p = shown.get(c.dataset.form === 'film' ? 'tall' : c.dataset.form); if (p) { c.width = p.width; c.height = p.height; c.getContext('2d').drawImage(p, 0, 0); c.classList.add('on'); } } }; if (thumbs === key && shown.size) { put(); return; } if (thumbs === key) return; thumbs = key; shown.clear();
-  try { await new Promise(r => setTimeout(r, 120)); let st = null; if (V && !V.flat) try { st = mini(S.room); } catch { } try { for (const f of ['tall', 'wide', 'pair']) { if (thumbs !== key || tab !== 'picture' || f === 'pair' && !oldest()) break; shown.set(f, await shot(S.room, { ...sheetOf(f, true), st })); put(); await new Promise(r => setTimeout(r, 30)); } } finally { if (st) st.p.end(); } } catch (e) { console.warn(e); }
+  try { await new Promise(r => setTimeout(r, 120)); let st = null; if (V && !V.flat) try { st = mini(S.room); } catch { } try { for (const f of ['tall', 'wide', 'pair']) { if (thumbs === key && tab !== 'picture') { thumbs = ''; break; } /* left early: they are made again on the way back */ if (thumbs !== key || f === 'pair' && !oldest()) break; shown.set(f, await shot(S.room, { ...sheetOf(f, true), st })); put(); await new Promise(r => setTimeout(r, 30)); } } finally { if (st) st.p.end(); } } catch (e) { console.warn(e); }
 }
 
 /* ---------- the screen, as the app sees it ---------- */

@@ -77,11 +77,11 @@ function ribbon(c, gain, s, t, e, y, h, width) {
 /* six seconds of draw(c, time), recorded as they are shown */
 async function record(draw, t, type, o, stop) {
   const cv = el('canvas', 'film-cv' + (o.el && !o.calm ? '' : ' x-hide'), { width: W, height: H }), c = cv.getContext('2d', { alpha: false }); (o.el || document.body).append(cv); let note = null; if (o.el) { note = el('p', 'x-root film-say', { role: 'status' }); note.textContent = t('film_making'); o.el.append(note); }
-  try {
-    draw(c, 0); const stream = cv.captureStream(30), R = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4500000 }), bits = []; let bad = null; R.ondataavailable = e => { if (e.data && e.data.size) bits.push(e.data); }; R.onerror = e => { bad = e.error || new Error('recorder'); }; const ended = new Promise(r => { R.onstop = r; }); R.start(1000); let time = 0, last = performance.now();
+  let quit = () => { }; try {
+    draw(c, 0); const stream = cv.captureStream(30), R = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4500000 }), bits = []; let bad = null; R.ondataavailable = e => { if (e.data && e.data.size) bits.push(e.data); }; R.onerror = e => { bad = e.error || new Error('recorder'); }; const ended = new Promise(r => { R.onstop = r; }); quit = () => { if (R.state !== 'inactive') try { R.stop(); } catch { } stream.getTracks().forEach(k => k.stop()); }; /* also when the sheet is closed in the middle */ R.start(1000); let time = 0, last = performance.now();
     while (time < LEN + 0.12) { await frame(); stop(); if (bad) throw bad; const now = performance.now(), gap = now - last; last = now; if (document.hidden || gap > 700) { if (R.state === 'recording') R.pause(); while (document.hidden) await new Promise(r => setTimeout(r, 120)); if (R.state === 'paused') R.resume(); last = performance.now(); continue; } time += gap / 1000; draw(c, Math.min(time, LEN)); if (note) note.style.setProperty('--p', Math.min(1, time / LEN)); }
     if (R.state !== 'inactive') R.stop(); await ended; stream.getTracks().forEach(k => k.stop()); return new Blob(bits, { type: (R.mimeType || type).split(';')[0] });
-  } finally { cv.remove(); if (note) note.remove(); }
+  } finally { quit(); cv.remove(); if (note) note.remove(); }
 }
 
 /* A day in the room, in six seconds: the sun goes round, the lamps come on, the picture turns a little.

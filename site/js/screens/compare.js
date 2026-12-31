@@ -94,8 +94,8 @@ function form() {
 
 export default {
   mode: 'room', up: 'answer',
-  draw(app, scr) { A = app; el = scr; if (example()) { draw(false); return; } if (R.length && !run) draw(false); else work(); },
-  leave() { run++; unstage(); B = null; R = []; run = 0; sel = null; draw.told = false; },
+  draw(app, scr) { A = app; el = scr; if (example()) { draw(false); return; } work(); },
+  leave() { run++; unstage(); B = null; R = []; sel = null; draw.told = false; },
   facts: () => ({ glow: null, places: [], hot: new Set(), pass: null, quiet: true }),
   on: { grab() { }, pick() { }, open() { }, wall() { }, live() { }, drop() { }, slide() { }, place() { }, gap() { } }
 };

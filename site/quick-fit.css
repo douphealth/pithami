@@ -40,7 +40,7 @@
   grid-area:4 / 1; padding:12px var(--sider) max(10px,env(safe-area-inset-bottom)) var(--side);
   max-height:none; overflow:visible; width:100%; min-width:0;
 }
-#app.fit-start #scr, #app.fit-start #start { display:grid; gap:10px; max-width:540px; margin:auto; }
+#app.fit-start :is(#scr, #start) { display:grid; gap:10px; max-width:540px; margin:auto; }
 .q-presets { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
 .q-presets button { border:1px solid var(--hair); border-radius:13px; display:flex; flex-direction:column; gap:4px;
   font:600 clamp(.72rem,3.2vw,.875rem)/1.22 var(--txt); align-items:center; justify-content:center;
@@ -93,7 +93,7 @@
   #app.fit-start #head { padding-block:6px; }
   .fit-start #word { font-size:1.6rem !important; }
   .fit-start #sub { margin-top:2px; font-size:.84rem; }
-  #app.fit-start #scr { gap:6px; }
+  #app.fit-start :is(#scr, #start) { gap:6px; }
   #app.fit-start #panel { padding-top:7px; }
   .q-presets button { min-height:55px; gap:1px; }
   .q-dims button { min-height:44px; }
@@ -114,7 +114,7 @@
   .fit-start #word { font-size:clamp(2rem,3.25vw,3.75rem) !important; }
   .fit-start #sub { font-size:1rem; margin-top:12px; }
   #app.fit-start #panel { grid-area:3 / 2; padding:0 var(--pad) 24px; margin-top:clamp(20px,4vh,46px); overflow:auto; }
-  #app.fit-start #scr { gap:clamp(11px,1.9vh,22px); }
+  #app.fit-start :is(#scr, #start) { gap:clamp(11px,1.9vh,22px); }
   #q-note { margin-top:clamp(15px,4vh,60px); font-size:.86rem; }
   #q-plan { max-width:1100px; }
   .q-actions { margin-bottom:clamp(15px,4vh,60px); }
@@ -132,7 +132,7 @@
   #app.fit-start #head { margin:14px var(--pad) 0; }
   #app.fit-start #panel { grid-area:3 / 2; margin-top:12px; }
   #app.fit-start #stage { grid-area:2 / 1 / 4 / 2; }
-  #app.fit-start #scr { gap:8px; }
+  #app.fit-start :is(#scr, #start) { gap:8px; }
   .q-presets button { min-height:62px; }
   .q-dims button { min-height:46px; }
   #q-result { padding:11px; }
@@ -182,7 +182,7 @@
   #app.fit-start #sub { margin:0; font-size:.78rem; }
   #app.fit-start #stage { grid-area:2 / 1; }
   #app.fit-start #panel { grid-area:2 / 2; margin-top:0; padding-bottom:max(6px,env(safe-area-inset-bottom)); }
-  #app.fit-start #scr { gap:5px; }
+  #app.fit-start :is(#scr, #start) { gap:5px; }
   .fit-start .q-actions .b { padding:0 10px; min-height:44px; font-size:.82rem; }
   .q-presets button { min-height:54px; gap:0; }
   .q-dims button { min-height:44px; font-size:.85rem; }
@@ -194,13 +194,13 @@
 .fit-start :is(#b-capture, #b-door) { width: 100%; min-height: 46px; border-radius: 14px; font: 650 .95rem/1.2 var(--txt); background: var(--soft); color: var(--ink); gap: 10px; }
 /* on a low screen the two ways in share one line, and the note about what was not checked stays in view */
 @media (max-height: 700px) {
-  #app.fit-start #scr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #app.fit-start #scr > * { grid-column: 1 / -1; }
-  #app.fit-start #scr > #b-fit, #app.fit-start #scr > :is(#b-capture, #b-door) { grid-column: auto; padding-inline: 8px; font-size: .88rem; line-height: 1.15; min-height: 48px; gap: 6px; }
-  #app.fit-start #scr > :is(#b-fit, #b-capture, #b-door) .ico { width: 19px; height: 19px; flex: none; }
+  #app.fit-start :is(#scr, #start) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #app.fit-start :is(#scr, #start) > * { grid-column: 1 / -1; }
+  #app.fit-start :is(#scr, #start) > #b-fit, #app.fit-start :is(#scr, #start) > :is(#b-capture, #b-door) { grid-column: auto; padding-inline: 8px; font-size: .88rem; line-height: 1.15; min-height: 48px; gap: 6px; }
+  #app.fit-start :is(#scr, #start) > :is(#b-fit, #b-capture, #b-door) .ico { width: 19px; height: 19px; flex: none; }
 }
-@media (max-height: 700px) and (max-width: 359px) { #app.fit-start #scr > :is(#b-fit, #b-capture, #b-door) .ico { display: none; } #app.fit-start #scr > .q-limit { font-size: .75rem; line-height: 1.25; } }
-.fit-start #scr > [hidden] { display: none; }
+@media (max-height: 700px) and (max-width: 359px) { #app.fit-start :is(#scr, #start) > :is(#b-fit, #b-capture, #b-door) .ico { display: none; } #app.fit-start :is(#scr, #start) > .q-limit { font-size: .75rem; line-height: 1.25; } }
+.fit-start :is(#scr, #start) > [hidden] { display: none; }
 .q-stack { display: grid; gap: 8px; margin-bottom: 8px; }
 /* Held upright, height is what a phone lacks: the three buttons stand beside the drawing, and the room is drawn about half as large again. */
 @media (max-width: 659px) {
@@ -226,3 +226,5 @@
   #app.fit-start #q-result strong { font-size: .95rem; }
   .fit-start .q-presets button { min-height: 50px; } .q-presets button .ico { height: 23px; }
 }
+/* somebody who has a room sees the rooms next, not this first screen */
+.again:not(.live) #b-tools { display: none; }

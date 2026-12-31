@@ -41,7 +41,7 @@ function show() {
   if (busy) { A.head({ word: t(busy) }); if (!B.pic) picture(); const r = box.querySelector('.tr-run').style, on = !!B.pic; r.left = (on ? B.x : 16) + 'px'; r.top = (on ? B.y : B.H * 0.25) + 'px'; r.width = (on ? B.w * B.s : B.W - 32) + 'px'; r.height = (on ? B.h * B.s : B.H / 2) + 'px'; } else VIEW[step()](); A.undoButtons(); if (B.z.k > 1.02) B.on.zoom(true); B.ask();
 }
 /* to another step: one entry for the back button each */
-function to(s, how = 'push') { hush(); D.mode = s === 'scale' && D.mode === 'door' ? 'door' : ''; D.step = s; if (how === 'push') try { history.pushState({ s: 'trace', n: n() + 1 }, ''); } catch { } D.hist[n()] = s; keep(true); show(); $('#panel').scrollTop = 0; $('#live').textContent = $('#word').textContent; }
+function to(s, how = 'push') { hush(); D.mode = s === 'scale' && D.mode === 'door' ? 'door' : ''; D.step = s; if (how === 'push') try { history.pushState({ s: 'trace', n: n() + 1 }, ''); } catch { } D.hist[n()] = s; keep(true); if (D.flat && !F && s !== 'picture' && s !== 'sheet') wake(); /* the picture is back, the straightened one is not yet */ else show(); $('#panel').scrollTop = 0; $('#live').textContent = $('#word').textContent; }
 /* which picture lies under the finger */
 function picture() {
   const s = step(), pad = s === 'sheet' ? [22, 22, 22, 22] : [12, 14, 14, 14]; let q, w, hh; if (s === 'sheet' ? !P : s === 'names' ? !D.flat : s !== 'picture' && !F) return; if (s === 'picture') { if (D && P) [q, w, hh] = [P.canvas, P.w, P.h]; else if (!D) { demo = demo || sample(); [q, w, hh] = [demo, demo.width, demo.height]; } else return; } else if (s === 'sheet') [q, w, hh] = [P.canvas, P.w, P.h]; else if (s === 'names') { plan = T.toRooms({ ...D, rooms: picked() }, k => t('tr_n_' + k), D.id); w = 0; hh = 0; for (const r of plan) { const b = bounds(r.poly); w = Math.max(w, b[2] + r.place[0]); hh = Math.max(hh, b[3] + r.place[1]); } const m = 26; w += 2 * m; hh += 2 * m; q = null; } else [q, w, hh] = [F.pic, F.I.w, F.I.h];
@@ -51,11 +51,12 @@ function picture() {
 }
 
 /* ---------- the picture ---------- */
+const store4 = p => p.canvas.toBlob(b => { if (b && P === p) T.keepPic(b).catch(() => say(t('tr_notKept'), null, 9000)); }, 'image/jpeg', 0.9);
 async function open(blob, example) {
   const my = ++job; hush(); busy = 'tr_opening'; B.pic = null; if (step() !== 'picture') to('picture'); show();
   try {
     await new Promise(r => setTimeout(r, 30)); const p = example ? await T.take(sample()) : await T.openPicture(blob); if (my !== job) return; busy = ''; if (Math.max(p.w, p.h) < 150 || Math.min(p.w, p.h) < 90) { say(t('tr_tiny'), null, 8000); show(); return; }
-    const hist = D ? D.hist : {}; D = fresh(p); D.hist = hist; D.hist[n()] = 'picture'; D.example = !!example; P = p; F = null; keep(true); if (!example) p.canvas.toBlob(b => { if (b) T.keepPic(b).catch(() => say(t('tr_notKept'), null, 9000)); }, 'image/jpeg', 0.9); else T.dropPic();
+    const hist = D ? D.hist : {}; D = fresh(p); D.hist = hist; D.hist[n()] = 'picture'; D.example = !!example; P = p; F = null; keep(true); if (!example) store4(p); else T.dropPic();
     if (p.sheet.flat) flatten(true); else to('sheet');
   } catch (e) { if (my !== job) return; console.warn('picture', e); busy = ''; show(); say(t('tr_noPic'), null, 10000); }
 }
@@ -138,7 +139,8 @@ const VIEW = {
 function measures() { const c = current(), e = el && el.querySelector('.tr-one'); if (!c || !e || step() !== 'rooms') return; const p = cmPoly(c), b = bounds(p); e.children[0].textContent = areaOf(area(p)); e.children[1].textContent = `${metres(b[2] - b[0])} × ${metres(b[3] - b[1])}`; }
 /* a step that cannot be shown yet falls back to the one before it */
 const allowed = s => s === 'picture' || !D ? 'picture' : s !== 'sheet' && !D.flat ? 'sheet' : (s === 'rooms' || s === 'names') && !T.scaleOf(D) ? 'scale' : s === 'names' && !picked().length ? 'rooms' : s;
-function forget() { const d = D, p = P, f = F; D = null; P = F = null; T.dropDraft(); show(); say(t('tr_forgot'), [t('tr_undo'), () => { D = d; P = p; F = f; keep(true); show(); }], 8000); setTimeout(() => { if (D !== d) T.dropPic(); }, 8300); }
+/* gone at once, also when the app is closed the next second; the way back puts the picture in the store again */
+function forget() { const d = D, p = P, f = F; D = null; P = F = null; T.dropDraft(); T.dropPic(); show(); say(t('tr_forgot'), [t('tr_undo'), () => { job++; busy = ''; D = d; P = p; F = f; keep(true); if (p && !d.example) store4(p); show(); }], 8000); }
 
 /* ---------- fingers ---------- */
 /* what can be held right now, in dots of the picture on show */
@@ -234,7 +236,7 @@ function store() {
 export const trace = {
   mode: 'room', past, step: undo,
   draw(app, e) {
-    A = app; el = e; stage(); if (D === null && first) D = T.readDraft(); const k = n(); if (D) { if (first && D.open) D.hist[k] = D.step; D.step = allowed(D.hist[k] || 'picture'); if (D.mode !== 'second' && D.mode !== 'door' && D.mode !== 'draw' || D.step === 'names') D.mode = ''; D.open = true; if (D.step !== 'picture') D.last = D.step; keep(); } if (first) lit = performance.now(); first = false;
+    A = app; el = e; stage(); if (D === null && first && !(D = T.readDraft())) T.dropPic(); const k = n(); if (D) { if (first && D.open) D.hist[k] = D.step; D.step = allowed(D.hist[k] || 'picture'); if (D.mode !== 'second' && D.mode !== 'door' && D.mode !== 'draw' || D.step === 'names') D.mode = ''; D.open = true; if (D.step !== 'picture') D.last = D.step; keep(); } if (first) lit = performance.now(); first = false;
     if (busy) { show(); return; } if (D && (!P || !F && !['picture', 'sheet'].includes(D.step))) { wake(); if (D.step !== 'picture') return; } show();
   },
   leave() { if (D) { D.open = false; keep(true); } job++; busy = ''; B.stop(); box.remove(); box = B = null; plan = null; document.removeEventListener('paste', paste); T.rest(); away = setTimeout(() => { P = F = demo = hunt = ahead = null; }, 40000); },

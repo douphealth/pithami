@@ -81,7 +81,7 @@ export function reportHtml(D, sz = 'a4') {
   const r = D.room, isDraft = !!r.guess?.draft, n1 = v => String(Math.round(v * 10) / 10).replace('.', lang() === 'el' ? ',' : '.'), size = L => L.map(n1).join(' × ') + ' ' + t('cm'), ws = walls(r.poly), worst = D.items.reduce((q, i) => RANK[i.all] > RANK[q] ? i.all : q, 'fits');
   const sec = (heading, body) => `<section><h2>${esc(heading)}</h2>${body}</section>`;
   const mRows = isDraft ? `<p class="bad">${esc(t('unknownWall'))}</p>` :
-    `<table><thead><tr><th>${esc(t('wa_p_wall'))}</th><th>${esc(t('su_how'))}</th><th>Date</th></tr></thead><tbody>` +
+    `<table><thead><tr><th>${esc(t('wa_p_wall'))}</th><th>${esc(t('su_how'))}</th><th>${esc(t('rep_date'))}</th></tr></thead><tbody>` +
     lines(r).filter(q => q.what !== 'item').map(q => {
       const o = q.what === 'opening' ? r.openings.find(z => z.id === q.id) : null;
       const name = q.what === 'wall' ? t('wa_p_wall') + ' ' + letter(q.i) + (r.poly.length === 4 ? ' + ' + letter(q.i + 2) : '') + ' · ' + (q.m.gone ? '?' : n1(ws[q.i].len) + ' ' + t('cm')) : labelOf(q, r) + ' · ' + (q.m.gone ? '?' : n1(q.m.v) + ' ' + t('cm')) + (o ? ' · ' + t('wa_p_wall') + ' ' + letter(o.wall) + ', ' + n1(o.at) + ' ' + t('cm') : '');

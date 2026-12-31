@@ -200,12 +200,12 @@ export function startTrial(A, el) {
     h('span',{cls:'vh',id:'q-help'},tr('Arrow keys move 1 cm. Shift moves 5 cm. R rotates.','Μετακίνηση με βέλη ανά 1 εκ., με Shift ανά 5 εκ. Στροφή με R.')));
   $('#stage').append(stage);
   const presets=h('div',{cls:'q-presets',role:'group','aria-label':tr('Furniture','Έπιπλα')},
-    choices.map(kind => h('button',{type:'button','data-piece':kind,on:{click:()=>{
+    choices.map(kind => h('button',{type:'button',id:'b-piece-'+kind,'data-piece':kind,on:{click:()=>{
       if(trial.kind===kind) return;
       keep(trial); trial=adoptPose(preset(kind,trial)); render();
     }}},glyph(kind),h('span',null,thing(kind)))));
   const change=first=>{A.warm();const before=trial;measurements(()=>{keep(before);render();},first);};
-  const row=key=>h('button',{type:'button',on:{click:()=>change(key)}},h('span'),h('b'),icon('back'));
+  const row=key=>h('button',{type:'button',id:key==='W'?'b-size-room':'b-size-piece',on:{click:()=>change(key)}},h('span'),h('b'),icon('back'));
   const space=row('W'), item=row('w');
   const check=h('div',{id:'q-result',role:'status','aria-live':'polite','aria-atomic':'true'});
   const limit=h('p',{cls:'q-limit'});

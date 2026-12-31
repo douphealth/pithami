@@ -129,7 +129,7 @@ const W = {
   gotRoom: ['Σου έστειλαν ένα δωμάτιο', 'Someone sent you a room'], badLink: ['Ο σύνδεσμος δεν ανοίγει. Ζήτα να σου τον ξαναστείλουν.', 'This link does not open. Ask for it again.'],
 
   // share
-  copied: ['Ο σύνδεσμος αντιγράφηκε', 'Link copied'], copyThis: ['Αντίγραψε τον σύνδεσμο', 'Copy the link'], copy: ['Αντιγραφή', 'Copy'], holdPic: ['Κράτα πατημένη την εικόνα για να τη σώσεις.', 'Press and hold the picture to save it.'], savePic: ['Σώσε την εικόνα', 'Save the picture'], noName: ['Χωρίς το όνομα «Πιθαμή»', 'Without the name Pithami'], saveFilm: ['Σώσε το βίντεο', 'Save the film'], linkWhy: ['Όποιος τον ανοίξει βλέπει το δωμάτιο με τα έπιπλα. Δεν περνάει από δικό μας υπολογιστή.', 'Whoever opens it sees the room with its furniture. It never passes through a computer of ours.'], shareText: ['Το δωμάτιό μου', 'My room'], share: ['Στείλε', 'Send'],
+  saveFile: ['Σώσε το αρχείο', 'Save the file'], copied: ['Ο σύνδεσμος αντιγράφηκε', 'Link copied'], copyThis: ['Αντίγραψε τον σύνδεσμο', 'Copy the link'], copy: ['Αντιγραφή', 'Copy'], holdPic: ['Κράτα πατημένη την εικόνα για να τη σώσεις.', 'Press and hold the picture to save it.'], savePic: ['Σώσε την εικόνα', 'Save the picture'], noName: ['Χωρίς το όνομα «Πιθαμή»', 'Without the name Pithami'], saveFilm: ['Σώσε το βίντεο', 'Save the film'], linkWhy: ['Όποιος τον ανοίξει βλέπει το δωμάτιο με τα έπιπλα. Δεν περνάει από δικό μας υπολογιστή.', 'Whoever opens it sees the room with its furniture. It never passes through a computer of ours.'], shareText: ['Το δωμάτιό μου', 'My room'], share: ['Στείλε', 'Send'],
 
   // no tape
   h_tape: ['Χωρίς μέτρο', 'Without a tape'], tiles: ['Μέτρα τα πλακάκια', 'Count the floor tiles'], tileSize: ['Πόσο είναι το ένα πλακάκι;', 'How big is one tile?'], tileCount: ['Πόσα πλακάκια έχει αυτός ο τοίχος;', 'How many tiles along this wall?'], tileUse: ['Βάλε {a} επί {b}', 'Use {a} by {b}'], tileHint: ['Ένα χαρτί Α4 έχει μήκος 29,7 εκ., σχεδόν ένα πλακάκι των 30.', 'A sheet of A4 is 29.7 cm long, almost one 30 cm tile.'],
@@ -200,6 +200,8 @@ const dec = s => L === 'el' ? s.replace('.', ',') : s;
 import { unit, feet, inches, readFeet } from './units.js';
 export const metres = cm => unit() === 'ft' ? feet(cm) : dec((Math.round(cm) / 100).toFixed(2));
 export const metresUnit = cm => metres(cm) + ' ' + t('m');
+/* a height, the way the person measures: whole centimetres, or feet and inches */
+export const tallText = cm => unit() === 'ft' ? feet(cm) : Math.round(cm) + ' ' + t('cm');
 export const one = v => dec(v.toFixed(1));
 export const cmText = cm => unit() === 'ft' ? inches(cm) : Math.round(cm) + ' ' + t('cm');
 export const sizeText = it => Math.round(it.w) + ' × ' + Math.round(it.d);

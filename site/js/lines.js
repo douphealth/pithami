@@ -79,6 +79,7 @@ function stand(q, k, turn) { const T0 = v => turn ? [v[1], -v[0]] : v; const d =
 /* ---------- on paper ---------- */
 const SCALES = [10, 20, 25, 30, 40, 50, 75, 100, 150, 200];
 export function sheetOf(room, sz) {
+  if (room.guess?.draft) { const p = blank(sz); text(p.c, nameOf(room), 12, 17, 8, 700, p.w - 24, INK); text(p.c, t('draftStatus') + ' — ' + t('unknownWall'), 12, 27, 4.4, 600, p.w - 24, '#A52B11'); return { cv: p.cv, n: 0 }; } // walls nobody knows have no lengths to print
   const p = blank(sz), c = p.c, b = bounds(room.poly), W = b[2] - b[0] + 2 * T, H = b[3] - b[1] + 2 * T, side = W > H, a = side ? H : W, l = side ? W : H, n = SCALES.find(q => a * 10 / q <= p.w - 62 && l * 10 / q <= p.h - 106) || 200, k = n / 10, D = drawing(room, k), s = MM / k, X = (b[0] + b[2]) / 2, Y = (b[1] + b[3]) / 2, cx = p.w / 2 * MM, cy = (12 + (p.h - 12 - 40) / 2) * MM, P = q => side ? [cx + (q[1] - Y) * s, cy - (q[0] - X) * s] : [cx + (q[0] - X) * s, cy + (q[1] - Y) * s];
   const path = q => { q.forEach((v, i) => { const [x, y] = P(v); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); }; c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = INK; c.fillStyle = INK;
   for (const q of D.lines) { c.lineWidth = q.w * MM; c.setLineDash(q.dash ? [1.4 * MM, 1 * MM] : []); c.beginPath(); path(q.p); c.stroke(); } c.setLineDash([]); c.beginPath(); if (D.shapes.rings) { for (const r of D.shapes.rings) { path(r); c.closePath(); } c.fill('evenodd'); } else for (const r of D.shapes.solid) { c.beginPath(); path(r); c.closePath(); c.fill(); }
@@ -113,5 +114,5 @@ const fileOf = (room, x) => { const b = bounds(room.poly); return `pithami-${rou
 function save(data, type, name) { const u = URL.createObjectURL(new Blob([data], { type })), a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 /* the sheet: look, print, save as PDF, SVG or DXF */
 export function lines(A, room = S.room) {
-  let n = 0; paperSheet(A, 'ln_title', sz => { const q = sheetOf(room, sz); n = q.n; return { out: [q.cv], hint: t('p_scale', { n }) + '.' }; }, null, () => { const r = h('div', { cls: 'row' }, btn(t('ln_dxf'), () => save(dxf(room), 'application/dxf', fileOf(room, 'dxf')), 'soft'), btn(t('ln_svg'), () => save(svg(room), 'image/svg+xml', fileOf(room, 'svg')), 'soft')); r.style.marginTop = '10px'; return r; });
+  let n = 0; paperSheet(A, 'ln_title', sz => { const q = sheetOf(room, sz); n = q.n; return { out: [q.cv], hint: n ? t('p_scale', { n }) + '.' : '' }; }, null, () => { if (room.guess?.draft) return null; const r = h('div', { cls: 'row' }, btn(t('ln_dxf'), () => save(dxf(room), 'application/dxf', fileOf(room, 'dxf')), 'soft'), btn(t('ln_svg'), () => save(svg(room), 'image/svg+xml', fileOf(room, 'svg')), 'soft')); r.style.marginTop = '10px'; return r; });
 }

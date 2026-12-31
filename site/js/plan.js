@@ -8,7 +8,8 @@ import { pushWall } from './push.js';
 import { tint } from './look-plan.js';
 import { palette, shell, floor, paint, opening, piece, tuck, shadow, placed, outline, trace, tape, tapeCase, wallTapes, person, order, T } from './draw.js';
 import { metres, t } from './words.js';
-export { buzz } from './dom.js';
+import { buzz } from './dom.js';
+export { buzz };
 
 const START = 6, now = () => performance.now(), ease = k => 1 - Math.pow(1 - k, 3), DEG = Math.PI / 180;
 const sheet = () => document.createElement('canvas');

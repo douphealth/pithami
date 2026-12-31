@@ -1,6 +1,6 @@
 /* Keeps one complete set of files on the phone. A set is taken only if every file has exactly the expected fingerprint,
    and it is never mixed with another one. Both lists are written by test/stamp.mjs; do not edit them by hand. */
-const V = 'pithami2-3c297dd33d';
+const V = 'pithami2-0f8bacf14b';
 const FILES = {
   'aim.css': 'sha256-bCoakSPsgS3LMNsatVnHbWbVTloSpL56WerMxJz2dQc=',
   'app.css': 'sha256-QUlPBCS1udPYFmEoi83oJfBRtG0HVcvHs0Veax5NiR4=',
@@ -9,7 +9,7 @@ const FILES = {
   'el/door-clearance/index.html': 'sha256-agq+KBEUOYgP+k6m7mMdTe/BzN7Vqoh0GI86O9qohYg=',
   'el/floor-plan/index.html': 'sha256-+geXlf881FU5W+ugRVE5+ToUeja/JvNDPZ8quz6NP+Y=',
   'el/furniture-fit/index.html': 'sha256-IVFa6QritC44b9S2aLaHj2NnM2REDitd4aBPN6puUN0=',
-  'el/index.html': 'sha256-XJnJcawEUPy4WSPHBDANOvG3LCniqUrXyBoils7aNwI=',
+  'el/index.html': 'sha256-2huTdWW7WrNa6Q3tNAdObHSXP8RQcKa5C6mJQSALNec=',
   'el/paint-flooring/index.html': 'sha256-5fYkfwRlkjcSB/XCbdp0K44RCy4sSk6ljVUqg5PYpZw=',
   'el/photo-estimate/index.html': 'sha256-JWPT5vHdbayD36goHpBgA7BaI8qNpZuxaEXCU+gmGfE=',
   'el/room-planner/index.html': 'sha256-Wq/41hH/ovzOQ+3n1vICaw1G7f3wtjclJlQg+KNt2S8=',
@@ -17,7 +17,7 @@ const FILES = {
   'en/door-clearance/index.html': 'sha256-imngSE1M1xhpZuXlc9D8BJzvFbNA9j417CT0QBJ4mo8=',
   'en/floor-plan/index.html': 'sha256-RZKn653HZw/hKND6a6fYgzilQu8DAeO1UQdEbwNPk54=',
   'en/furniture-fit/index.html': 'sha256-TjyWC9b5sYAmFfG63tCBGwZke6a2GPyFgALLdGtbcCA=',
-  'en/index.html': 'sha256-hHRl6kJ5zig2M4sDCx5D+OJEA3KpGqu5mVVQ2jCn95g=',
+  'en/index.html': 'sha256-trTft9it6v2/IMm8Ov82w8mvOwLlkqEj4Wg5YLOiiHo=',
   'en/paint-flooring/index.html': 'sha256-euRs2G5zu5sHTD21wSSDWlvbNLUvH+EE6r4yEzVLNG0=',
   'en/photo-estimate/index.html': 'sha256-/E0V56DgQOuBLW83Sna7WFFSPw5QUCqmd9M8s4aDBeU=',
   'en/room-planner/index.html': 'sha256-Dyincz5SRbHemnjJ0Jti5Cf314CNPaGiApqz4TTa8Ok=',
@@ -30,10 +30,10 @@ const FILES = {
   'icon-512.png': 'sha256-Zyn5WtbrZsDyvYrt7TFWbAtNConfArxNu9LvomRLirE=',
   'icon.svg': 'sha256-jmByTzdl9V6lpN6WBLDcBpnhXwwxAv7yvXF9nTyfHIY=',
   'ideas.css': 'sha256-kpKfq+dEUdekMotuHghWSCIGHa3ZWZbxOKX9C5YHssM=',
-  'index.html': 'sha256-hHRl6kJ5zig2M4sDCx5D+OJEA3KpGqu5mVVQ2jCn95g=',
+  'index.html': 'sha256-trTft9it6v2/IMm8Ov82w8mvOwLlkqEj4Wg5YLOiiHo=',
   'js/aim-geo.js': 'sha256-6ucmeahxT5zfWOM33EODV21GAVFiaQZ4dJKVuLzTJfc=',
   'js/aim.js': 'sha256-y81NTYHmYACO6SvkZgawrCSeSmdBGdstfVSjt1zwZ2k=',
-  'js/app.js': 'sha256-LAGmCBX1Ix0q1EPJiu8J1UGGjkq0c2ZpaDpDzFzVyJ0=',
+  'js/app.js': 'sha256-A3giccxnJbcUQMlZDJUsBZmuzcXulTwiQBJ9+49VwnQ=',
   'js/ar.js': 'sha256-QoGhZ7fzGHaBSNmwDKjrgb9Viu8t+5vLQVMxVWlARBs=',
   'js/big-files.js': 'sha256-b5HYk5HZ+CgyrF5Io8AMk2y2C9dsiaAW0Ls5hWH41Cc=',
   'js/big-graph.js': 'sha256-bi4ESjFeX6AXlK/jLMHKDnRM8Z4Uhy545srBcTJCA6g=',
@@ -62,17 +62,17 @@ const FILES = {
   'js/drop.js': 'sha256-TsYXoCKmBHTe+QzKRhZ1dkSmYbs8RuufVe8MEy/vcbY=',
   'js/engine-worker.js': 'sha256-sVMOCWXwO72DDRToi/HwbgClzzfd0PlM152i/XLnYkI=',
   'js/engine.js': 'sha256-VDlxtEgYf4XfcD3LId45vz5cJj91tOSVX0UZepqwMwI=',
-  'js/film.js': 'sha256-pO8ycFO9Dej12aok0o31H56pg6c25JiO/EEDmVVuqig=',
+  'js/film.js': 'sha256-UOBW8a6ByHAHitqKeUlWXz6oFWFsuwGHxdXhbMtNOrg=',
   'js/fit.js': 'sha256-lhOz6cSLtGbcXIVSd2QFWlwTMXBy1AR/49MbD1gtdAE=',
   'js/geom.js': 'sha256-LYx5dnzRkyDkvsjfrMZ1ZJk4sdgEwBQ+1RnAS9MHIxc=',
   'js/ground.js': 'sha256-OObMcfJ4kxvg9IWwuFWpKNOwb6lt5Lcb493+m+zj9uU=',
-  'js/home-board.js': 'sha256-W+vfKGuP78Pk3QZpJbU9f+NAx/GNva9UDTTqGkUSpKk=',
+  'js/home-board.js': 'sha256-szeJrscv+AXv+efLfYI4viM93wQ5+04fe/Lp2+W7hFw=',
   'js/home-fit.js': 'sha256-2MWUPYb3oD9BszGoQymRGKAabwIlz+5tIIIj3ldaw7I=',
   'js/home-put.js': 'sha256-eqKV8QjPRh4fEsIf/xioNsn6obIUM8J5QO/SJ0YOwGQ=',
   'js/ideas-worker.js': 'sha256-wlpzZSO66LBAgnfebPbU7hn5T2Ht/ImUsCXAbIKtFEs=',
   'js/ideas.js': 'sha256-23klqsv/oMIsWUAVQYQqveYKfgy8Gu8QNRhEQfa1YIQ=',
   'js/layouts.js': 'sha256-mRnW1Rwf/wMBR89x5BCX9bnGtSEQ0WjZmDJDzUvq7kk=',
-  'js/lines.js': 'sha256-QN8lFpSynXh9cAzftM+xdrNXFDIZimW1+teiGLaIjS0=',
+  'js/lines.js': 'sha256-d8y6iK8+hyszGHtARYfIe72qy0j9tIL+5kqf9rbHI00=',
   'js/look-plan.js': 'sha256-0MQfT3s3aS9nKp7bcvSTGHdFST0kF5TG+y10hKfj+uE=',
   'js/look-room.js': 'sha256-29XHZOqfhlhwC/u0VeALlVHGQgdHLwzg3D+O/Arrp84=',
   'js/materials.js': 'sha256-y7+oSIuXCrJvs3O7o5iC5BnQRr8mDmdpunTl2dmrk3c=',
@@ -92,7 +92,7 @@ const FILES = {
   'js/photo-sheet.js': 'sha256-7I/SUylTZaMYcsIfd9BMPu8Pxe0PBmn1JPMLqPdOwuQ=',
   'js/photo.js': 'sha256-5SCG6IctIQtapYsYZT2iDRzCMcsEVzei8UEiASHEH4Q=',
   'js/picture.js': 'sha256-G5V0SSk8V5Al1baGR8uAoIDsLZIN79CaY7NNc1TY5sY=',
-  'js/plan.js': 'sha256-CQKHiZ8r/cHF5SDOGIKnjyAVzA97b2wUh/OGdeWl2Q8=',
+  'js/plan.js': 'sha256-l9oXB5rVOgmbZ6JDt9vAUj31xnpyh4kmEyqwFU4PFuw=',
   'js/plans-worker.js': 'sha256-bTSw+8J3JXd3XOC1TiNgZl8d6HxVQj0YRqrsu9asf/s=',
   'js/plans.js': 'sha256-1ieiHB1o0aTqurKiY+np1cRCFLA9hA4v+SUjj4yR7Uo=',
   'js/print.js': 'sha256-Mei1Pe2/5AJMhkGFQwJRTlrvVT1Nymmqb9BWqbd1G9M=',
@@ -104,7 +104,7 @@ const FILES = {
   'js/real-room.js': 'sha256-YJlms/QXkm1ln7t+81CA5jt8VCqX8saaZmUAngBAICQ=',
   'js/real-worker.js': 'sha256-H3+NYDIOVq/7ArsFmMIq+jYyBu/sYNLBHS8HVQwcMeQ=',
   'js/real.js': 'sha256-t1JEKA1bODxoE/JDjJ8lj5QTRrCvSpopiK3eb8Wxufo=',
-  'js/report.js': 'sha256-6sZs63Q3MGpTYTxbnVO14RywRpx8PtemvScOSzpSFrQ=',
+  'js/report.js': 'sha256-5FUDk72ShjQDmcDZkpPV7O/j19kjbPO/ckwrkdLz2R8=',
   'js/roomplan.js': 'sha256-HcvA+042XAxvIC1JiMlWNjB6ZvQq6lSruRZ7mdKxlrM=',
   'js/scale.js': 'sha256-gLR0p1l11h9B3wHEzt7JtuI8D8CP31HWLXfEPT3tOe4=',
   'js/scan-geo.js': 'sha256-5axUqraLcYHg0axqd6GVxmrAqn8JF2g+L734I/atSOA=',
@@ -114,21 +114,21 @@ const FILES = {
   'js/scan-walls.js': 'sha256-sjRQffCB6SW/wEvihSQ5pY2lv+QwVc1Z4fhJe+fI58o=',
   'js/scan.js': 'sha256-v5yRqLHLH/xUVyM0G3eiHjG0fP8P9X0ye3oZqedHcA8=',
   'js/screens/aim.js': 'sha256-6zIxU63JwOlffS0/6yKk3Z8IDbSJ49ub1n8BUsgF8wE=',
-  'js/screens/answer.js': 'sha256-UnGG1MfPPal3MTBGqA3ulFn8kvGxtjN/iUsYfStnXLY=',
+  'js/screens/answer.js': 'sha256-Mr/nWlaWD/YOIGCziwXFUkP280sT/ZVbwsj4mXc/64k=',
   'js/screens/better.js': 'sha256-eHQF7cRgEi2E5A9TEehK9RHVmtzNWGAdALu2GP7xq3k=',
   'js/screens/cam.js': 'sha256-3VA3J51OfVeXCIb3TVJBBjk+1mg9ddGWOsqyWoJkUvk=',
   'js/screens/capture.js': 'sha256-YWkNWmkuCrwYXcQ6kJpn+ntvywQl/CtF8AIquAbObZI=',
-  'js/screens/compare.js': 'sha256-aOIQBFrPHVz9LYzOKT9nFLWN6+dIca8wd4c2riDWf2Y=',
+  'js/screens/compare.js': 'sha256-Krt1PdUZUapsHfZkFoLDDNPKz+yVNUfQ6S3Glz4LjB8=',
   'js/screens/doubt.js': 'sha256-KFDPjFqCEOauOpP+DNUPnPYj/si6xjUmEtKNMbOdaVc=',
   'js/screens/extras.js': 'sha256-SZaxSdaj6HsoNcI/3rubjyKPF+6O7SABjEoJ2IcSbR4=',
-  'js/screens/got.js': 'sha256-VddFCaNKUuLNcIQPXcUpTpsdIX640osp6zPgdXqiQQw=',
+  'js/screens/got.js': 'sha256-shSzZbCT/AWScJWlJh+qEtZXlblTs/LUD46Dk+h7n5E=',
   'js/screens/home.js': 'sha256-YOdQnvANmUok2xMMs9X39G8BfQKY/K/MxizMllEs4mo=',
   'js/screens/ideas.js': 'sha256-h/TMT3Vte3HgRxJcHv5mYT9DhVYLqc9Rdz8+qjf9DKc=',
   'js/screens/look-sky.js': 'sha256-nCDjJz3Ejx5sePKUuIwaeeXdPtjbvMoUu3QMDvIvZDA=',
-  'js/screens/look.js': 'sha256-NxRWNoUQ+jgyYHAUmplkG9tjw0z7OARXcAMfecrGJ7k=',
+  'js/screens/look.js': 'sha256-5tGwtnZE+bHIfx270rVnrlUGECoB8wopVSQg/7fOjfI=',
   'js/screens/materials.js': 'sha256-O++SABTFeNRt6z09rhHMvQ2NnZwGFu8QeZ2Og5j5hzY=',
-  'js/screens/menu.js': 'sha256-qjRQ0q1cubEjady9p1+2c7RHVAnSG0QCW2zXf+vYVlA=',
-  'js/screens/openings.js': 'sha256-qixi1uhzctImG3O0j4E22WIWTyjUPT/DtFrjXwCNEy4=',
+  'js/screens/menu.js': 'sha256-ZkCuFP3r5NURAb3/4MULQS5PjJHPVr1V/wTzgsZ7r9k=',
+  'js/screens/openings.js': 'sha256-OX2qa4ap1aP8zfhLM0pGo1AA0+kyIhF7oY1iYjFXoR4=',
   'js/screens/pick.js': 'sha256-ld5C8A/QDTVcB9zL6MRarZuhp2XlKCiQrBW7CKx38uk=',
   'js/screens/plans.js': 'sha256-+DZCIr2W8lgDv5AqsEJvzxaTvivo+DX8Yokw1efVtzE=',
   'js/screens/ready.js': 'sha256-VYnm+bndjtxUDWBdtsJNgqN47Yu9bPyomWwmL/oigpY=',
@@ -137,11 +137,11 @@ const FILES = {
   'js/screens/shape.js': 'sha256-hmUK9FhmgiOoYUxBDFuwguZ4DCe69laHIjNUH7OrvF0=',
   'js/screens/shelves.js': 'sha256-KN0Q87ipXalYfvZOZTfp/nrGQaGsYtpG1q464g35UmY=',
   'js/screens/shop.js': 'sha256-U426l7bHHkaW7BMUWE39d/k/rTSVpJ8snb1Szy2NYIk=',
-  'js/screens/size.js': 'sha256-UlNWbpdDrOOqQq1AjfwJtbjIh0g1H69M/CGjv/6vxOI=',
-  'js/screens/snap.js': 'sha256-ayGdCLGNWUbA81+OVQHMesbOdKQ7tUKY1Q/Qzigk9f8=',
+  'js/screens/size.js': 'sha256-2oZxvAWQ+SPI9WTouSws4LTmrjGeNAUYJHzg/BqZBQA=',
+  'js/screens/snap.js': 'sha256-UqPDZSOGbhTTjgpNIAJLNHoBCr0Usugem11FfkXzEQA=',
   'js/screens/tape.js': 'sha256-bNiclCPtmBQ5UsEHkQg/59FFqeU8Let+Q8E0c+5s/B4=',
-  'js/screens/trace.js': 'sha256-CTp0vy3Oi4rbWmgxrsJ2p8Bc4+UqTHMSb+oVzPQSRwQ=',
-  'js/screens/trial.js': 'sha256-b3k3jm8vT6mwbo8ZO2+P/0OzWCZKBrIq0IErUGWrvws=',
+  'js/screens/trace.js': 'sha256-JbSF7dbbkO1PKX7TFFJgCB1SCI6LVkqQlwXx3Yi7TjU=',
+  'js/screens/trial.js': 'sha256-LARapEFwd1qRMlEgZtJjMDQxoo6kt3sCLaJiC/6p7XI=',
   'js/screens/way.js': 'sha256-jIx+wDeDvkLHJIm4sRGsLD0th0jchBCBQEKn3dDAKnA=',
   'js/see-place.js': 'sha256-6JokS6/sjUHYnJ+/duRDo9sflMvN1iXXrMsuHfBdXOw=',
   'js/see-worker.js': 'sha256-KsAKESoOALL4Hzqb3S7cXIhdWa0OzZUbMDBBWHcAedQ=',
@@ -150,15 +150,15 @@ const FILES = {
   'js/share-code.js': 'sha256-H84sDkhexUEIO+c3+p5PgvPJwNbaOf9gRgUFaEhl44Y=',
   'js/sheet-worker.js': 'sha256-zq9l7HWiSvzWnjpjDBbEmVrVQGgNovg96LaQ0EYQehM=',
   'js/sheet.js': 'sha256-jvMFtVXyzTMA6g7u6ytarkOYmHVSzCfqB1kjfuanl+k=',
-  'js/shop-card.js': 'sha256-wnjaxpfHM/nLdCtZs9nek0CEwxxgmq4SojxtidydUUU=',
+  'js/shop-card.js': 'sha256-NTwHPa7mH+U+uLC6DUXfsppJLZUwNWTVx19K1kDvv0I=',
   'js/site.js': 'sha256-o5QHNCDZkzATmdXjxMk4jtf93YvBmT+QFYMp4NWhlE8=',
   'js/snap-geo.js': 'sha256-dP+9GEnFgP+oPX+oMG+5IJekcyIlvNK9QUjl22Q0Klg=',
   'js/snap-worker.js': 'sha256-w9H/dH/5rWyECZipJsZy9iTAEBl6YU3hKPvwRAudnlM=',
   'js/snap.js': 'sha256-FzljJe8EyUqd7fvp+hz8Ij6oGp8FNd3481TNSxLNky8=',
-  'js/start-kit.js': 'sha256-2Kt1wGZZneryLBzkt1tRq/qX5VwP9LHyXvdbzUDdKSs=',
+  'js/start-kit.js': 'sha256-qKP1ewTcdFJEtSdC6JBsr/dyXTUJjIpY3Qg8qhd2uRI=',
   'js/starter.js': 'sha256-3UNOtK/0qR2y78cUgc5CQyJcwAtBp98MMPRLrynQ21c=',
-  'js/status.js': 'sha256-0TOVzg/C8+E7YP4qgKDClj0pwQxgmy/jyFR6eIYGAKM=',
-  'js/store.js': 'sha256-+GLx9HWXTpheUos0GpfO/HWd77cQ4ZXTeR9202lYJV0=',
+  'js/status.js': 'sha256-rLOdcMwsZaO7BNO2N648MhaXOm/2UyEEQNt0hGCfpMI=',
+  'js/store.js': 'sha256-/Adr4j9LIu0dn+nrajPmyQUkixuswiFlNzMsdApkYXU=',
   'js/sure.js': 'sha256-43VhweTHxWSw004SdyGzY9Pu6Y9/XQuEHNoRyeapv1Q=',
   'js/tape-check.js': 'sha256-C3ckkncuJJwKM1r9yrW7dlYLM5MR3QVo/xeWKUTue2Y=',
   'js/taste.js': 'sha256-Eim2K+Xl2tPEL6f9atsbBx+s9KaBzsurR1urkPHbBEE=',
@@ -205,7 +205,7 @@ const FILES = {
   'js/words-ideas.js': 'sha256-AUfgjCQ4VzF3R4AujC6k+ASaEjTZje2tuvCZoAZdNmM=',
   'js/words-lines.js': 'sha256-8CuWS9+0DA/3rLBZp4C+LuYvZ1LQqDS2Ou46Re1IwtQ=',
   'js/words-look.js': 'sha256-TtMCJ7J4bwH2+hxesH40+gOb3DeT0PcVSz2Egp87Wjs=',
-  'js/words-more.js': 'sha256-/D0hW1Faeam/1nwZe71LROS4KL+CfWm5BiqPjOMrxII=',
+  'js/words-more.js': 'sha256-+40xWG19t07EIZhcHf87kSoT+rJHZcd7TlVEISqC0EA=',
   'js/words-move.js': 'sha256-D6pXZHpZnAnkAQo7Elw6teoHQmZJFvJ0wv0KtQYxcSw=',
   'js/words-pieces.js': 'sha256-Df8Y2kvPl9mWfQuRavUvDjtSR79HcT8MxJSOk6hHJJQ=',
   'js/words-plans.js': 'sha256-KIwRnAtFj/MiZ4KXSpI9v2/V1R2TJXNks6tmb9cyCd0=',
@@ -217,21 +217,21 @@ const FILES = {
   'js/words-sure.js': 'sha256-qvVu0SqDS0kEqQ9IL2Bn9xlIv6dvuBl+VP73w3Hu0wg=',
   'js/words-trace.js': 'sha256-yT/rHnLguogTpOOZwyUrx1SDTZSXsp6dkF+OkohrfBo=',
   'js/words-way.js': 'sha256-9mxMlvDGKwyZ94YCfBaEamOdHsFYi7wy5VD9BP9O3KE=',
-  'js/words.js': 'sha256-GG368OvqezZMFI9CUe6npSLaZUZw8FrLfOfZfcGK0+A=',
+  'js/words.js': 'sha256-LaXGgb+2jvpg0I9z+RyiKfJllblBatAXMU0XmzbUyek=',
   'letter.css': 'sha256-EMOk6Lh2/Y8TYEpEo/oib0EiINbwIrVJoqfMGofQehc=',
   'look.css': 'sha256-X0wX5UJjjMkCLb4IDFANOoepLx7oP9EU5UT0wrqRc3k=',
   'more.css': 'sha256-ZYqMPv+nCGLTbD9GWNc55PhhbuFIjp6CYgBAiSUKR4E=',
   'move.css': 'sha256-v8T+6gfFk8zOcQEv3xNfYvdg65SkPn7IWDf67m+Q4eQ=',
   'pieces.css': 'sha256-R03A0US3TYafoSpcudWqARxuPsMSOWXd3Kek5L2bJRA=',
   'plans.css': 'sha256-lhpw4DV6B14wpNs4krGoga6RITUNtO/jkvTXFaCSNQI=',
-  'quick-fit.css': 'sha256-IoICjZ4ZmXuqbaszBC40faBZ1WzMDi4cqTfdJAAWyK0=',
+  'quick-fit.css': 'sha256-vkHIAGk5b0hUSKkQJUDGDCL8PcyM48QIWVEq3CNs2LI=',
   'real.css': 'sha256-nOtQz3P6eJwew0h3NhqI5ss3Kct5Ok+Cu0q2N8mudao=',
   'scan.css': 'sha256-3sp8UIW4tW5dwTIwPsk++iMfC5bY7n3+hcDfkmKgrL8=',
   'see.css': 'sha256-uXZrmwqVq+ez9LbxK/LRs+7qbIgpLJMf6Fsi1pUTFlY=',
   'snap.css': 'sha256-/Y2hWjL9DmF8evQMxktMmYZhgh1zf0ly9XxEypBSr+c=',
   'start.css': 'sha256-zSboHEOptDR0zJuxihD7O8P2NV3+KyUmKTvHyHKvoT4=',
   'trace.css': 'sha256-AuY1JNs616pj+5z8ZptzVKT8UBg2DIWhnm3qrZSBjTw=',
-  'way.css': 'sha256-whfUwVj9LJ5C/Vn62NkpqmY3LJgJ6lx/nmLc5XGEPis='
+  'way.css': 'sha256-IlaC+q3gQTXiDDKeQS7jilpNl89L1mBc1MoGe67IftY='
 };
 const CORE = [
   'app.css',
@@ -364,6 +364,28 @@ async function cacheGroup(c, list, concurrency = 4, retries = 2) {
   await Promise.all(Array.from({ length: concurrency }, worker));
   if (error) throw error;
 }
+/* What the older set holds and this one also needs, byte for byte: taken over instead of thrown away, so that the 3D, the guides and
+   the photo parts still work without internet after an update. net: a file that did change, and every page (its headers count too), is asked for once. */
+const fits = async (f, b) => 'sha256-' + btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', b)))) === FILES[f];
+async function carry(net) {
+  const c = await caches.open(V), done = new Set();
+  for (const n of await caches.keys()) {
+    if (!/^pithami2-/.test(n) || n === V) continue;
+    const old = await caches.open(n), queue = (await old.keys()).slice();
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      while (queue.length) {
+        const q = queue.shift(); let f = new URL(q.url).pathname.slice(1); if (!f || f.endsWith('/')) f += 'index.html';
+        if (!Object.hasOwn(FILES, f) || done.has(f)) continue; done.add(f); const key = url(f);
+        try {
+          if (await c.match(key)) continue;
+          const r = await old.match(q), same = r && await fits(f, await r.clone().arrayBuffer());
+          if (same && !(net && f.endsWith('.html'))) { await c.put(key, r); continue; }
+          if (net) try { await c.put(key, await fetchVerified(f, 0)); } catch (x) { if (same) await c.put(key, r); }
+        } catch { /* it comes from the internet the next time it is needed */ }
+      }
+    }));
+  }
+}
 addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(V);
   const core = CORE.length ? CORE : Object.keys(FILES);
@@ -374,10 +396,12 @@ addEventListener('install', e => e.waitUntil((async () => {
     await caches.delete(V);
     throw error;
   }
+  await carry(true).catch(() => {});
   if (await first()) await self.skipWaiting();
 })()));
 addEventListener('activate', e => e.waitUntil((async () => {
   const old = await first();
+  await carry(false).catch(() => {}); // what came in since this set was fetched
   for (const n of await caches.keys()) if (/^pithami(?:2)?-/.test(n) && n !== V) await caches.delete(n);
   await self.clients.claim();
   if (old) for (const c of await self.clients.matchAll({type:'window'})) c.navigate(c.url).catch(()=>{});
@@ -418,7 +442,10 @@ addEventListener('fetch', e => {
   e.respondWith((async () => {
     const c = await caches.open(V), hit = await c.match(key);
     if (hit) return alone(hit);
-    const r = await fetch(new Request(key, { integrity: FILES[f] }));
+    let r; try { r = await fetch(new Request(key, { integrity: FILES[f] })); } catch (x) {
+      // no internet, or the site has moved on and this file is no longer the one that belongs to this set: look for the new set now
+      self.registration.update().catch(() => {}); throw x;
+    }
     if (r.ok) c.put(key, r.clone()).catch(() => { });
     return alone(r);
   })());

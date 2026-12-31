@@ -63,6 +63,10 @@ jobs:
         env:
           NO_SANDBOX: "1"
         run: npm run test:aim-photo
+      - name: Browser E2E — Faults that must not come back
+        env:
+          NO_SANDBOX: "1"
+        run: npm run test:regressions
       - name: Publish release version marker and test summary
         if: always()
         run: |

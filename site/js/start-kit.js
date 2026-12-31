@@ -49,8 +49,10 @@ export function roads(A, skip = []) {
 let B = null;
 export function stage(cls, draw) {
   if (!B) { const cv = h('canvas', { 'aria-hidden': 'true' }), over = h('div', { cls: 'st-over' }); B = { el: h('div', { id: 'st-stage' }, cv, over), cv, over, c: cv.getContext('2d'), W: 0, H: 0, dpr: 1, draw: null }; if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (B.el.isConnected && size() && B.draw) B.draw(); }).observe($('#stage')); }
-  if (!B.el.isConnected) $('#over').before(B.el); B.el.className = cls; B.over.replaceChildren(); B.draw = draw; size(true); return B;
+  if (!B.el.isConnected) $('#over').before(B.el); plain(); B.el.className = cls; B.over.replaceChildren(); B.draw = draw; size(true); return B;
 }
-export function unstage() { if (B) { B.el.remove(); B.over.replaceChildren(); B.draw = null; } }
+/* a screen may name its drawing as one picture (compare.js); the next one that borrows the stage has real buttons on it */
+const plain = () => { B.el.removeAttribute('role'); B.el.removeAttribute('aria-label'); };
+export function unstage() { if (B) { B.el.remove(); plain(); B.over.replaceChildren(); B.draw = null; } }
 function size(force) { const b = $('#stage').getBoundingClientRect(), W = Math.max(40, Math.round(b.width)), H = Math.max(40, Math.round(b.height)), dpr = Math.min(3, window.devicePixelRatio || 1, Math.sqrt(3.4e6 / (W * H))); if (!force && W === B.W && H === B.H && dpr === B.dpr) return false; B.W = W; B.H = H; B.dpr = dpr; B.cv.width = Math.round(W * dpr); B.cv.height = Math.round(H * dpr); B.cv.style.width = W + 'px'; B.cv.style.height = H + 'px'; return true; }
 export const put = (e, x, y, w, hh) => { const s = e.style; s.left = x + 'px'; s.top = y + 'px'; if (w !== undefined) { s.width = w + 'px'; s.height = hh + 'px'; } return e; };

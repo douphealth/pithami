@@ -87,10 +87,11 @@ node test/stamp.mjs     # writes the version and the file hashes into sw.js and 
 npm test                # checks the stamp, room fit, limits, openings, delivery, share links, scan files, payments with a pretend Stripe and the static pages
 npm run test:mobile     # small phones: the first check from typing to the door, and every screen in both languages without raw words
 npm run test:new        # version 10 in a real Chrome: waiting state, four answers, scan, comparison, report, offline, keyboard
+npm run test:regressions # faults that were once there: snapping to a wall, a deleted photo that came back, the first picture that jumped, 3D without internet after an update
 node test/serve.mjs     # http://127.0.0.1:8886
 ```
 
-Without the stamp, phones keep the old version. The page texts are edited in `site/` directly; `test/site-pages.mjs` and `test/shell.html` made the pages of the version of 27 December and are no longer used. Never let the service worker wait for a page to reload inside its `activate` event: the page waits for the worker and both stand still.
+Without the stamp, phones keep the old version. The page texts are edited in `site/` directly; `test/site-pages.mjs` and `test/shell.html` made the pages of the version of 27 December and are no longer used. The first screen stands in the three first pages exactly as `site/js/screens/trial.js` draws it, so that nothing jumps when the app is ready: whoever changes a word or a button there changes it in the pages too (`test:regressions` compares them). Never let the service worker wait for a page to reload inside its `activate` event: the page waits for the worker and both stand still.
 
 - Browser tests: `test/*-app.mjs`. Each says at its top how it is started; they need Chrome, and some need tools whose place is given with `CDP` or `PUPPETEER`.
 - `test/pi9-look.mjs` walks through both measurements in a real Chrome, `test/pi9-offline.mjs` does both without internet.

@@ -23,7 +23,7 @@
 <meta name="theme-color" content="#10211E" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="format-detection" content="telephone=no">
-<meta name="version" content="pithami2-3c297dd33d">
+<meta name="version" content="pithami2-0f8bacf14b">
 <link rel="manifest" href="/app.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
@@ -61,6 +61,7 @@
 <button type="button" class="b ic" id="b-undo" hidden disabled></button><button type="button" class="b ic" id="b-redo" hidden disabled></button>
 <button type="button" class="b text" id="b-lang"><span>Ελληνικά</span></button>
 <button type="button" class="b ic" id="b-more" hidden></button>
+<button type="button" class="b text" id="b-tools"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico dots"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span>Tools</span></button>
 </header>
 
 <div id="head"><h1 id="word">Will it fit?</h1><p id="sub">Pick a piece and drag it into place.</p></div>
@@ -74,7 +75,20 @@
 <div id="over"></div>
 </section>
 <main id="panel">
-<section id="start"><p>Example · 320 × 260 cm room with a 228 × 95 cm sofa</p><button class="b main" type="button" id="b-fit">Use my measurements</button><a href="/en/furniture-fit/">How to measure your room and furniture</a></section>
+<!-- The first screen as js/screens/trial.js draws it, so that nothing moves when the app is ready. test/regressions-browser.cjs compares the two. -->
+<section id="start"><div class="q-presets" role="group" aria-label="Furniture">
+<button type="button" id="b-piece-sofa" data-piece="sofa" aria-pressed="true"><svg viewBox="0 0 28 26" aria-hidden="true" class="ico"><path d="M4 13V9Q4 6 7 6H21Q24 6 24 9V13M6 17V13H22V17M6 13Q6 10 2 11V19H26V11Q22 10 22 13M5 19V21M23 19V21M14 6V13"/></svg><span>Sofa</span></button>
+<button type="button" id="b-piece-bed" data-piece="bed" aria-pressed="false"><svg viewBox="0 0 28 26" aria-hidden="true" class="ico"><path d="M3 19V5H25V19M3 19H25M2 21V12H26V21M6 12V8H12V12M16 12V8H22V12"/></svg><span>Bed</span></button>
+<button type="button" id="b-piece-desk" data-piece="desk" aria-pressed="false"><svg viewBox="0 0 28 26" aria-hidden="true" class="ico"><path d="M2 10H26V13H2ZM4 13V21M24 13V21M16 13V21H24M16 17H24M8 3H18V8H8ZM13 8V10"/></svg><span>Desk</span></button>
+<button type="button" id="b-piece-wardrobe" data-piece="wardrobe" aria-pressed="false"><svg viewBox="0 0 28 26" aria-hidden="true" class="ico"><path d="M5 21V3H23V21ZM14 3V21M11 10V14M17 10V14M7 21V23M21 21V23"/></svg><span>Wardrobe</span></button></div>
+<div class="q-dims">
+<button type="button" id="b-size-room"><span>Room</span><b>320 × 260 cm</b><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button type="button" id="b-size-piece"><span>Sofa</span><b>228 × 95 cm</b><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+<div id="q-result" data-fit="fits"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M5 12.500l4.500 4.500L19 7"/></svg><div><strong>Fits in the example</strong><p>Space left 92 cm across · 165 cm in depth</p></div></div>
+<button type="button" class="b main" id="b-fit"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><span>Use my measurements</span></button>
+<button type="button" class="b soft" id="b-capture"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M4 8h4l2-3h4l2 3h4v11H4zM12 16.500a3.200 3.200 0 100-6.400 3.200 3.200 0 000 6.400z"/></svg><span>Scan my room</span></button>
+<p class="q-limit">Floor only. Height, doors and access are unchecked.</p>
+<noscript><a href="/en/furniture-fit/">How to measure your room and furniture</a></noscript></section>
 <section id="size" hidden>
 <div class="pair">
 <div class="tb"><label for="len"><span>Length</span></label><div class="band"><span class="mid"><input id="len" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" maxlength="9" value="4.20" size="4"><span class="u" aria-hidden="true">m</span></span></div></div>

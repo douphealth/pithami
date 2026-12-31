@@ -1,4 +1,4 @@
-import { t } from './words.js';
+import { t, tallText } from './words.js';
 import { headroom } from './clearance.js';
 import { roomWorst, itemM, worst, provenance } from './sure.js';
 import './words-sure.js';
@@ -21,6 +21,6 @@ export const ceilingText = (r, it) => {
 };
 export function roomLabel(r) {
   if (r?.guess?.draft) return t('draftStatus');
-  return sizeStatus(r) + ' · ' + t('ceiling') + ' ' + r.h + ' ' + t('cm');
+  return sizeStatus(r) + ' · ' + t('ceiling') + ' ' + tallText(r.h);
 }
 export { provenance };

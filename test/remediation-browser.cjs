@@ -73,7 +73,7 @@ async function main() {
     args: ['--enable-unsafe-swiftshader', ...(process.env.NO_SANDBOX ? ['--no-sandbox'] : [])]
   });
   const errors = [];
-  const timer = setTimeout(() => { console.error('Remediation E2E timeout'); process.exit(1); }, 180000);
+  const timer = setTimeout(() => { console.error('Remediation E2E timeout'); process.exit(1); }, 420000);
   timer.unref();
 
   const newPage = async (o = {}) => {
@@ -104,7 +104,7 @@ async function main() {
       await p.getByText('Experimental estimates').click();
       await p.locator('#b-snap').click();
       await p.getByRole('button', { name: /Show me an example/i }).click();
-      await p.waitForFunction(() => window.pithami?.app?.S?.screen === 'got');
+      await p.waitForFunction(() => window.pithami?.app?.S?.screen === 'got', null, { timeout: 90000 }); // the network runs on the processor here: 11 to 22 s on a fast computer
       forceNoWalls = false;
       const snapState = await p.evaluate(() => ({
         word: document.getElementById('word').textContent,
@@ -148,7 +148,7 @@ async function main() {
       await pd.getByText('Experimental estimates').click();
       await pd.locator('#b-snap').click();
       await pd.getByRole('button', { name: /Show me an example/i }).click();
-      await pd.waitForFunction(() => window.pithami?.app?.S?.screen === 'got');
+      await pd.waitForFunction(() => window.pithami?.app?.S?.screen === 'got', null, { timeout: 90000 }); // the network runs on the processor here: 11 to 22 s on a fast computer
       const illState = await pd.evaluate(() => ({
         word: document.getElementById('word').textContent,
         planLabel: document.getElementById('plan').getAttribute('aria-label')
@@ -453,4 +453,4 @@ async function main() {
   }
 }
 
-main().catch(e => { console.error(e); process.exitCode = 1; });
+main().catch(e => { console.error(e); if (process.env.GITHUB_ACTIONS) console.log('::error::' + String(e.stack || e).replace(/%/g, '%25').replace(/\r?\n/g, '%0A').slice(0, 1500)); process.exitCode = 1; });

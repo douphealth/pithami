@@ -189,7 +189,7 @@ async function main() {
     args: ['--enable-unsafe-swiftshader', ...(process.env.NO_SANDBOX ? ['--no-sandbox'] : [])]
   });
   const errors = [];
-  const timer = setTimeout(() => { console.error('Full E2E timeout'); process.exit(1); }, 240000);
+  const timer = setTimeout(() => { console.error('Full E2E timeout'); process.exit(1); }, 480000);
   timer.unref();
 
   const newPage = async (o = {}) => {
@@ -221,7 +221,7 @@ async function main() {
       await p.getByText('Experimental estimates').click();
       await p.locator('#b-snap').click();
       await p.getByRole('button', { name: /Show me an example/i }).click();
-      await p.waitForFunction(() => window.pithami?.app?.S?.screen === 'got');
+      await p.waitForFunction(() => window.pithami?.app?.S?.screen === 'got', null, { timeout: 90000 });
       forceNoWalls = false;
       await auditAxTree(p, 'Failed photo got');
 

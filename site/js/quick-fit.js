@@ -36,6 +36,27 @@ export function readLength(text, key, unit) {
   return cm >= min && cm <= max ? cm : NaN;
 }
 
+/* What a person means in a box of centimetres or metres: 4,20 is metres also where centimetres are asked, 420 is centimetres
+   also where metres are asked. Only taken where the other reading is impossible for this length; anything else stays an error. */
+const SUFFIX = [[/\s*(?:mm|χιλ\.?)$/i, 'mm'], [/\s*(?:cm|εκ\.?)$/i, 'cm'], [/\s*(?:m|μ\.?)$/i, 'm'], [/\s*(?:in|″|")$/i, 'in']];
+export function understand(text, key, unit) {
+  let s = String(text).trim(), said = null;
+  for (const [r, u] of SUFFIX) if (r.test(s)) { s = s.replace(r, ''); said = u; break; }
+  if (said === 'mm') return /^\d+(?:[.,]\d+)?$/.test(s) ? readLength(String(Number(s.replace(',', '.')) / 10), key, 'cm') : NaN;
+  if (said) return readLength(s, key, said);
+  const v = readLength(s, key, unit);
+  if (unit === 'cm' && (Number.isNaN(v) || key === 'h' && v !== null && v <= 6)) return readLength(s, key, 'm');
+  return unit === 'm' && Number.isNaN(v) ? readLength(s, key, 'cm') : v;
+}
+/* "218 x 88 x 88 cm", copied from the page of a shop: width, depth and, if it is there, height. Otherwise null. */
+export function readDims(text, unit) {
+  const all = String(text).trim().replace(/\s+/g, ' '), tail = SUFFIX.find(([r]) => r.test(all)), L = all.split(/\s*[x×χ*✕]\s*/i);
+  if (L.length < 2 || L.length > 3) return null;
+  const last = tail ? all.match(tail[0])[0].trim() : '';
+  const out = L.map((s, i) => understand(last && !SUFFIX.some(([r]) => r.test(s)) ? s + ' ' + last : s, 'wdh'[i], unit));
+  return out.some(v => v === null || Number.isNaN(v)) ? null : out;
+}
+
 export function preset(kind = 'sofa', room = { W: 320, D: 260, H: null, entered: false }) {
   const k = KINDS[kind];
   return { W: room.W, D: room.D, H: room.H, entered: room.entered,

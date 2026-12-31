@@ -101,7 +101,7 @@
   #q-note { margin-top:4px; }
   #q-result { padding:8px 10px; }
   .q-presets { gap:4px; }
-  .q-limit { font-size:.74rem; }
+  .q-limit { font-size:.75rem; }
   .fit-start #b-fit { min-height:48px; }
 }
 @media (min-width:660px) and (orientation:landscape), (min-width:900px) {
@@ -161,7 +161,7 @@
   .fit-start #b-tools svg { display:none; }
   .fit-start #brand { font-size:1.05rem; }
   .fit-start .q-actions .b { padding-inline:8px; }
-  .fit-start .q-presets button { font-size:.705rem; }
+  .fit-start .q-presets button { font-size:.75rem; letter-spacing:-.02em; }
   .q-dims { padding:0 10px; }
 }
 @media (max-width:659px) and (max-height:700px) {
@@ -191,12 +191,38 @@
   .fit-start #q-result p, .fit-start .q-limit { font-size:.76rem; }
 }
 
-.fit-start #b-capture { width: 100%; min-height: 46px; border-radius: 14px; font: 650 .95rem/1.2 var(--txt); background: var(--soft); color: var(--ink); gap: 10px; }
+.fit-start :is(#b-capture, #b-door) { width: 100%; min-height: 46px; border-radius: 14px; font: 650 .95rem/1.2 var(--txt); background: var(--soft); color: var(--ink); gap: 10px; }
 /* on a low screen the two ways in share one line, and the note about what was not checked stays in view */
 @media (max-height: 700px) {
   #app.fit-start #scr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #app.fit-start #scr > * { grid-column: 1 / -1; }
-  #app.fit-start #scr > #b-fit, #app.fit-start #scr > #b-capture { grid-column: auto; padding-inline: 8px; font-size: .88rem; line-height: 1.15; min-height: 48px; gap: 6px; }
-  #app.fit-start #scr > :is(#b-fit, #b-capture) .ico { width: 19px; height: 19px; flex: none; }
+  #app.fit-start #scr > #b-fit, #app.fit-start #scr > :is(#b-capture, #b-door) { grid-column: auto; padding-inline: 8px; font-size: .88rem; line-height: 1.15; min-height: 48px; gap: 6px; }
+  #app.fit-start #scr > :is(#b-fit, #b-capture, #b-door) .ico { width: 19px; height: 19px; flex: none; }
 }
-@media (max-height: 700px) and (max-width: 359px) { #app.fit-start #scr > :is(#b-fit, #b-capture) .ico { display: none; } #app.fit-start #scr > .q-limit { font-size: .7rem; line-height: 1.25; } }
+@media (max-height: 700px) and (max-width: 359px) { #app.fit-start #scr > :is(#b-fit, #b-capture, #b-door) .ico { display: none; } #app.fit-start #scr > .q-limit { font-size: .75rem; line-height: 1.25; } }
+.fit-start #scr > [hidden] { display: none; }
+.q-stack { display: grid; gap: 8px; margin-bottom: 8px; }
+/* Held upright, height is what a phone lacks: the three buttons stand beside the drawing, and the room is drawn about half as large again. */
+@media (max-width: 659px) {
+  #trial { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  #q-note { grid-column: 1 / -1; }
+  .q-actions { flex-direction: column; align-self: center; margin: 0 8px 6px 0; padding: 0; }
+  .q-actions .b, .fit-start .q-actions .b { flex-direction: column; justify-content: center; gap: 2px; width: 62px; min-height: 50px; padding: 4px 2px; font-size: .75rem; }
+  .q-actions .b + .b { border-left: 0; border-top: 1px solid var(--hair); }
+}
+/* a low screen (a small phone, or a browser with both its bars): the two sizes share a line, so that the buttons stay in view */
+@media (max-width: 659px) and (max-height: 700px) {
+  #app.fit-start .q-dims { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
+  #app.fit-start .q-dims button { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-height: 48px; padding: 4px 10px; font-size: .82rem; line-height: 1.2; min-width: 0; }
+  #app.fit-start .q-dims b { margin: 0; text-align: left; letter-spacing: -.01em; }
+  #app.fit-start .q-dims .ico { display: none; }
+  #app.fit-start .q-dims button + button { border-top: 0; border-left: 1px solid var(--hair); }
+}
+@media (max-width: 659px) and (max-height: 620px) {
+  #app.fit-start { grid-template-rows: auto auto minmax(164px, 1fr) auto; }
+  #app.fit-start #stage { min-height: 164px; }
+  .q-actions .b, .fit-start .q-actions .b { min-height: 44px; font-size: .75rem; line-height: 1.05; }
+  .q-actions .b svg { width: 16px; height: 16px; }
+  #app.fit-start #q-result strong { font-size: .95rem; }
+  .fit-start .q-presets button { min-height: 50px; } .q-presets button .ico { height: 23px; }
+}

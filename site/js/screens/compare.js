@@ -14,7 +14,7 @@ import { road, solve, verdict as wayVerdict, deliveryState } from './way.js';
 import { breakdown } from '../delivery.js';
 import { mini } from '../shop-card.js';
 import { READY, product } from '../products.js';
-import { facts } from './answer.js';
+import { facts, warnText } from './answer.js';
 
 export const ready = new Promise(r => { if ($('#mocss')) { r(); return; } document.head.append(h('link', { rel: 'stylesheet', href: '/more.css', id: 'mocss', on: { load: r, error: r } })); });
 const mine = () => (Array.isArray(kept().mine) ? kept().mine : []).map(product).filter(Boolean);
@@ -44,10 +44,13 @@ export async function try1(p, turn = 0) {
 }
 /* best first: the answer, then what is left over at the worst end of the measurements, then the room to walk */
 export const order = L => L.slice().sort((a, b) => RANK[a.state] - RANK[b.state] || Number(b.boxed) - Number(a.boxed) || b.low - a.low || (b.walk || 0) - (a.walk || 0));
+/* tight because of what stands around it, not because of a length that is still a guess */
+const crowd = r => r.room === 'tight' ? (r.warnings || []).map(w => warnText(w, r.it)).filter(Boolean)[0] || '' : '';
 const short = p => p.by === 'mine' ? p.name.length > 24 ? p.name.slice(0, 23) + '…' : p.name : p.name.split(' ')[0];
 /* which one, and why. Never more than the numbers say */
 export function advice(L) {
   const O = order(L), top = O[0]; if (!top) return null; if (top.state === 'no') return { word: t('cmp_none'), state: 'no', why: O.map(o => o.p.name + ': ' + t(o.room === 'no' ? 'su_no' : 'cmp_why_noway')), top: null };
+  if (top.state === 'tight' && !top.asks.length && crowd(top)) return { word: t('cmp_tightFit', { name: short(top.p) }), state: 'tight', why: [tidy(crowd(top) + '.')], top };
   if (top.state === 'unsure' || top.state === 'tight') return { word: t(top.way.each && top.room === 'fits' ? 'cmp_best' : 'cmp_first', { name: short(top.p) }), state: top.state, why: [top.way.each && top.room === 'fits' ? tidy(t('cmp_why_fits', { n: span(top.low) })) : top.p.name + ': ' + longWord(top.state) + '.', ...top.asks.slice(0, 2).map(what => t('cmp_why_open', { what }))], top };
   const next = O[1], why = [t('cmp_why_fits', { n: span(top.low) })]; if (O.length > 1 && O.slice(1).every(o => o.state !== 'fits')) why.push(t('cmp_why_only')); else if (next && top.low - next.low >= 1) why.push(t('cmp_why_more', { n: span(top.low - next.low), other: next.p.name })); if (top.way.state !== 'none') why.push(t('cmp_why_way')); return { word: t('cmp_best', { name: short(top.p) }), state: 'fits', why: why.map(tidy), top };
 }
@@ -60,7 +63,7 @@ async function work() { const n = ++run, L = picked(); R = R.filter(r => L.some(
 function paint() { if (!B) return; const c = B.c, r = R.find(q => q.p.id === sel) || R[0]; c.setTransform(B.dpr, 0, 0, B.dpr, 0, 0); c.clearRect(0, 0, B.W, B.H); const at = r && r.placed; mini(c, at ? { ...S.room, items: [...S.room.items, at] } : S.room, [6, 6, B.W - 12, B.H - 12], { sel: at ? 'cmp' : null, dark: A.dark }); B.el.setAttribute('role', 'img'); B.el.setAttribute('aria-label', r ? `${r.p.name}. ${t('cmp_room')}: ${longWord(r.room)}. ${t('cmp_way')}: ${r.way.each ? t('su_each') + ' — ' + t('cmp_o_turn') : r.way.state === 'none' ? t('wa_none') : r.wayWord.word}.` : t('cmp_h')); }
 function card(r) {
   const p = r.p, on = r.p.id === sel, chip = (s, w) => h('span', { cls: 'chip', 'data-fit': s }, icon(s === 'fits' ? 'check' : s === 'no' ? 'close' : 'alert'), w), lines = [];
-  if (r.placed) { lines.push(leftText(r.hard)); if (r.walk !== null) lines.push(t('cmp_walk', { n: span(r.walk) })); }
+  if (r.placed) { lines.push(leftText(r.hard)); if (r.walk !== null) lines.push(t('cmp_walk', { n: span(r.walk) })); if (crowd(r)) lines.unshift(crowd(r)); }
   const W = r.wayWord, turns = r.way.each, P = r.parts || breakdown(r.way, r.room, S.room), lbl = s => s === 'none' ? '–' : deliveryState(s);
   const routeDetail = r.way.at >= 0 ? `${t('wa_v_openings')}: ${lbl(P.openings)} · ${t('wa_v_turns')}: ${lbl(P.turns)} · ${t('wa_v_continuous')}: ${P.continuousRoute === 'unsure' ? t('wa_v_unverified') : lbl(P.continuousRoute)}` : null;
   return h('li', { cls: 'cmp-card' + (on ? ' on' : '') }, h('button', { type: 'button', cls: 'cmp-top', 'aria-pressed': String(on), on: { click: () => { sel = p.id; draw(false); } } }, h('b', null, p.name), h('small', null, [p.maker, p.dims.map(v => String(v).replace('.', lang() === 'el' ? ',' : '.')).join(' × ') + ' ' + t('cm')].filter(Boolean).join(' · '))),

@@ -16,7 +16,7 @@ import { clean, unpack } from '../share-code.js';
 import { facts } from './answer.js';
 
 export const ready = Promise.all([artReady, new Promise(r => { if ($('#mocss')) { r(); return; } document.head.append(h('link', { rel: 'stylesheet', href: '/more.css', id: 'mocss', on: { load: r, error: r } })); })]);
-const u = navigator.userAgent, ios = () => /iPhone|iPad|iPod/.test(u) || /Macintosh/.test(u) && navigator.maxTouchPoints > 1, android = /Android/.test(u);
+const u = navigator.userAgent, ios = () => /iPhone|iPad|iPod/.test(u) || /Macintosh/.test(u) && navigator.maxTouchPoints > 1, android = /Android/.test(u), chrome = /Chrome\/\d/.test(u) && !/SamsungBrowser|EdgA|OPR|OPX|YaBrowser|DuckDuckGo|; wv\)/.test(u);
 /* the companion says itself what it can do; the page never assumes it */
 const bridge = () => { const m = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.pithamiScan; return m && window.pithamiNative && window.pithamiNative.lidar === true ? m : null; };
 /* → { way: 'lidar' | 'track' | 'round' | 'photo' | 'desk', ar, hold, cam, hand, ios, lidar } */
@@ -32,7 +32,7 @@ function draw() {
   const main = { lidar: [t('cap_go'), native], track: [t('cap_go'), go('scan')], round: [t('cap_go'), go('scan')], photo: [t('cap_goPhoto'), go('snap')], desk: [t('cap_goPhone'), go('scan')] }[w], b = btn(main[0], main[1], 'main', w === 'desk' ? 'phone' : 'camera'); b.id = 'cap-go';
   const others = h('div', { cls: 'cap-ways' }, w !== 'photo' ? btn(t('cap_photo'), go('snap'), 'soft') : null, w === 'track' || w === 'round' ? btn(t('cap_aim'), go('aim'), 'soft') : null, btn(t('cap_type'), go('size'), 'soft'), ...chooser());
   const row = (name, yes, text) => h('li', { cls: yes ? 'on' : '' }, icon(yes ? 'check' : 'close'), h('span', null, h('b', null, t(name) + ': ' + t(yes ? 'cap_yes' : 'cap_no')), h('small', null, text)));
-  add(el, b, others, android && !C.ar ? h('p', { cls: 'hint' }, t('cap_chrome')) : null, h('details', { cls: 'cap-can' }, h('summary', null, t('cap_can')), h('ul', null, row('cap_lidar', C.lidar, t(C.lidar ? 'cap_lidarYes' : 'cap_lidarNo')), row('cap_track', C.ar, t(C.ar ? 'cap_trackYes' : 'cap_trackNo')), row('cap_move', C.hold, t(C.hold ? 'cap_moveYes' : 'cap_moveNo')), row('cap_tape', true, t('cap_tapeS')))), h('p', { cls: 'hint' }, t('cap_priv')));
+  add(el, b, w === 'track' || w === 'round' ? h('p', { cls: 'hint', id: 'cap-cost' }, t('cap_cost')) : null, others, android && !C.ar && !chrome ? h('p', { cls: 'hint' }, t('cap_chrome')) : null, h('details', { cls: 'cap-can' }, h('summary', null, t('cap_can')), h('ul', null, row('cap_lidar', C.lidar, t(C.lidar ? 'cap_lidarYes' : 'cap_lidarNo')), row('cap_track', C.ar, t(C.ar ? 'cap_trackYes' : 'cap_trackNo')), row('cap_move', C.hold, t(C.hold ? 'cap_moveYes' : 'cap_moveNo')), row('cap_tape', true, t('cap_tapeS')))), h('p', { cls: 'hint' }, t('cap_priv')));
 }
 /* the companion scans and sends the room back as an event with the same text that a file would hold; clean single-flight + cancel/denied handling */
 function clearNative() { if (onRoom) { removeEventListener('pithami-room', onRoom); onRoom = null; } scanning = false; }

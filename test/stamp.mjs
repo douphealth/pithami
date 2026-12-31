@@ -17,6 +17,11 @@ const graph = entries => {
 };
 /* Startup preloads: ONLY what app.js statically imports for Quick Fit / boot. */
 const seen = graph(['js/app.js']);
+/* What is fetched quietly after the first screen is there: the plan, the way in, the menu, the scan page. */
+const next = [...graph(['js/plan.js', 'js/screens/answer.js', 'js/engine.js', 'js/screens/way.js', 'js/screens/menu.js', 'js/screens/size.js', 'js/screens/capture.js', 'js/screens/pick.js'])].filter(f => !seen.has(f)), NEXT = 'js/next.js';
+const nextText = "/* Written by test/stamp.mjs: what the screens after the first one need, in the order in which people reach them. */\nexport const NEXT = [\n" + next.map(f => "  '" + f + "'").join(',\n') + "\n];\n";
+if (check && read(NEXT) !== nextText) { console.log('NOT up to date: run stamp.mjs'); process.exit(1); }
+if (!check) fs.writeFileSync(path.join(ROOT, NEXT), nextText);
 const LINKS = /(?:<link rel="modulepreload" href="[^"]*">\r?\n?)+/, PAGES = ['index.html', 'el/index.html', 'en/index.html'].filter(f => fs.existsSync(path.join(ROOT, f)) && LINKS.test(read(f))), html = {}; if (!PAGES.includes('index.html')) throw new Error('index.html has no list of modules');
 for (const f of PAGES) html[f] = read(f).replace(LINKS, () => [...seen].filter(q => q !== 'js/app.js').map(q => '<link rel="modulepreload" href="/' + q + '">').join('\n') + '\n').replace(/<meta name="version" content="[^"]*">\r?\n/, '');
 const hash = b => 'sha256-' + crypto.createHash('sha256').update(b).digest('base64'), files = walk().filter(f => !PAGES.includes(f) && !/^(_headers|_redirects|sw\.js|share\.jpg|robots\.txt|sitemap\.xml)$|\.json$|^see\/|^js\/vendor\/ort\/ort-gpu/.test(f)), list = files.map(f => [f, hash(fs.readFileSync(path.join(ROOT, f)))]);

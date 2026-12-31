@@ -414,7 +414,7 @@ async function main() {
       await p.waitForSelector('#q-plan');
       const warmMs = Date.now() - tWarm;
 
-      const preloads = await p.evaluate(() => document.querySelectorAll('link[rel="modulepreload"]').length);
+      const preloads = await p.evaluate(() => document.querySelectorAll('link[rel="modulepreload"]:not([data-next])').length);
       assert(preloads < 24, 'reduced homepage modulepreloads: ' + preloads);
 
       // Interrupted new SW install preserves the last complete version intact

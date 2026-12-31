@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { choices, readLength, preset, measure, place, asRoom } from '../site/js/quick-fit.js';
+import { choices, readLength, understand, readDims, preset, measure, place, asRoom } from '../site/js/quick-fit.js';
 import { clean, pack, unpack } from '../site/js/share-code.js';
 
 assert.equal(readLength('3,201','W','m'),320.1);
@@ -8,6 +8,14 @@ assert.equal(readLength('', 'H', 'cm'),null);
 for (const s of ['', 'NaN', '0', '-1', 'Infinity', '1e3', '120cm', '1501', '20,25.9']) {
   assert(Number.isNaN(readLength(s,'W','cm')),s);
 }
+// what people really type: metres in a box of centimetres and the other way round, with or without the unit
+for (const [text, key, unit, cm] of [['4,20','W','cm',420],['420','W','m',420],['4.2 m','W','cm',420],['2180mm','w','cm',218],['86 in','w','cm',218.4],['218 εκ.','w','m',218],['2,05','h','cm',205],['88','w','cm',88],['15','W','m',1500],['0,9','w','m',90],['','H','cm',null]])
+  assert.equal(understand(text,key,unit),cm,text+' '+key+' '+unit);
+for (const [text, key, unit] of [['0','W','cm'],['abc','W','cm'],['-4','W','m'],['','W','cm'],['50','W','cm'],['4 20','W','cm'],['1e3','W','cm']]) assert(Number.isNaN(understand(text,key,unit)),text);
+assert.deepEqual(readDims('218 x 88 x 85 cm','cm'),[218,88,85]);
+assert.deepEqual(readDims('2,18 × 0,88 × 0,85 μ.','cm'),[218,88,85]);
+assert.deepEqual(readDims('2180x880 mm','cm'),[218,88]);
+for (const s of ['218','a x b','218 x','1 x 2 x 3 x 4','']) assert.equal(readDims(s,'cm'),null,s);
 const p = preset(), state = changes => measure({...p,...changes});
 assert.equal(state({}).state,'fits');
 assert.equal(state({w:320}).state,'tight');

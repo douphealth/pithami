@@ -119,7 +119,7 @@ export function paintTrial(cv, p, fmt, dark) {
   const c = cv.getContext('2d');
   c.setTransform(ratio,0,0,ratio,0,0); c.clearRect(0,0,W,H);
   const m=measure(p), span=Math.max(p.W,m.w), deep=Math.max(p.D,m.d);
-  const large=W>600 && H>380, margin=large ? 96 : 56;
+  const large=W>600 && H>380, margin=large ? 96 : 42;
   const s=Math.max(.001,Math.min((W-margin-8)/span,(H-margin-8)/deep,2.4));
   const w=p.W*s, d=p.D*s, cx=W/2+margin*.21, cy=H/2+margin*.21;
   const x=cx-w/2, y=cy-d/2, X=x+p.x*s, Y=y+p.y*s;
@@ -137,7 +137,7 @@ export function paintTrial(cv, p, fmt, dark) {
     }
     c.fillStyle=ink; c.fillText(str,0,0); c.restore();
   };
-  const out=large?36:24;
+  const out=large?36:19;
   dimension(cx,cy-deep*s/2-out,w,0,fmt(p.W));
   dimension(cx-span*s/2-out,cy,d,-Math.PI/2,fmt(p.D));
   c.save(); c.translate(X,Y); c.rotate(p.r*Math.PI/180);

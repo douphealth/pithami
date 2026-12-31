@@ -4,6 +4,7 @@ import {named, askText, span} from '../words-sure.js';
 /* Will it come in? The person puts together the way from the street to the room; the drawing plays how the piece must be turned at each place. */
 import { S, meta, save, saveSoon } from '../store.js';
 import { t, thing } from '../words.js';
+import '../words-more.js';
 import { ready } from '../way-parts.js';
 import { flat } from '../catalog.js';
 import { pictogram } from '../draw.js';
@@ -112,16 +113,16 @@ const mount = A => { const st = document.getElementById('stage'); let cv = docum
 const current = w => sel !== null && w.list[sel] ? sel : R.at;
 function paint(A, w) { const i = current(w); if (i < 0) { show.halt(); show.cv.hidden = true; return; } show.cv.hidden = false; const o = R.list[i], r = R.all[i], it = R.it, keys = MAIN[o.kind].slice(); if (r.lack && r.lack.key && typeof r.lack.key === 'string' && !keys.includes(r.lack.key)) keys.push(r.lack.key); show.set(o, r, { kind: R.packed ? 'box' : it.kind, s: r.s, off: !!(!R.packed && w.off.legs && legsOf(it)), floor: S.room.floor, style: S.room.style }, { dark: A.dark, calm: A.calm, keys, hot: r.lack && typeof r.lack.key === 'string' ? r.lack.key : null, note: r.lack ? '−' + cm(r.lack.cm) + ' ' + t('cm') : '', want: R.air }); }
 /* new numbers: the word, the drawing and the marks follow; the number box in use stays as it is */
-function live(A) { const w = road(); R = solve(chosen(w), w); const v = verdict(R), i = current(w), ov = i >= 0 ? routeOverrides(w.list[i], S.room) : { overrides: [] }, P = R.parts || breakdown(R, 'none', S.room), stateLabel = s => s === 'none' ? '–' : deliveryState(s); paint(A, w); document.querySelectorAll('.wa-road .tile[data-i]').forEach(b => mark(b, R.all[+b.dataset.i], +b.dataset.i === i)); const e = document.getElementById('wa-how'); if (e) e.replaceChildren(
-    h('p',{cls:'accuracy',id:'wa-limit'},limitText(R)),
-    h('p',{cls:'hint'},t(R.estimate ? 'estimated' : 'entered') + ' · ' + (R.packed ? t('carton') + ' ' + (R.all[i].box+1) : t('assembled')) + ' · ' + R.all[i].s.join(' × ') + ' ' + t('cm') + ' · ' + t('wa_air') + ' ' + R.air + ' ' + t('cm')),
-    h('p',{cls:'hint',id:'wa-breakdown'},t('wa_v_openings') + ': ' + stateLabel(P.openings) + ' · ' + t('wa_v_turns') + ': ' + stateLabel(P.turns) + ' · ' + t('wa_v_continuous') + ': ' + (P.continuousRoute === 'unsure' ? t('wa_v_unverified') : stateLabel(P.continuousRoute))),
-    ov.overrides.length ? h('p',{cls:'hint',id:'wa-override'},t('wa_v_override',{k:ov.overrides.map(k => label(w.list[i], k)).join(', '), w:round(ov.door.w), h:round(ov.door.h)}),' ',btn(t('wa_v_useDoor'),()=>{ for (const k of ov.overrides) { delete w.list[i].set[k]; if (w.list[i].sure) delete w.list[i].sure[k]; } linkDoor(w.list[i],S.room); save(); A.draw(); },'text')) : null,
+function live(A) { const w = road(); R = solve(chosen(w), w); const v = verdict(R), i = current(w), ov = i >= 0 ? routeOverrides(w.list[i], S.room) : { overrides: [] }, P = R.parts || breakdown(R, 'none', S.room), stateLabel = s => s === 'none' ? '–' : deliveryState(s); paint(A, w); document.querySelectorAll('.wa-road .tile[data-i]').forEach(b => mark(b, R.all[+b.dataset.i], +b.dataset.i === i)); const e = document.getElementById('wa-how'); if (e) e.replaceChildren(...[
     ...lines(w,i),
     ...wholeWay(A,w),
-    ...(R.packed ? R.loads.map((load,j) => h('p',{cls:'hint'},t('carton') + ' ' + (j+1) + ' · ' + load.s.join(' × ') + ' · ' + deliveryState(load.state) + ' (#' + (load.at+1) + ')')) : []));
+    h('p',{cls:'accuracy',id:'wa-limit'},limitText(R)),
+    h('p',{cls:'hint',id:'wa-basis'},t(R.estimate ? 'estimated' : 'entered') + ' · ' + (R.packed ? t('carton') + ' ' + (R.all[i].box+1) : t('assembled')) + ' · ' + R.all[i].s.join(' × ') + ' ' + t('cm') + ' · ' + t('wa_air') + ' ' + R.air + ' ' + t('cm')),
+    h('p',{cls:'hint',id:'wa-breakdown'},t('wa_v_openings') + ': ' + stateLabel(P.openings) + ' · ' + t('wa_v_turns') + ': ' + stateLabel(P.turns) + ' · ' + t('wa_v_continuous') + ': ' + (P.continuousRoute === 'unsure' ? t('wa_v_unverified') : stateLabel(P.continuousRoute))),
+    ov.overrides.length ? h('p',{cls:'hint',id:'wa-override'},t('wa_v_override',{k:ov.overrides.map(k => label(w.list[i], k)).join(', '), w:round(ov.door.w), h:round(ov.door.h)}),' ',btn(t('wa_v_useDoor'),()=>{ for (const k of ov.overrides) { delete w.list[i].set[k]; if (w.list[i].sure) delete w.list[i].sure[k]; } linkDoor(w.list[i],S.room); save(); A.draw(); },'text')) : null,
+    ...(R.packed ? R.loads.map((load,j) => h('p',{cls:'hint'},t('carton') + ' ' + (j+1) + ' · ' + load.s.join(' × ') + ' · ' + deliveryState(load.state) + ' (#' + (load.at+1) + ')')) : [])].filter(Boolean));
   A.head({word:v.word, sub:v.sub, big:true, state:v.state,
-    detail:e ? [e.querySelector('#wa-limit').textContent,e.children[1].textContent,e.querySelector('#wa-breakdown')?.textContent,t('limitations')].filter(Boolean).join('. ') : ''});
+    detail:e ? [e.querySelector('#wa-limit').textContent,e.querySelector('#wa-basis').textContent,e.querySelector('#wa-breakdown')?.textContent,t('limitations')].filter(Boolean).join('. ') : ''});
   if (e) {
     for (const b of document.querySelectorAll('.wa-road [data-i]')) b.classList.toggle('limiting', +b.dataset.i === R.at);
   } }

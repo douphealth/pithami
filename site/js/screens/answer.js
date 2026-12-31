@@ -8,7 +8,7 @@ import { KINDS, role, flat, seatsOf } from '../catalog.js';
 import { bounds, overlap, area, turn } from '../geom.js';
 import { blocked, gaps, pushIn, snap, setSize } from '../fit.js';
 import { fit, check, reach } from '../engine.js';
-import { spot, hardest, askFor, kindest, itemM, note, soft, stamp } from '../sure.js';
+import { spot, hardest, askFor, kindest, itemM, doorSure, note, soft, stamp } from '../sure.js';
 import { word as four, askText, leftText, named, told } from '../words-sure.js';
 import { h, add, icon, btn, tapeBox, say, sheet, shut } from '../dom.js';
 import { pinchPoints, buzz } from '../plan.js';
@@ -40,8 +40,8 @@ function road(A, room, it, n) { facts.road = null; if (!it || flat(it) || KINDS[
 function settle(A, it) { const f = facts.fit.f, now = chosen(); if (!now || now.id !== it.id || !(meta().auto || []).includes(it.id) || now.lock) return; if (f.place && blocked(S.room, now).length) { Object.assign(now, { x: f.place.x, y: f.place.y, r: f.place.r }); A.changed(); think(A, { still: true }); } }
 
 const red = w => ['overlap', 'outside', 'door'].includes(w.kind) || w.red === true || (w.kind === 'pass' || w.kind === 'bed') && w.cm < 60, itemOf = id => S.room.items.find(i => i.id === id), kindOf = id => { const i = itemOf(id) || S.room.openings.find(o => o.id === id); return i ? i.kind : 'other'; };
-export function warnText(w) {
-  const cm = Math.max(0, Math.floor(w.cm + 0.05)), a = w.a && kindOf(w.a), b = w.b && kindOf(w.b), v = { cm: Math.max(1, cm), A: a && thing(a, 'A'), b: b && thing(b, 'b'), sb: b && thing(b, 's') };
+export function warnText(w, extra) { // extra: a piece that is only being tried and is not in the room
+  const kindAt = id => extra && extra.id === id ? extra.kind : kindOf(id), cm = Math.max(0, Math.floor(w.cm + 0.05)), a = w.a && kindAt(w.a), b = w.b && kindAt(w.b), v = { cm: Math.max(1, cm), A: a && thing(a, 'A'), b: b && thing(b, 'b'), sb: b && thing(b, 's') };
   switch (w.kind) {
     case 'ceiling': return t('tooTall', {n: Math.ceil(w.cm)});
     case 'headroom': return t('closeTop', {n: cm});
@@ -109,9 +109,11 @@ function sizeBox(A, it, key) {
   const K = KINDS[it.kind], go = v => { const q = chosen(); if (!q) return; grow(q, key, v); note(q, key); A.changed(true); live(A); think(A, { still: true }); };
   return tapeBox({ id: 'p-' + key, label: t({ w: 'width', d: 'depth', h: 'height' }[key]) + (itemM(it, key).s === 'guess' ? ', ' + t('usual') : ''), value: it[key], min: Math.min(it[key], K[key][0]), max: Math.max(it[key], K[key][1]), steps: true, start() { mark(); A.undoButtons(); }, end() { unmark(); A.changed(); soon(A); }, on: go, wrong(small) { say(t(small ? 'least' : 'most', { cm: K[key][small ? 0 : 1] })); } });
 }
+/* without a door nobody can say how one walks past the furniture: then the line leads to the door */
+const noDoor = () => !S.room.openings.some(o => o.kind === 'door' || o.kind === 'opening');
 let late = 0; const soon = A => { clearTimeout(late); late = setTimeout(() => { if (S.screen === 'answer' && !A.openId) A.sc.update(A); }, 60); };
 /* the word and the line under it, quickly, also while a finger moves */
-function live(A) { const v = verdict(chosen()), det = S.room.guess?.draft ? roomLabel(S.room) : sizeStatus(S.room, chosen()) + ' · ' + t('ceiling') + ' ' + S.room.h + ' ' + t('cm'); A.verdict = v; A.head({ word: v.word, big: true, state: v.state, detail: det, sub: v.pass && v.sub ? h('button', { type: 'button', on: { click: () => { if (facts.check) A.plan.walk(facts.check.walk); } } }, v.sub) : v.sub }); A.plan.set(facts.forPlan()); }
+function live(A) { const v = verdict(chosen()), det = S.room.guess?.draft ? roomLabel(S.room) : sizeStatus(S.room, chosen()) + ' · ' + t('ceiling') + ' ' + S.room.h + ' ' + t('cm'); A.verdict = v; A.head({ word: v.word, big: true, state: v.state, detail: det, sub: v.pass && v.sub ? noDoor() && v.sub === t('l_noDoor') ? h('button', { type: 'button', id: 'add-door', on: { click: () => A.go('door') } }, t('l_addDoor')) : h('button', { type: 'button', on: { click: () => { if (facts.check) A.plan.walk(facts.check.walk); } } }, v.sub) : v.sub }); A.plan.set(facts.forPlan()); }
 
 function warnings(A, it) {
   const C = facts.check; if (!C) return []; const W = C.warnings.filter(w => news(w) && (!it || !hits(it).length || !(w.a === it.id || w.b === it.id))); if (!W.length) return []; const row = w => h('div', { cls: 'warn' }, icon('alert'), h('button', { type: 'button', cls: 'tx', on: { click: () => { shut(); const id = itemOf(w.a) ? w.a : itemOf(w.b) ? w.b : null; if (id && id !== S.sel) { S.sel = id; A.draw(); think(A, { still: true }); } if (w.kind === 'pass' && facts.check) A.plan.walk(facts.check.walk); } } }, warnText(w)), w.fix ? btn(t('fix'), () => { shut(); mark(); const id = S.sel; A.use(w.fix); S.sel = S.room.items.some(i => i.id === id) ? id : null; buzz(12); A.walkNow = true; A.changed(); A.draw(); think(A); }, 'soft') : null);
@@ -122,6 +124,8 @@ function warnings(A, it) {
 function doorLine(it, F) {
   const d = F?.door;
   if (!d?.have) return null;
+  const q = doorSure(S.room, it, d.id); // a door or a piece that nobody measured blocks nothing yet
+  if (q?.open) return { bad: d.state !== 'fits', guess: true, text: t(q.open === 'door' ? 'openingAsk' : 'openingAskPiece', { w: d.have, h: d.height, s: t(d.state === 'fits' ? 'openingFit' : d.state === 'tight' ? 'openingJust' : 'openingNot') }) };
   const s = t(d.state === 'fits' ? 'openingFit' : d.state === 'tight' ? 'openingTight' : 'openingNo');
   const text = s === t('openingNo') ? t('openingBlocked',{w:d.have,h:d.height}) : t('openingOnly',{w:d.have,h:d.height,s});
   return { bad: d.state !== 'fits', text };
@@ -131,7 +135,7 @@ export function details(A) { // everything about one piece, in a sheet
   const it = chosen(); if (!it) return; const F = facts.fit && facts.fit.id === it.id && facts.fit.f, D = F && F.door, K = KINDS[it.kind], again = () => { shut(true); A.draw(); details(A); }, sizes = K.sizes || [];
   const L = [h('div', { cls: 'pair' }, ['w', 'd', 'h'].map(k => sizeBox(A, it, k).el)),
     it.guess ? btn(t('verifiedDims'), () => { edit(A, q => { delete q.guess; q.sure = Object.fromEntries(['w', 'd', 'h'].map(k => [k, stamp(q[k], 'tape', { ok: true })])); }); again(); }, 'soft') : null, sizes.length ? h('div', { cls: 'row', id: 'usual' }, sizes.map(([w, d]) => btn(w + ' × ' + d, () => { edit(A, q => { grow(q, 'w', w); grow(q, 'd', d); q.guess = true; delete q.sure; }); again(); }, 'soft' + (Math.round(it.w) === w && Math.round(it.d) === d ? ' on' : '')))) : null,
-    role(it) === 'table' ? tapeBoxSeats(A, it) : null, D && D.have ? h('p', { cls: 'hint' }, doorLine(it, F).text + (S.room.guess.door ? ' ' + t('doorGuess') : '')) : null, F && F.largest && F.largest.w && F.state !== 'no' ? h('p', { cls: 'hint' }, t('largest', { cm: Math.floor(F.largest.w) })) : null];
+    role(it) === 'table' ? tapeBoxSeats(A, it) : null, D && D.have ? h('p', { cls: 'hint' }, doorLine(it, F).text) : null, F && F.largest && F.largest.w && F.state !== 'no' ? h('p', { cls: 'hint' }, t('largest', { cm: Math.floor(F.largest.w) })) : null];
   const M = [[it.lock ? t('unlock') : t('lock'), it.lock ? 'unlock' : 'lock', () => { lockIt(A); again(); }], [t('turn')+' 90°', 'turn', () => { shut(); turnIt(A); }], [t('turn')+' 45°', 'turn', () => { shut(); turnIt(A,45); }], flat(it) ? null : [t('wa_way'), 'come', () => { shut(true); A.go('way'); }], K.hand ? [t('flipSide'), 'move', () => { edit(A, q => { q.flip = !q.flip; }); again(); }] : null, K.open || K.up || it.kind === 'wardrobe' || K.role === 'tv' ? [t(K.role === 'tv' ? 'pc_inch' : K.open ? 'pc_open' : K.up ? 'pc_up' : 'pc_doors'), 'ruler', () => { shut(); import('./shelves.js').then(m => m.more(A, it.id)).catch(A.lost); }] : null, [t('another'), 'copy', () => { shut(); import('./pick.js').then(m => m.add(A, it.kind, null, it)); }], A.canAr ? [t('seeReal'), 'phone', () => import('./extras.js').then(m => m.openReal(A)).catch(A.lost)] : null, [t('takeOut'), 'bin', () => { shut(); takeOut(A); }]].filter(Boolean);
   sheet(thing(it.kind), [L, h('div', { cls: 'menu two' }, M.map(([w, i, f]) => btn(w, f, '', i)))]);
 }

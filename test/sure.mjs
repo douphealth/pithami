@@ -62,3 +62,13 @@ assert.equal(hardest(spot(...gap(203, 200, 0.3, 'tape'))).state, 'fits'); assert
 { const rm = clean(room), o = { kind: 'door', room: rm.openings[0].id, w: 83, h: 204, set: {} }; assert.deepEqual([doubts(o, rm).w.s, doubts(o, rm).w.e, doubts(o, rm).h.gone], ['depth', 3, true]); }
 assert.equal(measure({ W: 300, D: 300, H: 220, w: 100, d: 50, h: 240, r: 0 }).state, 'no');
 console.log('PASS measurements with limits, source, time: kept, shared, exported; uncertain fits are never green');
+
+/* the planner and the way in say the same about a door: one that nobody measured blocks nothing yet */
+{
+  const { doorSure, M: m } = await import('../site/js/sure.js'), ok = (c, s) => { if (!c) throw new Error('door: ' + s); };
+  const tape = v => m(v, 'tape', { ok: true }), piece = { id: 'i', kind: 'sofa', w: 200, d: 95, h: 83, sure: { w: tape(200), d: tape(95), h: tape(83) } }, door = { id: 'd', kind: 'door', wall: 0, at: 10, w: 80, h: 205 }, room = (d, guess = false) => ({ guess: { door: guess }, openings: [d], items: [piece] }), measured = { ...door, confirmed: true, sure: { w: tape(80), h: tape(205) } };
+  let r = doorSure(room(door, true), piece, 'd'); ok(r.state === 'unsure' && r.open === 'door' && r.exact === 'no', 'a guessed door is no verdict ' + JSON.stringify(r));
+  r = doorSure(room(measured), piece, 'd'); ok(r.state === 'no' && !r.open, 'a measured one is ' + JSON.stringify(r));
+  r = doorSure(room({ ...measured, w: 100, sure: { w: tape(100), h: tape(205) } }), piece, 'd'); ok(r.state === 'fits' && !r.open, 'a wide one lets it pass ' + JSON.stringify(r));
+  r = doorSure(room({ ...measured, w: 84, sure: { w: tape(84), h: tape(205) } }), { ...piece, guess: true, sure: undefined }, 'd'); ok(r.open === 'piece', 'a piece nobody measured ' + JSON.stringify(r)); console.log('PASS a door that nobody measured is a question, not a refusal');
+}

@@ -13,9 +13,9 @@ Check whether a piece of furniture fits a room. Try an example immediately, ente
 
 ## The first check
 
-`/en/#quick` and `/el/#quick` open the trial directly, including for returning users. The default sofa and room are examples. A trial stays in memory. Continue in 2D creates a room without inferred openings and keeps prior rooms. Tap or drag to place, turn by 90°, or use the arrow keys for 1 cm adjustments. Shift moves 5 cm. The 3D view is a preview.
+`/en/#quick` and `/el/#quick` open the trial directly, including for returning users. The default sofa and room are examples. A trial with the person's own sizes is kept on the phone (`pithami.trial`), so it is still there after a visit to the shop's page. Sizes may be typed in metres or centimetres (`4,20` becomes `420` in the box) or pasted as `218 x 88 x 85 cm`. Will it go through the door opens the way in with the same sizes. Continue in 2D creates a room without inferred openings and keeps prior rooms. Tap or drag to place, turn by 90°, or use the arrow keys for 1 cm adjustments. Shift moves 5 cm. The 3D view is a preview.
 
-The quick check uses a rectangular empty floor. It reports total space left in each direction and checks height only when both heights are supplied. Under 3 cm of total clearance on any checked axis is flagged as tight. Check access, doors, assembly and walking space separately. Other tools and guides are under Tools.
+The quick check uses a rectangular empty floor. It reports total space left in each direction and checks height only when both heights are supplied; with one of them it says what is missing. Under 3 cm of total clearance on any checked axis is flagged as tight. Check access, doors, assembly and walking space separately. Other tools and guides are under Tools.
 
 ## How sure a measurement is
 
@@ -85,6 +85,7 @@ Use Node 22.12 or newer.
 ```sh
 node test/stamp.mjs     # writes the version and the file hashes into sw.js and the three first pages
 npm test                # checks the stamp, room fit, limits, openings, delivery, share links, scan files, payments with a pretend Stripe and the static pages
+npm run test:mobile     # small phones: the first check from typing to the door, and every screen in both languages without raw words
 npm run test:new        # version 10 in a real Chrome: waiting state, four answers, scan, comparison, report, offline, keyboard
 node test/serve.mjs     # http://127.0.0.1:8886
 ```

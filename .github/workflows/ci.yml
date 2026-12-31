@@ -35,6 +35,10 @@ jobs:
         env:
           NO_SANDBOX: "1"
         run: npm run test:quick
+      - name: Browser E2E — Phones, every screen in both languages
+        env:
+          NO_SANDBOX: "1"
+        run: npm run test:mobile
       - name: Browser E2E — Bilingual Routes
         env:
           NO_SANDBOX: "1"

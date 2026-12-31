@@ -5,7 +5,7 @@
 import { walls, bounds, turn } from './geom.js';
 import { OPEN } from './catalog.js';
 import { gaps } from './fit.js';
-import { headroom } from './clearance.js';
+import { headroom, doorCheck } from './clearance.js';
 
 /* the order is part of the link format: only ever add at the end */
 export const SOURCES = ['guess', 'photo', 'cal', 'track', 'depth', 'lidar', 'typed', 'tape', 'shop'];
@@ -129,6 +129,12 @@ export function certain(test, o, s, air, at, box) {
     parts = [...keys.map(k => ({ what: 'way', key: k, m: at[k], ...(TALL.has(k) && soft(at[k]) && !at[k].gone && same(k) ? { far: true } : {}) })), ...box.map((m, i) => ({ what: 'item', key: DIM[i], m }))], weak = parts.some(p => soft(p.m) && !p.far); let state;
   if (r.state === 'no') state = test(move(0, -1), size(-1), 0).state === 'no' ? 'no' : weak ? 'unsure' : 'tight'; else if (r.state === 'fits') state = test(move(0, 1), size(1), air).state === 'fits' ? weak ? 'unsure' : 'fits' : weak ? 'unsure' : 'tight'; else state = weak ? 'unsure' : 'tight';
   return { ...r, exact: r.state, state, parts, weak };
+}
+/* a piece and one door of its room, with the doubt of both: 'unsure' and who was not measured ('door' or 'piece'), or the plain answer */
+export function doorSure(room, it, id) {
+  const o = room.openings.find(q => q.id === id); if (!o) return null;
+  const r = certain((d, s, air) => ({ state: doorCheck(d, s, air).state }), o, DIM.map(k => it[k]), 3, { w: openM(room, o, 'w'), h: openM(room, o, 'h') }, DIM.map(k => itemM(it, k)));
+  return { state: r.state, exact: r.exact, open: r.state !== 'unsure' ? null : r.parts.some(p => p.what === 'way' && soft(p.m) && !p.far) ? 'door' : 'piece' };
 }
 /* which one length of an obstacle to measure: the softest one that takes part in the narrow place */
 export function askWay(r) {

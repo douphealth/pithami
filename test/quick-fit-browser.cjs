@@ -35,7 +35,7 @@ async function run(){
       await p.waitForFunction(()=>document.querySelector('#q-plan')?.width>1 && window.pithami?.ready);
       await bounds();
       const ms=Math.round(await p.evaluate(()=>performance.now()));
-      assert(!await p.evaluate(()=>performance.getEntriesByType('resource').some(e=>/\/(three\/|views\.js|brain-worker\.js|screens\/snap\.js)/.test(e.name))));
+      assert(!await p.evaluate(()=>performance.getEntriesByType('resource').some(e=>/\/(three\/|views\.js|brain-worker\.js|screens\/snap\.js)/.test(e.name) && !document.querySelector('link[data-next][href="'+new URL(e.name).pathname+'"]'))));
       assert.equal(await p.locator('#b-tools').count(),1);
       const shell=await room();
       await press('[data-piece=bed]');
@@ -71,7 +71,8 @@ async function run(){
       await fill('W','0'); await press('.q-full');
       assert.equal(await p.locator('#q-W').getAttribute('aria-invalid'),'true');
       await fill('W','320'); await fill('H','220'); await press('.q-full');
-      assert.match(await p.locator('#q-error').innerText(),/both heights/);
+      assert.match(await p.locator('.q-limit').innerText(),/other height/); // one height is taken, and what is missing is said
+      await press('.q-dims button:first-child');
       await fill('h','240'); await fill('w','120'); await fill('d','55');
       await p.getByRole('button',{name:'m',exact:true}).click();
       assert.equal(await p.locator('#q-H').inputValue(),'2.2');

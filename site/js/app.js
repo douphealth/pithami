@@ -7,9 +7,12 @@ import { reshape } from './fit.js';
 import home from './screens/home.js';
 import { units } from './start-kit.js';
 import { SITE } from './site.js';
+import { NEXT } from './next.js';
 
 const boot = window.pithami, SC = { look: { draw: a => { a.head({ word: t('look') }); import('./screens/look.js').then(m => { SC.look = m.default; if (S.screen === 'look') { a.sc = SC.look; a.draw(); } }).catch(e => { a.go('answer', 'same'); a.lost(e); }); } }, home, quick: home }, LATER = { size: 'size', door: 'openings', window: 'openings', pick: 'pick', answer: 'answer', better: 'better', ready: 'ready', kinds: 'ready', way: 'way', shop: 'shop', trace: 'trace', materials: 'materials', snap: 'snap', aim: 'aim', scan: 'scan', got: 'got', ideas: 'ideas', plans: 'plans', capture: 'capture', compare: 'compare' }, BARE = new Set(['home', 'quick', 'snap', 'aim', 'scan', 'got', 'capture']), ORDER = ['home', 'size', 'door', 'window', 'pick', 'answer', 'better'], wide = matchMedia('(min-width: 560px) and (orientation: landscape), (min-width: 900px)'), darkQ = matchMedia('(prefers-color-scheme: dark)'), calmQ = matchMedia('(prefers-reduced-motion: reduce)');
-let bootSize = ['4.20', '3.40'], sizeAdopted = false, warmed = false, planReady = null;
+let bootSize = ['4.20', '3.40'], sizeAdopted = false, warmed = false, planReady = null, slow = 0;
+/* a line at the top as soon as a tap takes longer than a moment */
+const waiting = on => { clearTimeout(slow); if (on) slow = setTimeout(() => document.documentElement.classList.add('loading'), 160); else document.documentElement.classList.remove('loading'); };
 const stubPlan = { set() { }, ask() { }, fit() { }, walk() { }, whole() { }, z: { k: 1 }, t: {}, w: null };
 const ensurePlan = () => planReady || (planReady = import('./plan.js').then(m => { A.plan = new m.Plan($('#plan'), on); return A.plan; }));
 const on = {}; for (const k of ['grab', 'live', 'drop', 'pick', 'open', 'place', 'gap', 'wall', 'pull', 'slide', 'spot', 'locked', 'zoom']) on[k] = (...a) => { const f = SC[S.screen].on && SC[S.screen].on[k] || common[k]; if (f) return f(A, ...a); }; on.trouble = e => { console.warn(e); boot.trouble(e && e.message || e); };
@@ -23,16 +26,18 @@ export const A = {
     const turn = loaded ? A.turn : (A.turn = (A.turn || 0) + 1);
     const needPlan = name !== 'home' && name !== 'quick' && A.plan === stubPlan;
     if (needPlan || (!SC[name] && LATER[name])) {
-      if (!loaded) hush();
+      if (!loaded) hush(); waiting(true);
       Promise.all([needPlan ? ensurePlan() : null, !SC[name] && LATER[name] ? import(`./screens/${LATER[name]}.js`).then(m => Promise.resolve(m.ready).then(() => { const mod = name === 'window' ? m.windows : m[name] || m.default; SC[name] = mod; if (name === 'size' && !sizeAdopted && mod.adopt) { sizeAdopted = true; mod.adopt(A, bootSize[0], bootSize[1]); } })) : null])
-        .then(() => { if (turn === A.turn) A.go(name, how, true); })
-        .catch(e => { if (turn !== A.turn) return; A.lost(e); if (how === 'pop' || S.screen === 'home') A.go('home', 'same'); });
+        .then(() => { if (turn === A.turn) { waiting(false); A.go(name, how, true); } })
+        .catch(e => { if (turn !== A.turn) return; waiting(false); A.lost(e); if (how === 'pop' || S.screen === 'home') A.go('home', 'same'); });
       return;
     } // screens and 2D plan canvas are fetched when somebody leaves Quick Fit
-    if (!warmed && name !== 'home' && name !== 'quick') { warmed = true; import('./engine.js').then(m => m.warm()).catch(() => { }); }
+    waiting(false); if (name !== 'home' && name !== 'quick') A.warm();
     if (!SC[name]) name = 'size'; const was = SC[S.screen]; if (A.sc && was && was.leave && S.screen !== name) was.leave(A); if (!loaded) hush(); if (sheetOpen()) shut(true); S.screen = name; A.openId = null; A.sc = SC[name];
     const n = (history.state && history.state.n) || 0; try { if (how === 'push') history.pushState({ s: name, n: n + 1 }, ''); else history.replaceState({ ...history.state, s: name, n }, ''); } catch { } if (SITE.count && STEP[name]) import('./track.js').then(m => m.track(STEP[name])).catch(() => { }); save(); A.draw(); const p = $('#panel'); p.scrollTop = 0; A.tell();
   },
+  /* the reckoning starts while the person still types */
+  warm() { if (warmed) return; warmed = true; import('./engine.js').then(m => m.warm()).catch(() => { warmed = false; }); },
   back() { if (history.state && history.state.n > 0) { history.back(); return; } A.go(S.screen === 'home' ? 'home' : SC[S.screen].up || ORDER[Math.max(0, ORDER.indexOf(S.screen) - 1)], 'same'); },
   /* draw the current screen from the facts */
   draw() {
@@ -50,7 +55,7 @@ export const A = {
     if ($('#live').textContent !== note) $('#live').textContent = note;
     A.big = big; A.fitHead(); const m = document.querySelectorAll('meta[name=theme-color]'), c = getComputedStyle(document.documentElement).getPropertyValue('--g').trim(); m.forEach(q => { if (q.content !== c) q.content = c; });
   },
-  fitHead() { const w = $('#word'); w.style.lineHeight = ''; if (A.big) { const H = innerHeight; fitWord(w, A.wide ? Math.min(84, H * 0.16) : Math.min(88, Math.max(40, H * (H < 700 ? 0.096 : 0.108)))); const s = $('#sub'); s.style.fontSize = ''; const W = s.clientWidth; for (let f = 16; f > 13 && s.scrollWidth > W + 1; f -= 0.5) s.style.fontSize = f / 16 + 'rem'; s.classList.toggle('two', s.scrollWidth > W + 1); } else { const H = innerHeight; $('#sub').style.fontSize = ''; if (H > 740 && !A.wide) { w.style.fontSize = Math.round(Math.min(46, innerWidth * 0.113, H * 0.054)) + 'px'; } else w.style.fontSize = ''; } },
+  fitHead() { const w = $('#word'); w.style.lineHeight = ''; if (A.big) { const H = innerHeight; fitWord(w, A.wide ? Math.min(84, H * 0.16) : Math.min(88, Math.max(40, H * (H < 700 ? 0.096 : 0.108)))); const s = $('#sub'); s.classList.remove('two'); s.style.fontSize = ''; const W = s.clientWidth; for (let f = 16; f > 13 && s.scrollWidth > W + 1; f -= 0.5) s.style.fontSize = f / 16 + 'rem'; s.classList.toggle('two', s.scrollWidth > W + 1); } else { const H = innerHeight; $('#sub').style.fontSize = ''; if (H > 740 && !A.wide) { w.style.fontSize = Math.round(Math.min(46, innerWidth * 0.113, H * 0.054)) + 'px'; } else w.style.fontSize = ''; } },
   top() { const first = S.screen === 'home' && !A.sc.past; $('#brand').hidden = !first; $('#b-back').hidden = first; $('#b-more').hidden = BARE.has(S.screen) && !first || (first || S.screen === 'size') && !touched(S.room); $('#b-lang').hidden = !(first || S.screen === 'size' || S.screen === 'quick'); $('#b-undo').hidden = $('#b-redo').hidden = first || S.screen === 'quick'; A.undoButtons(); const b = $('#b-3d'); if (b) b.hidden = S.screen !== 'answer' && !(A.sc && A.sc.in3d); },
   undoButtons() { const u = $('#b-undo'), r = $('#b-redo'), q = A.sc && A.sc.past ? A.sc.past() : S; u.disabled = !q.back.length; r.disabled = !q.fwd.length; }, // a screen may keep its own steps: past() and step(redo)
   label() { if (S.room.guess?.draft) { $('#plan').setAttribute('aria-label', t('r_planUnknown')); return; } const b = bounds(S.room.poly); $('#plan').setAttribute('aria-label', (S.room.guess?.illustrative ? t('illustrativeStatus') + '. ' : '') + t('r_plan', { w: metres(b[2] - b[0]), d: metres(b[3] - b[1]), n: S.room.items.length === 1 ? t('one_thing') : t('n_things', { n: S.room.items.length }) }) + (S.screen === 'answer' ? ' ' + t('r_keys') : '')); },
@@ -108,7 +113,12 @@ function start() {
     if (ev.type === 'sync' && ev.activeChanged && A.sc) { if (A.sc.again) A.sc.again(A); A.draw(); }
   });
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); A.askInstall = e; }); addEventListener('appinstalled', () => { A.askInstall = null; }); // the menu offers it, nothing pops up
-  const idle = window.requestIdleCallback || (f => setTimeout(f, 300)); idle(() => { setTimeout(keepFiles, 2500); setTimeout(sweep, 4000); if (matchMedia('(any-pointer: fine)').matches) import('./drop.js').then(m => m.start(A)).catch(() => { }); });
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 300)); idle(() => { ahead(); setTimeout(keepFiles, 2500); setTimeout(sweep, 4000); if (matchMedia('(any-pointer: fine)').matches) import('./drop.js').then(m => m.start(A)).catch(() => { }); });
+}
+/* The files of the next screens come while the person looks at the first one, so that a tap answers at once. Not on a connection that saves data. */
+function ahead() {
+  const c = navigator.connection; if (c && (c.saveData || /2g/.test(c.effectiveType || '')) || navigator.serviceWorker && navigator.serviceWorker.controller) return;
+  const L = NEXT.filter(f => !document.querySelector('link[href="/' + f + '"]')), one = () => { const f = L.shift(); if (!f) return; const l = document.createElement('link'); l.rel = 'modulepreload'; l.dataset.next = ''; l.href = '/' + f; l.onload = l.onerror = one; document.head.append(l); }; for (let i = 0; i < 6; i++) one();
 }
 /* photos of rooms that are no longer there */
 function sweep() { try { if (!localStorage.getItem('pithami.sweep')) return; localStorage.removeItem('pithami.sweep'); } catch { return; } import('./real-room.js').then(async m => { for (const id of await m.list()) if (!S.rooms.some(r => r.id === id)) await m.drop(id); }).catch(() => { }); }

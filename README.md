@@ -2,7 +2,7 @@
 
 Check whether a piece of furniture fits a room. Try an example immediately, enter real dimensions, and continue in the 2D planner. Available in Greek and English with offline use after the shell is cached. Photos stay on the device.
 
-- Live: https://pithami.pages.dev (Cloudflare Pages project `pithami`, direct upload; this repository is not connected to it, so a push does not change the live site)
+- Live: https://pithami.pages.dev (Cloudflare Pages project `pithami`). A push to `main` goes live by itself once every check in `.github/workflows/ci.yml` has passed; the job `deploy-production` uploads `site/` with the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. `functions/` is not uploaded while payments are off
 - **Rollback**. The release before version 10 is commit `08ae1d5b1bf47a87d696d300cbc07b537a7e113c`, version `pithami2-0c29d32b3f`. In Cloudflare Pages, select production deployment `f96ed163` and roll back. Revert the corresponding GitHub commit separately. Keep users' local storage intact: version 10 only adds fields to a saved room, and the older release ignores them.
 - `site/`: the whole app, no build step. Publish this folder as it is, with its own `_headers`
 - `test/`: the tests and the stamp tool
@@ -106,6 +106,7 @@ Every earlier version stays in Cloudflare Pages: open the deployment and choose 
 
 | Version | Deployment | Stamp |
 |---|---|---|
+| 10 before snapping and photo deletion were put right | `beba88c7` | `pithami2-3c297dd33d` |
 | 10 before the corners at the ceiling | `d8652663` | `pithami2-15933866ee` |
 | 10 before the new search for the floor | `a542dec6` | `pithami2-f951643bcc` |
 | 9 with the quick check, live before 10 | `f96ed163` | `pithami2-0c29d32b3f` |

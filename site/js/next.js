@@ -36,5 +36,28 @@ export const NEXT = [
   'js/words-aim.js',
   'js/words-scan.js',
   'js/cam.js',
-  'js/roomplan.js'
+  'js/roomplan.js',
+  'js/screens/compare.js',
+  'js/shop-card.js',
+  'js/print.js',
+  'js/products.js'
+];
+/* What the photo screen needs besides: fetched when somebody opens the scan page, one step before it. */
+export const LATE = [
+  'js/screens/snap.js',
+  'js/calibration.js',
+  'js/trace.js',
+  'js/snap.js',
+  'js/snap-geo.js',
+  'js/view.js',
+  'js/scan-geo.js',
+  'js/scan-photo.js',
+  'js/scan-room.js',
+  'js/scale.js',
+  'js/things.js',
+  'js/unknown.js',
+  'js/scan-walls.js',
+  'js/photo-cam.js',
+  'js/words-snap.js',
+  'js/corner-sure.js'
 ];

@@ -63,7 +63,7 @@ function take(text) {
 
 export default {
   mode: 'room', up: 'home',
-  draw(app, scr) { A = app; el = scr; picture(); draw(); if (!C) capabilities().then(c => { C = c; if (S.screen === 'capture') draw(); }); },
+  draw(app, scr) { A = app; el = scr; picture(); draw(); if (!C) capabilities().then(c => { C = c; if (S.screen === 'capture') { draw(); setTimeout(() => { if (S.screen === 'capture') A.photoSoon(); }, 300); } }); },
   leave() { cancelAnimationFrame(raf); clearNative(); unstage(); B = null; C = null; },
   facts: () => ({ glow: null, places: [], hot: new Set(), pass: null, quiet: true }),
   on: { grab() { }, pick() { }, open() { }, wall() { }, live() { }, drop() { }, slide() { }, place() { }, gap() { } }

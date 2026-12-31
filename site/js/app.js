@@ -7,7 +7,7 @@ import { reshape } from './fit.js';
 import home from './screens/home.js';
 import { units } from './start-kit.js';
 import { SITE } from './site.js';
-import { NEXT } from './next.js';
+import { NEXT, LATE } from './next.js';
 
 const boot = window.pithami, SC = { look: { draw: a => { a.head({ word: t('look') }); import('./screens/look.js').then(m => { SC.look = m.default; if (S.screen === 'look') { a.sc = SC.look; a.draw(); } }).catch(e => { a.go('answer', 'same'); a.lost(e); }); } }, home, quick: home }, LATER = { size: 'size', door: 'openings', window: 'openings', pick: 'pick', answer: 'answer', better: 'better', ready: 'ready', kinds: 'ready', way: 'way', shop: 'shop', trace: 'trace', materials: 'materials', snap: 'snap', aim: 'aim', scan: 'scan', got: 'got', ideas: 'ideas', plans: 'plans', capture: 'capture', compare: 'compare' }, BARE = new Set(['home', 'quick', 'snap', 'aim', 'scan', 'got', 'capture']), ORDER = ['home', 'size', 'door', 'window', 'pick', 'answer', 'better'], wide = matchMedia('(min-width: 560px) and (orientation: landscape), (min-width: 900px)'), darkQ = matchMedia('(prefers-color-scheme: dark)'), calmQ = matchMedia('(prefers-reduced-motion: reduce)');
 let bootSize = ['4.20', '3.40'], sizeAdopted = false, warmed = false, planReady = null, slow = 0;
@@ -67,6 +67,7 @@ export const A = {
   share(what) { import('./screens/menu.js').then(m => m.share(A, what)).catch(A.lost); },
   /* a room from a photo or from the phone in the hand: the common next step (screens/got.js) */
   got(draft) { import('./screens/got.js').then(m => { m.give(draft); A.go('got'); }).catch(A.lost); },
+  photoSoon() { quietly(LATE); }, // the photo screen is one step away
   /* a picture that was chosen, dropped on the window or pasted */
   photoIn(file) { if (!file || !/^image\//.test(file.type || 'image/')) return; A.file = file; A.go('snap', S.screen === 'snap' ? 'same' : 'push'); },
   lost(e) { console.warn(e); say(t('noOpen'), [t('tryAgain'), () => location.reload()], 9000); }
@@ -116,9 +117,10 @@ function start() {
   const idle = window.requestIdleCallback || (f => setTimeout(f, 300)); idle(() => { ahead(); setTimeout(keepFiles, 2500); setTimeout(sweep, 4000); if (matchMedia('(any-pointer: fine)').matches) import('./drop.js').then(m => m.start(A)).catch(() => { }); });
 }
 /* The files of the next screens come while the person looks at the first one, so that a tap answers at once. Not on a connection that saves data. */
-function ahead() {
-  const c = navigator.connection; if (c && (c.saveData || /2g/.test(c.effectiveType || '')) || navigator.serviceWorker && navigator.serviceWorker.controller) return;
-  const L = NEXT.filter(f => !document.querySelector('link[href="/' + f + '"]')), one = () => { const f = L.shift(); if (!f) return; const l = document.createElement('link'); l.rel = 'modulepreload'; l.dataset.next = ''; l.href = '/' + f; l.onload = l.onerror = one; document.head.append(l); }; for (let i = 0; i < 6; i++) one();
+function ahead() { if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) quietly(NEXT); }
+function quietly(files) {
+  const c = navigator.connection; if (c && (c.saveData || /2g/.test(c.effectiveType || ''))) return;
+  const L = files.filter(f => !document.querySelector('link[href="/' + f + '"]')), one = () => { const f = L.shift(); if (!f) return; const l = document.createElement('link'); l.rel = 'modulepreload'; l.dataset.next = ''; l.href = '/' + f; l.onload = l.onerror = one; document.head.append(l); }; for (let i = 0; i < 6; i++) one();
 }
 /* photos of rooms that are no longer there */
 function sweep() { try { if (!localStorage.getItem('pithami.sweep')) return; localStorage.removeItem('pithami.sweep'); } catch { return; } import('./real-room.js').then(async m => { for (const id of await m.list()) if (!S.rooms.some(r => r.id === id)) await m.drop(id); }).catch(() => { }); }

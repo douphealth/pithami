@@ -138,13 +138,13 @@ async function main() {
       await aimAndTap([0, 340, 0]);
 
       // Verify heavy 3.0° shake is STILL rejected cleanly
-      await p.evaluate(() => { F.shake = 3.0; });
+      await p.evaluate(() => { F.judder = 2.1; }); // 3 degrees about the middle. F.shake = 3 passed by chance about once in fifteen runs
       await p.waitForTimeout(480);
       await p.locator('.am button', { hasText: 'Εδώ' }).first().tap();
       await p.waitForTimeout(120);
       const oopsShake = await p.evaluate(() => document.querySelector('.am-no')?.textContent || '');
       assert.match(oopsShake, /Κουνήθηκε/, 'genuine 3.0° shake still rejected cleanly: ' + oopsShake);
-      await p.evaluate(() => { F.shake = 0.8; });
+      await p.evaluate(() => { F.judder = 0; F.shake = 0.8; });
 
       // Close back on corner 0 (despite the 26° magnetic compass jump!)
       await p.evaluate(() => F.look([0, 0, 0], 240));

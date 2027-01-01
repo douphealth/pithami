@@ -278,7 +278,7 @@ function rules(letterOn) { let l = document.getElementById('pcss'); if (letterOn
 
 function triggerDownload(blob, downloadName) {
   const url = URL.createObjectURL(blob);
-  const a = h('a', { href: url, download: downloadName, style: 'display:none' });
+  const a = h('a', { href: url, download: downloadName, hidden: true });
   document.body.append(a);
   a.click();
   a.remove();

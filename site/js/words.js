@@ -157,14 +157,26 @@ const W = {
   // for the screen reader
   r_plan: ['Σχέδιο του δωματίου, {w} επί {d}. {n}', 'Plan of the room, {w} by {d}. {n}'], r_planUnknown: ['Δεν βρέθηκαν τοίχοι — άγνωστες διαστάσεις δωματίου. Σκανάρισε ξανά ή βάλε διαστάσεις με το χέρι.', 'No walls detected — room dimensions unknown. Scan again or enter dimensions manually.'], r_keys: ['Τα βέλη μετακινούν το έπιπλο κατά 1 εκ., με Shift κατά 10. R το γυρίζει, Delete το βγάζει.', 'Arrow keys move the piece by 1 cm, with Shift by 10. R turns it, Delete removes it.'], r_minus: ['{what}: 1 εκ. λιγότερο', '{what}: 1 cm less'], r_plus: ['{what}: 1 εκ. περισσότερο', '{what}: 1 cm more'], r_whole: ['Δες όλο το δωμάτιο', 'See the whole room'], r_at: ['{name}, {n} εκ. από τον τοίχο', '{name}, {n} cm from the wall']
 };
+/* the sentences that name a length of their own, for whoever measures in inches */
+const INCH = {
+  cm: ['ίντσες', 'in'], r_minus: ['{what}: 1 ίντσα λιγότερο', '{what}: 1 inch less'], r_plus: ['{what}: 1 ίντσα περισσότερο', '{what}: 1 inch more'],
+  boxHint: ['Βάλε τις εξωτερικές διαστάσεις κάθε κιβωτίου σε ίντσες από τον προμηθευτή. Ο έλεγχος δωματίου αφορά το συναρμολογημένο έπιπλο.', 'Use the supplier’s outside dimensions in inches for each carton. Room fit uses the assembled piece.'], boxError: ['Συμπλήρωσε όλες τις διαστάσεις με θετικούς αριθμούς έως 787 ίντσες.', 'Enter every dimension from 0.4 to 787 inches.'], cmp_bad: ['Συμπλήρωσε όνομα και τρεις διαστάσεις σε ίντσες.', 'Enter a name and three sizes in inches.'],
+  pc_doorHow: ['Οι ανοιγόμενες θέλουν 30″ μπροστά, οι συρόμενες 24″.', 'Hinged doors need 30″ in front, sliding ones 24″.'], b_noneMore: ['Δοκίμασα τα έπιπλά σου και αλλιώς. Καμία άλλη θέση δεν δίνει 4″ περισσότερα στο πιο στενό σημείο.', 'I tried your pieces in other places. None gives 4″ more at the tightest point.'],
+  wa_h_packHow: ['Μένει ½″ γύρω αντί για {n} εκ.', '½″ stays free all round instead of {n} cm.'], wa_h_leafHow: ['Βγαλμένο από τους μεντεσέδες, κερδίζεις περίπου 1½″.', 'Lifted off its hinges, that wins about 1½″.'], wa_limit2: ['Το έπιπλο λογαριάζεται σαν κουτί. Ένας μαλακός καναπές υποχωρεί περίπου 1″, κι όποιος έχει κεκλιμένη πλάτη περνά πιο εύκολα.', 'The piece is counted as a box. A soft sofa gives way about 1″, one with a sloping back passes more easily.'], wa_airHint: ['Τόσο μένει ελεύθερο σε κάθε πλευρά.', 'This much stays free on every side.'], wa_p_north: ['Οι αριθμοί στους τοίχους είναι πόδια και ίντσες, από γωνία σε γωνία.', 'The numbers on the walls are feet and inches, from corner to corner.']
+}, MARGIN = /^(su_plusminus|su_boxOff|marginError|cmp_box)$/, MORE = /^(tooTall|wa_stuck|wa_need\w*|l_lack[WD]?|w_overlap|w_overlapWall|w_outside|least)$/, LESS = /^(largest|most|l_pass|l_passOnly|closeTop|wa_left|wa_least|wa_lots|w_pass|w_passTo|w_front|w_frontSit|w_bed|k_pass\w*)$/;
+/* what stands before one of these is not a length in centimetres */
+const OTHER = /\{(\w+)\}(?=%| ?(?:m²|τ\.μ\.|mm\b|χιλ|m\b|μ\.|fullness|σούρα|widths|φάρδη))/g;
 export function t(key, v) {
   if (key === 'm' && unit() === 'ft') return ''; // the marks ′ and ″ already say it
-  const e = W[key]; let s = e ? e[L === 'el' ? 0 : 1] : key;
-  const feet = v && unit() === 'ft' && /\} (cm\b|εκ\.)/.test(s);
-  if (v) s = s.replace(/\{(\w+)\}/g, (m, k) => v[k] === undefined ? '' : feet && /^\d+(\.\d+)?$/.test(v[k]) ? inches(+v[k], k === 'need' || key === 'least' ? Math.ceil : k === 'have' || /^(largest|most|l_pass)$/.test(key) ? Math.floor : Math.round) : v[k]);
+  const ft = unit() === 'ft', e = ft && INCH[key] || W[key]; let s = e ? e[L === 'el' ? 0 : 1] : key;
+  if (ft && MARGIN.test(key)) s = s.replace(/\((?:cm|εκ\.)\)/, '(' + t('cm') + ')');
+  const feet = v && ft && /\} (cm\b|εκ\.)/.test(s), other = feet ? new Set([...s.matchAll(OTHER)].map(m => m[1])) : null;
+  if (v) s = s.replace(/\{(\w+)\}/g, (m, k) => v[k] === undefined ? '' : feet && !other.has(k) && /^\d+(\.\d+)?$/.test(v[k]) ? short(+v[k], k === 'have' || k === 'm' || LESS.test(key) ? Math.floor : k === 'need' || MORE.test(key) ? Math.ceil : Math.round) : v[k]);
   if (feet) s = s.replace(/″ εκ\.$/, '″.').replace(/″ (cm\b|εκ\.)/g, '″');
   return s;
 }
+/* nothing that is there is called 0″ */
+const short = (cm, way) => { const s = inches(cm, way); return s === '0″' && cm > 0 ? '<1″' : s; };
 export const has = key => !!W[key];
 /* other parts of the app add their own words: {key: [Greek, English]} or {key: {el, en}} */
 export function addWords(o) { for (const k in o) if (!W[k]) W[k] = Array.isArray(o[k]) ? o[k] : [o[k].el, o[k].en]; }
@@ -197,19 +209,23 @@ export function thing(kind, form = '') {
 
 /* numbers */
 const dec = s => L === 'el' ? s.replace('.', ',') : s;
-import { unit, feet, inches, readFeet } from './units.js';
+import { unit, feet, inches, inchNo, readFeet } from './units.js';
 export const metres = cm => unit() === 'ft' ? feet(cm) : dec((Math.round(cm) / 100).toFixed(2));
 export const metresUnit = cm => metres(cm) + ' ' + t('m');
 /* a height, the way the person measures: whole centimetres, or feet and inches */
 export const tallText = cm => unit() === 'ft' ? feet(cm) : Math.round(cm) + ' ' + t('cm');
 export const one = v => dec(v.toFixed(1));
 export const cmText = cm => unit() === 'ft' ? inches(cm) : Math.round(cm) + ' ' + t('cm');
-export const sizeText = it => Math.round(it.w) + ' × ' + Math.round(it.d);
+/* a number whose unit stands beside it, t('cm'): whole centimetres (bare) or with their millimetres (exact), inches for who measures in inches */
+export const bare = (cm, way) => unit() === 'ft' ? dec(String(inchNo(cm, way))) : String((way || Math.round)(cm));
+export const exact = cm => dec(String(unit() === 'ft' ? inchNo(cm) : Math.round(cm * 10) / 10));
+export const sizeText = it => bare(it.w) + ' × ' + bare(it.d);
 
 /* What a person means by "4,20", "4.2", "420", "4", "4 20", "4m20", "4,20 μ.", "228 εκ".
    room = true: a wall, so a bare 4 or 13 is metres. Returns centimetres or NaN. */
 export function readSize(text, room) {
   const ft = readFeet(text, room); if (ft !== null) return ft;
+  if (!room && unit() === 'ft' && /^\s*\d*[.,]?\d+\s*$/.test(text)) return parseFloat(String(text).replace(',', '.')) * 2.54; // a piece or a door: inches
   let s = String(text || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[’'′]/g, '.'); if (!s) return NaN;
   const unitCm = /(εκ|cm|ek)/.test(s), unitM = !unitCm && /(μ|m)/.test(s);
   s = s.replace(/(εκ|cm|ek)\.?/g, ' ').replace(/([μm])\.?/g, ' ').trim().replace(/,/g, '.');

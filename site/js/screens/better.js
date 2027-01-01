@@ -2,6 +2,7 @@
    "Before" is only shown as theirs if they said that the pieces really stand there. */
 import { S, mark, meta } from '../store.js';
 import { t } from '../words.js';
+import { unit, inches } from '../units.js';
 import { turn } from '../geom.js';
 import { layouts, check } from '../engine.js';
 import { h, add, btn } from '../dom.js';
@@ -14,7 +15,7 @@ const roomKey = () => JSON.stringify([S.room.poly, S.room.openings, S.room.items
 export function between(room, plan, k) {
   const n = plan.moves.length || 1, items = room.items.map(i => ({ ...i })); plan.moves.forEach((m, j) => { const it = items.find(i => i.id === m.id), q = Math.max(0, Math.min(1, k * n - j)), e = q * q * (3 - 2 * q), a = m.from, b = m.to; if (!it) return; it.x = a.x + (b.x - a.x) * e; it.y = a.y + (b.y - a.y) * e; it.r = turn(a.r + (((b.r - a.r) % 360 + 540) % 360 - 180) * e); }); return { ...room, items };
 }
-const plate = (s, n) => { const k = n + ' ' + t('cm'), i = s.indexOf(k); return i < 0 ? s : [s.slice(0, i), h('span', { cls: 'plate' }, k), s.slice(i + k.length)]; };
+const plate = (s, n) => { const k = unit() === 'ft' ? inches(n, Math.floor) : n + ' ' + t('cm'), i = s.indexOf(k); return i < 0 ? s : [s.slice(0, i), h('span', { cls: 'plate' }, k), s.slice(i + k.length)]; };
 const words = (g, less) => { if (!g) return t('nothing'); const w = ({ pass: 'k_pass', warnings: 'k_warnings', light: 'k_light', seats: 'k_seats', free: 'k_free' })[g.key] || 'k_pass', k = less ? { k_pass: 'k_passLess', k_light: 'k_lightLess', k_seats: 'k_seatsLess', k_free: 'k_freeLess' }[w] || w : w, r = v => typeof v === 'number' ? Math.floor(v + 0.05) : v; return plate(t(!real() && g.key === 'pass' && !less ? 'k_passAlone' : k, { from: r(g.from), to: r(g.to) }), r(g.to)); };
 function show(A, k, glide) { at = k; const p = L[now]; A.plan.o.calm = !glide || A.calm; A.plan.set({ room: between(S.room, p, k), sel: null, glow: null, places: [], hot: new Set(), pass: null, quiet: k < 0.995 }); A.plan.o.calm = A.calm; const w = walks[now]; if (k >= 0.995 && w && A.plan.shownWalk !== w) { A.plan.shownWalk = w; A.plan.walk(w.walk); } else if (k < 0.995) A.plan.shownWalk = null; }
 function play(A) { cancelAnimationFrame(raf); if (A.calm) { show(A, 1); slider(1); return; } const t0 = performance.now() + 350, D = 700 + 650 * L[now].moves.length, f = n => { if (S.screen !== 'better' || !L) return; const k = Math.max(0, Math.min(1, (n - t0) / D)); show(A, k); slider(k); if (k < 1) raf = requestAnimationFrame(f); }; raf = requestAnimationFrame(f); }

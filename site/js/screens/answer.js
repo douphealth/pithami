@@ -2,7 +2,7 @@ import { headroom } from '../clearance.js';
 import { sizeStatus, ceilingText, roomLabel } from '../status.js';
 /* Screen 4: the answer in one word, as large as the screen allows, and what to do about it. */
 import { S, mark, unmark, meta } from '../store.js';
-import { tallText, t, thing, one } from '../words.js';
+import { tallText, t, thing, one, bare } from '../words.js';
 import { unit, squareFeet } from '../units.js';
 import { KINDS, role, flat, seatsOf } from '../catalog.js';
 import { bounds, overlap, area, turn } from '../geom.js';
@@ -134,7 +134,7 @@ function doorLine(it, F) {
 export function details(A) { // everything about one piece, in a sheet
   const it = chosen(); if (!it) return; const F = facts.fit && facts.fit.id === it.id && facts.fit.f, D = F && F.door, K = KINDS[it.kind], again = () => { shut(true); A.draw(); details(A); }, sizes = K.sizes || [];
   const L = [h('div', { cls: 'pair' }, ['w', 'd', 'h'].map(k => sizeBox(A, it, k).el)),
-    it.guess ? btn(t('verifiedDims'), () => { edit(A, q => { delete q.guess; q.sure = Object.fromEntries(['w', 'd', 'h'].map(k => [k, stamp(q[k], 'tape', { ok: true })])); }); again(); }, 'soft') : null, sizes.length ? h('div', { cls: 'row', id: 'usual' }, sizes.map(([w, d]) => btn(w + ' × ' + d, () => { edit(A, q => { grow(q, 'w', w); grow(q, 'd', d); q.guess = true; delete q.sure; }); again(); }, 'soft' + (Math.round(it.w) === w && Math.round(it.d) === d ? ' on' : '')))) : null,
+    it.guess ? btn(t('verifiedDims'), () => { edit(A, q => { delete q.guess; q.sure = Object.fromEntries(['w', 'd', 'h'].map(k => [k, stamp(q[k], 'tape', { ok: true })])); }); again(); }, 'soft') : null, sizes.length ? h('div', { cls: 'row', id: 'usual' }, sizes.map(([w, d]) => btn(bare(w) + ' × ' + bare(d), () => { edit(A, q => { grow(q, 'w', w); grow(q, 'd', d); q.guess = true; delete q.sure; }); again(); }, 'soft' + (Math.round(it.w) === w && Math.round(it.d) === d ? ' on' : '')))) : null,
     role(it) === 'table' ? tapeBoxSeats(A, it) : null, D && D.have ? h('p', { cls: 'hint' }, doorLine(it, F).text) : null, F && F.largest && F.largest.w && F.state !== 'no' ? h('p', { cls: 'hint' }, t('largest', { cm: Math.floor(F.largest.w) })) : null];
   const M = [[it.lock ? t('unlock') : t('lock'), it.lock ? 'unlock' : 'lock', () => { lockIt(A); again(); }], [t('turn')+' 90°', 'turn', () => { shut(); turnIt(A); }], [t('turn')+' 45°', 'turn', () => { shut(); turnIt(A,45); }], flat(it) ? null : [t('wa_way'), 'come', () => { shut(true); A.go('way'); }], K.hand ? [t('flipSide'), 'move', () => { edit(A, q => { q.flip = !q.flip; }); again(); }] : null, K.open || K.up || it.kind === 'wardrobe' || K.role === 'tv' ? [t(K.role === 'tv' ? 'pc_inch' : K.open ? 'pc_open' : K.up ? 'pc_up' : 'pc_doors'), 'ruler', () => { shut(); import('./shelves.js').then(m => m.more(A, it.id)).catch(A.lost); }] : null, [t('another'), 'copy', () => { shut(); import('./pick.js').then(m => m.add(A, it.kind, null, it)); }], A.canAr ? [t('seeReal'), 'phone', () => import('./extras.js').then(m => m.openReal(A)).catch(A.lost)] : null, [t('takeOut'), 'bin', () => { shut(); takeOut(A); }]].filter(Boolean);
   sheet(thing(it.kind), [L, h('div', { cls: 'menu two' }, M.map(([w, i, f]) => btn(w, f, '', i)))]);

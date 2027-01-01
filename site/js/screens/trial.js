@@ -3,6 +3,7 @@ import { t, lang, thing } from '../words.js';
 import { S, touched, openRoom, meta } from '../store.js';
 import { pack } from '../share-code.js';
 import { choices, limits, units, understand, readDims, preset, measure, place, adoptPose, asRoom } from '../quick-fit.js';
+import { inchNo, unit } from '../units.js';
 import { paintTrial } from '../quick-drawing.js';
 import { roads, shot, kept, units as applyPlannerUnit } from '../start-kit.js';
 
@@ -10,7 +11,7 @@ const tr = (en, el) => lang() === 'el' ? el : en;
 const room = () => tr('Room', 'Δωμάτιο');
 const edit = () => tr('Measurements', 'Διαστάσεις');
 const title = () => tr('Will it fit?', 'Χωράει;');
-const unitName = u => u === 'cm' ? t('cm') : u === 'm' ? tr('m','μ.') : tr('in','ίντσες');
+const unitName = u => u === 'cm' ? tr('cm','εκ.') : u === 'm' ? tr('m','μ.') : tr('in','ίντσες');
 const num = (n, digits) => {
   const value = String(+n.toFixed(digits));
   return lang() === 'el' ? value.replace('.', ',') : value;
@@ -28,11 +29,24 @@ function recall() {
 const remember = () => { if (!trial.entered) return; try { localStorage.setItem(KEY, JSON.stringify({ u, p: trial })); } catch { } };
 const old = recall();
 let trial = old ? old.p : preset(), u = old ? old.u : 'cm', dispose;
+/* until the person has typed a size, the example speaks the unit of this phone; in inches its sizes are round ones too */
+const half = v => Math.round(Math.round(v / 1.27) * 12.7) / 10;
+function sample(kind, room) {
+  const p = preset(kind, room); if (u !== 'in') return p;
+  if (!p.entered) { p.W = half(p.W); p.D = half(p.D); }
+  return { ...p, w: half(p.w), d: half(p.d), x: p.W / 2, y: p.D / 2 };
+}
+function speak() {
+  const want = unit() === 'ft' ? 'in' : 'cm'; if (trial.entered || u === want) return;
+  u = want; steps.length = 0; trial = sample(trial.kind);
+}
 const steps=[];
-const dimensions = v => num(v / units[u], u === 'cm' ? 1 : 3);
+const shown = (v, u) => u === 'in' ? num(inchNo(v), 2) : num(v / units[u], u === 'cm' ? 1 : 3);
+const dimensions = v => shown(v, u);
 const size = (n, gap = false) => {
   const v = n / units[u];
-  if (!gap || u !== 'in') return dimensions(n) + ' ' + unitName(u);
+  if (u !== 'in') return dimensions(n) + ' ' + unitName(u);
+  if (!gap) return dimensions(n) + '″';
   return (v > 0 && v < .1 ? '<0.1' : num(Math.floor(v*10+1e-8)/10,1)) + '″';
 };
 const dims = (w,d,h) => [w,d,h].filter(v => v != null).map(dimensions).join(' × ') + ' ' + unitName(u);
@@ -78,7 +92,7 @@ function measurements(onApply, first) {
   let unit = u;
   const fields = {}, errors = h('p',{cls:'q-error',role:'alert',id:'q-error'});
   const factor = () => units[unit];
-  const format = n => n == null ? '' : num(n / factor(), unit === 'cm' ? 1 : 3);
+  const format = n => n == null ? '' : shown(n, unit);
   const keys = ['W','D','H','w','d','h'];
   const col = key => t(({w:'width',d:'depth',h:'height'})[key.toLowerCase()]);
   const name = key => (key === key.toUpperCase() ? room() : thing(trial.kind)) + ' · ' + col(key);
@@ -186,7 +200,7 @@ export function endTrial() {
 }
 
 export function startTrial(A, el) {
-  endTrial();
+  endTrial(); speak();
   $('#app').classList.add('fit-start');
   A.head({ word:title(), sub:tr('Pick a piece and drag it into place.', 'Διάλεξε έπιπλο και σύρε το στη θέση του.') });
   const toolsButton=btn(tr('Tools','Εργαλεία'),()=>tools(A),'text','more');
@@ -199,13 +213,14 @@ export function startTrial(A, el) {
   turn.id='q-rotate';
   const center=btn(tr('Center','Κέντρο'),()=>{keep(trial);trial=adoptPose(trial);render();},'soft','whole');
   const actions=h('div',{cls:'q-actions'},undo,turn,center);
+  const help=h('span',{cls:'vh',id:'q-help'});
   const stage=h('div',{id:'trial'},badge,cv,actions,
-    h('span',{cls:'vh',id:'q-help'},tr('Arrow keys move 1 cm. Shift moves 5 cm. R rotates.','Μετακίνηση με βέλη ανά 1 εκ., με Shift ανά 5 εκ. Στροφή με R.')));
+    help);
   $('#stage').append(stage);
   const presets=h('div',{cls:'q-presets',role:'group','aria-label':tr('Furniture','Έπιπλα')},
     choices.map(kind => h('button',{type:'button',id:'b-piece-'+kind,'data-piece':kind,on:{click:()=>{
       if(trial.kind===kind) return;
-      keep(trial); trial=adoptPose(preset(kind,trial)); render();
+      keep(trial); trial=adoptPose(sample(kind,trial)); render();
     }}},glyph(kind),h('span',null,thing(kind)))));
   const change=first=>{A.warm();const before=trial;measurements(()=>{keep(before);render();},first);};
   const row=key=>h('button',{type:'button',id:key==='W'?'b-size-room':'b-size-piece',on:{click:()=>change(key)}},h('span'),h('b'),icon('back'));
@@ -222,6 +237,8 @@ export function startTrial(A, el) {
   const draw=()=>{ frame=0; v=paintTrial(cv,trial,size,A.dark); };
   function render() {
     const p=trial, m=measure(p);
+    help.textContent=u==='in' ? tr('Arrow keys move 1 inch. Shift moves 5 inches. R rotates.','Μετακίνηση με βέλη ανά 1 ίντσα, με Shift ανά 5. Στροφή με R.') :
+      tr('Arrow keys move 1 cm. Shift moves 5 cm. R rotates.','Μετακίνηση με βέλη ανά 1 εκ., με Shift ανά 5 εκ. Στροφή με R.');
     for(const b of presets.children) b.setAttribute('aria-pressed',String(b.dataset.piece===p.kind));
     badge.textContent=!p.entered ? tr('Example room','Παράδειγμα δωματίου') :
       p.custom ? tr('Your dimensions','Οι διαστάσεις σου') : tr('Sample furniture','Ενδεικτικό έπιπλο');
@@ -250,7 +267,7 @@ export function startTrial(A, el) {
     const dir=({ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]})[e.key];
     if(!dir) return;
     e.preventDefault(); if(!e.repeat) keep(trial);
-    const step=e.shiftKey?5:1;
+    const step=(e.shiftKey?5:1)*(u==='in'?2.54:1);
     trial=place(trial,trial.x+step*dir[0],trial.y+step*dir[1],false);render();
   });
   const at=e=>{const b=cv.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top];};

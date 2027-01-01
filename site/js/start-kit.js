@@ -49,8 +49,10 @@ export function roads(A, skip = []) {
 let B = null;
 export function stage(cls, draw) {
   if (!B) { const cv = h('canvas', { 'aria-hidden': 'true' }), over = h('div', { cls: 'st-over' }); B = { el: h('div', { id: 'st-stage' }, cv, over), cv, over, c: cv.getContext('2d'), W: 0, H: 0, dpr: 1, draw: null }; if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (B.el.isConnected && size() && B.draw) B.draw(); }).observe($('#stage')); }
-  if (!B.el.isConnected) $('#over').before(B.el); plain(); B.el.className = cls; B.over.replaceChildren(); B.draw = draw; size(true); return B;
+  if (!B.el.isConnected) $('#over').before(B.el); plain(); B.el.className = cls; B.over.style.height = ''; B.over.replaceChildren(); B.draw = draw; size(true); requestAnimationFrame(refit); return B;
 }
+/* the buttons that a screen adds after its drawing take room from the drawing: measured once more before anybody sees it */
+const refit = () => { if (B.el.isConnected && B.draw && size()) B.draw(); };
 /* a screen may name its drawing as one picture (compare.js); the next one that borrows the stage has real buttons on it */
 const plain = () => { B.el.removeAttribute('role'); B.el.removeAttribute('aria-label'); };
 export function unstage() { if (B) { B.el.remove(); plain(); B.over.replaceChildren(); B.draw = null; } }

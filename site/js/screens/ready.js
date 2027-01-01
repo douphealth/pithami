@@ -65,12 +65,14 @@ function resize(A, w, d, sized) { const r = setSize(base || D.room, w, d); D.roo
 /* what no longer fits while the size changes is not shown; starter.js puts it somewhere else in a moment */
 const tidy = r => ({ ...r, items: r.items.filter(i => !blocked(r, i).length) });
 
+/* what the person may have changed since: not only the furniture */
+const face = r => JSON.stringify([r.items, r.openings, r.fixed, r.poly, r.h, r.name || '', r.guess, r.floor, r.style]);
 /* into the person's rooms */
 function take(A) {
-  const items = D.room.items.map(i => ({ ...i, id: newId('i'), guess: true })), there = S.rooms.find(r => r.id === D.own), same = D.made && S.rooms.find(r => r.id === D.made.id && JSON.stringify(r.items) === D.made.was); let r;
+  const items = D.room.items.map(i => ({ ...i, id: newId('i'), guess: true })), there = S.rooms.find(r => r.id === D.own), same = D.made && S.rooms.find(r => r.id === D.made.id && face(r) === D.made.was); let r;
   if (there) { if (S.room !== there) { S.room = there; S.back = []; S.fwd = []; } mark(); r = { ...there, poly: D.room.poly, openings: D.room.openings, items: there.items.concat(items) }; }
   else { if (same) S.room = same; else if (touched(S.room)) newRoom(); S.back = []; S.fwd = []; const T = D.room.type; r = { ...D.room, id: S.room.id, name: T === 'kids' || T === 'studio' ? typeName(T) : '', items, guess: { size: !D.sized, door: true, window: true } }; }
-  S.sel = null; put(r); const m = meta(); m.auto = items.map(i => i.id); delete m.real; D.made = { id: r.id, was: JSON.stringify(S.room.items) }; delete kept().ready; facts.fit = facts.check = facts.gap = null; A.walkNow = true; if (!items.length) { A.go('door'); return; } A.go('answer'); say(t('st_taken'), null, 4200);
+  S.sel = null; put(r); const m = meta(); m.auto = items.map(i => i.id); delete m.real; D.made = { id: r.id, was: face(S.room) }; delete kept().ready; facts.fit = facts.check = facts.gap = null; A.walkNow = true; if (!items.length) { A.go('door'); return; } A.go('answer'); say(t('st_taken'), null, 4200);
 }
 
 export const warm = () => warmUp();

@@ -178,7 +178,7 @@ export default {
     drop(A, hit) { A.liveWord = null; if (hit.k === 'item') hand(hit.id); unmark(); A.changed(); A.draw(); think(A, { still: true }); }, pick(A, id) { facts.gap = null; const was = S.sel; if (id === was && !A.openId) { A.plan.ask(); return; } A.openId = null; S.sel = id; A.changed(true); A.draw(); think(A, { still: true }); },
     slide(A, r) { A.use(r); A.changed(true); const n = performance.now(); if (n - slid > 90) { slid = n; A.draw(); } }, // a door or a window along its wall: the numbers below follow
     open(A, id) { A.openId = id; S.sel = null; A.draw(); }, place(A, i) { moveTo(A, facts.places()[i]); }, gap(A, side) { facts.gap = side; A.draw(); const i = document.getElementById('p-gap'); if (i) i.focus(); }, wall(A, i) { A.go('size'); if (S.room.poly.length !== 4) A.sc.on.wall(A, i); },
-    locked(A) { say(t('locked'), [t('unlock'), () => { const id = A.plan.press; if (id) S.sel = id; lockIt(A); }]); }
+    locked(A, id) { say(t('locked'), [t('unlock'), () => { if (!S.room.items.some(i => i.id === id && i.lock)) return; S.sel = id; lockIt(A); }]); }
   },
   key(A, e) {
     const it = chosen(), D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (e.key === 'Tab' || !it && !D) return; if (!it) { S.sel = S.room.items[0] && S.room.items[0].id; A.draw(); return; }

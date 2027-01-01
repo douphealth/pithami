@@ -31,6 +31,12 @@ async function main() {
       const c2 = await context(), p2 = await c2.newPage(); await p2.addInitScript(() => { window.sum = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) sum += e.value; }).observe({ type: 'layout-shift', buffered: true }); }); await p2.goto('http://127.0.0.1:' + slow.address().port + '/en/'); await ready(p2); await wait(500); const halves = await p2.evaluate(() => sum); await c2.close(); slow.close(); assert(halves < 0.02, 'a page in two halves moves by ' + halves.toFixed(3));
       return 'the first picture is the page itself, nothing moves, an early tap counts';
     },
+    /* one file that gets lost on a weak line: the app starts all the same, and what was tapped counts */
+    async start() {
+      for (const file of ['app.js', 'dom.js', 'words.js']) { const c = await context(), p = await c.newPage(); let n = 0; await p.route('**/js/' + file, async r => { if (n++) { await r.continue(); return; } await wait(400); await r.fulfill({ status: 503, body: 'lost' }); }); const go = p.goto(main.root + '/en/'); await p.locator('#b-fit').waitFor(); await p.evaluate(() => document.querySelector('#b-fit').click()); await go; await ready(p); await p.locator('#q-W').waitFor(); assert(await p.locator('#trouble').isHidden(), file); await c.close(); }
+      { const c = await context(), p = await c.newPage(); let n = 0; await p.route('**/js/app.js', r => { n++; return r.fulfill({ status: 503, body: 'lost' }); }); await p.goto(main.root + '/en/'); await p.locator('#trouble button').waitFor(); await wait(1500); assert(n <= 4, 'it does not go round and round: ' + n); await c.close(); }
+      return 'a file that got lost once does not stop the start; lost for good, the page says so';
+    },
     /* rooms that got lost, came twice or could not be reached */
     async rooms() {
       const sofa = (o = {}) => ({ id: 'i1', kind: 'sofa', x: 250, y: 200, r: 0, w: 200, d: 90, h: 80, ...o }), S = (p, f, a) => p.evaluate(f, a), many = (p, n) => S(p, n => import('/js/store.js').then(m => { for (const r of m.S.rooms) m.S.gone.push(r.id); m.S.rooms = Array.from({ length: n }, (_, i) => ({ id: 'm' + i, name: 'Room ' + (i + 1), v: 2, type: 'living', poly: [[0, 0], [400 + 20 * i, 0], [400 + 20 * i, 350], [0, 350]], h: 260, openings: [], guess: {}, floor: 'oak', style: 'shutter', items: i < 2 ? [{ id: 'i' + i, kind: 'sofa', x: 200, y: 200, r: 0, w: 180, d: 90, h: 80 }] : [], fixed: [] })); m.S.room = m.S.rooms[0]; m.save(); pithami.app.go('home'); }), n);

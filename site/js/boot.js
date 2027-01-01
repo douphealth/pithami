@@ -15,8 +15,15 @@
 
   var shown = false;
   function ours(s) { return !s || String(s).indexOf(location.origin) >= 0 || String(s).charAt(0) === '/'; }
-  window.addEventListener('error', function (e) { var t = e.target; if (t && t.tagName === 'SCRIPT') { if (ours(t.src)) trouble('load ' + t.src); return; } if (t && t !== window) return; if (/ResizeObserver/.test(e.message || '')) return; if (e.filename && !ours(e.filename)) return; if (!e.filename && !e.error) return; trouble(e.message); }, true);
+  window.addEventListener('error', function (e) { var t = e.target; if (t && t.tagName === 'SCRIPT') { if (ours(t.src)) lost('load ' + t.src); return; } if (t && t !== window) return; if (/ResizeObserver/.test(e.message || '')) return; if (e.filename && !ours(e.filename)) return; if (!e.filename && !e.error) return; trouble(e.message); }, true);
   window.addEventListener('unhandledrejection', function (e) { var r = e.reason; if (r && r.name === 'AbortError') return; if (r && r.stack && !ours(r.stack.split('\n').pop()) && String(r.stack).indexOf(location.origin) < 0) return; trouble(r && r.message || r); });
+  /* One file that got lost on a weak line stops the whole start, and the browser does not ask for it again. So the page opens itself once more,
+     as soon as the line answers, and keeps what was tapped. The second time within a minute it says so instead. */
+  var NOTE = 'pithami.retry', before = null; try { before = JSON.parse(sessionStorage.getItem(NOTE)); if (before && Date.now() - before.t < 60000) { B.early = before.early || []; sessionStorage.setItem(NOTE, JSON.stringify({ t: before.t })); } else before = null; } catch (e) { before = null; }
+  function lost(why) {
+    if (B.ready || before || !window.fetch || navigator.onLine === false) return trouble(why); before = {}; var n = 0;
+    (function ask() { fetch(location.pathname, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw r.status; sessionStorage.setItem(NOTE, JSON.stringify({ t: Date.now(), early: B.early })); location.reload(); })['catch'](function () { if (++n > 2) trouble(why); else setTimeout(ask, 800 * n); }); })();
+  }
   if (!('noModule' in d.createElement('script'))) setTimeout(function () { trouble('old browser'); }, 50);
   setTimeout(function () { if (!B.ready) trouble('slow'); }, 20000);
 

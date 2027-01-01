@@ -1,4 +1,5 @@
-/* Metres, or feet and inches. Only how the size of a room is written and read changes; inside everything stays centimetres. */
+/* Metres, or feet and inches. Only how a length is written and read changes; inside everything stays centimetres.
+   A room is told in feet and inches, a piece of furniture and a door in inches alone, the way shops and tapes there tell it. */
 let U = 'm';
 export const unit = () => U;
 export const setUnit = u => { U = u === 'ft' ? 'ft' : 'm'; };
@@ -8,6 +9,9 @@ export const guessUnit = nav => /-(US|LR|MM)\b/i.test(nav || '') ? 'ft' : 'm';
 export const feet = cm => { const n = Math.round(cm / 2.54); return Math.floor(n / 12) + '′ ' + n % 12 + '″'; };
 /* 136 becomes 4′ 5″ and 20 becomes 8″. The free way is rounded down and what is missing is rounded up, so that no number promises more than there is */
 export const inches = (cm, way = Math.round) => { const n = Math.max(0, way(cm / 2.54 + (way === Math.floor ? 1e-6 : way === Math.ceil ? -1e-6 : 0))); return n < 12 ? n + '″' : Math.floor(n / 12) + '′ ' + n % 12 + '″'; };
+/* 91.4 becomes 36, 92.7 becomes 36.5 and 95 becomes 37.4: a whole inch or a quarter that was typed comes back as it was, although millimetres are kept.
+   Math.floor for what may be at most so large */
+export const inchNo = (cm, way) => { const v = cm / 2.54, q = Math.round(v * 4) / 4; return Math.abs(v - q) < 0.021 ? q : (way || Math.round)(v * 10) / 10; };
 /* cm² as square feet */
 /* the short number on a tape: 156, or 5′ 1″ */
 export const mark = (cm, way) => U === 'ft' ? inches(cm, way) : String((way || Math.round)(cm));

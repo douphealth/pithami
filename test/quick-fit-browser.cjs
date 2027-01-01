@@ -65,8 +65,12 @@ async function run(){
       console.log('PASS',width+'x'+height,'first trial ready at',ms+'ms on loopback, both languages, rotate, drag and undo');
       if (width===320||width===844) { await c.close(); continue; }
 
+      // an American phone starts in inches, every other one in centimetres
+      assert.match(await p.locator('.q-dims').innerText(),touch?/126 × 102\.5 in/:/320 × 260 cm/);
       await press('[data-piece=wardrobe]'); await fit.click();
       assert.deepEqual(await p.locator('.q-units button').allTextContents(),['cm','m','in']);
+      assert.equal(await p.locator('.q-units [aria-pressed=true]').innerText(),touch?'in':'cm');
+      await p.getByRole('button',{name:'cm',exact:true}).click();
       const fill=(k,s)=>p.locator('#q-'+k).fill(s);
       await fill('W','0'); await press('.q-full');
       assert.equal(await p.locator('#q-W').getAttribute('aria-invalid'),'true');

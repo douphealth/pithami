@@ -1,5 +1,5 @@
 /* The words of the four answers, of where a length came from, and of what is still worth measuring. [Greek, English] */
-import { t, thing, addWords, one, cmText } from './words.js';
+import { t, thing, addWords, one, metres, exact } from './words.js';
 import { unit } from './units.js';
 import { soft } from './sure.js';
 
@@ -16,7 +16,8 @@ addWords({
   su_noRoad: ['Όρθιο, όπως στέκεται, δεν βρήκα δρόμο από την πόρτα ως εδώ. Δες αν περνά γυρισμένο ή πριν μπουν τα άλλα.', 'Standing as it is, I found no way from the door to this spot. See whether it goes turned on its side, or before the other pieces.'],
   su_file: ['Αρχείο δωματίου', 'Room file'], su_ex_fits: ['Χωράει στο παράδειγμα', 'Fits in the example'], su_if_fits: ['Χωράει, αν το δικό σου έχει αυτές τις διαστάσεις', 'Fits, if yours has these sizes']
 });
-export const span = v => unit() === 'ft' ? (v < 0 ? '−' : '') + cmText(Math.abs(v)) : (v < 0 ? '−' : '') + one(Math.abs(v)).replace(/[.,]0$/, '') + ' ' + t('cm');
+/* in inches a tenth stays, or a doubt of half a centimetre would read "from 7′ 6″ to 7′ 6″" */
+export const span = v => unit() === 'ft' ? (v < 0 ? '−' : '') + (Math.abs(v) < 305 ? exact(Math.abs(v)) + '″' : metres(Math.abs(v))) : (v < 0 ? '−' : '') + one(Math.abs(v)).replace(/[.,]0$/, '') + ' ' + t('cm');
 const low = s => s.charAt(0).toLowerCase() + s.slice(1);
 /* the name of one length inside a sentence */
 export function named(p, room, where) {

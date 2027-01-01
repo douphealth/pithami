@@ -5,6 +5,7 @@ import { walls, onWall, bounds } from '../geom.js';
 import { palette, tape, floor as drawFloor, shell, opening, roundPath, mix, trace, NUM, T, FLOORS } from '../draw.js';
 import { h, add, icon, btn, tapeBox, say } from '../dom.js';
 import { addOpening } from '../fit.js';
+import { unit, mark as mark2 } from '../units.js';
 import { ready, Board, numBox, choice, num, metre } from '../way-parts.js';
 import { USUAL, measure, paint, boards, tiles, skirting, paper, curtain, pieces } from '../materials.js';
 export { ready };
@@ -62,7 +63,7 @@ const DRAW = {
   curtain(g, W, H, dpr, p, m, R, v, pal) {
     if (!R.r) { const s = min(W * 0.5, H * 0.6); g.strokeStyle = pal.line; g.lineWidth = 2; g.setLineDash([7, 6]); g.strokeRect(W / 2 - s / 2, H / 2 - s * 0.4, s, s * 0.8); g.setLineDash([]); return; } const q = R.win, r = R.r, wide = max(r.rail, 160) + 60, s = max(0.04, min((W - 28) / wide, (H - 58) / m.H)), y0 = 40, X = c => W / 2 + c * s, Y = z => y0 + (m.H - z) * s, x0 = W / 2 - wide * s / 2; g.fillStyle = pal.paper; g.fillRect(x0, y0, wide * s, m.H * s); g.fillStyle = pal.wall; g.fillRect(x0, Y(0), wide * s, 6); const a = X(-q.w / 2), b = X(q.w / 2); g.fillStyle = pal.glass; g.fillRect(a, Y(q.bottom + q.h), b - a, q.h * s); g.strokeStyle = pal.line; g.lineWidth = 2; g.strokeRect(a, Y(q.bottom + q.h), b - a, q.h * s); g.beginPath(); g.moveTo(W / 2, Y(q.bottom + q.h)); g.lineTo(W / 2, Y(q.bottom)); g.stroke();
     const L = X(-r.rail / 2), E = X(r.rail / 2), top = Y(m.H - 10), low = Y(2), half = (E - L) / 2 * (0.22 + 0.58 * p) - 1, N = max(3, round(r.across / 2 / 24)), col = pal.f; for (const sd of [0, 1]) { const w = half / N, bx = sd ? E : L, dir = sd ? -1 : 1; for (let i = 0; i < N; i++) { const x = bx + dir * i * w, x2 = x + dir * w; g.beginPath(); g.moveTo(x, top); g.lineTo(x2, top); g.quadraticCurveTo(x2 + dir * sin(i) * 1.5, (top + low) / 2, x2, low); g.lineTo(x, low); g.closePath(); const c = g.createLinearGradient(x, 0, x2, 0); c.addColorStop(0, mix(col, '#0B2320', 0.2)); c.addColorStop(0.5, mix(col, '#FFFFFF', pal.dark ? 0.08 : 0.24)); c.addColorStop(1, mix(col, '#0B2320', 0.14)); g.fillStyle = c; g.fill(); } g.strokeStyle = pal.line; g.lineWidth = 1.4; g.strokeRect(min(bx, bx + dir * half), top, half, low - top); }
-    g.strokeStyle = pal.wall; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(L - 6, top - 3); g.lineTo(E + 6, top - 3); g.stroke(); g.lineCap = 'butt'; tape(g, [L, 20], [E, 20], round(r.rail) + ' ' + t('cm'), { thick: 17, size: 15, px: s, stop: true }); tape(g, [E + 14, low], [E + 14, top], round(r.drop) + '', { thick: 14, size: 13, px: s, stop: true }); tape(g, [a, Y(q.bottom) + 13], [b, Y(q.bottom) + 13], round(q.w) + '', { thick: 13, size: 12, px: s, stop: true }); void hypot;
+    g.strokeStyle = pal.wall; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(L - 6, top - 3); g.lineTo(E + 6, top - 3); g.stroke(); g.lineCap = 'butt'; tape(g, [L, 20], [E, 20], mark2(r.rail) + (unit() === 'ft' ? '' : ' ' + t('cm')), { thick: 17, size: 15, px: s, stop: true }); tape(g, [E + 14, low], [E + 14, top], mark2(r.drop), { thick: 14, size: 13, px: s, stop: true }); tape(g, [a, Y(q.bottom) + 13], [b, Y(q.bottom) + 13], mark2(q.w), { thick: 13, size: 12, px: s, stop: true }); void hypot;
   }
 };
 /* a small sign for each material */

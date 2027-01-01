@@ -9,7 +9,8 @@ import { fit } from './engine.js';
 import { spot, hardest, RANK } from './sure.js';
 import { blocked } from './fit.js';
 import { palette, scene, piece, tape, outline, placed, order, tuck, roundPath, FLOORS, NUM, T } from './draw.js';
-import { t, thing, metres, one } from './words.js';
+import { t, thing, metres, one, bare, exact } from './words.js';
+import { mark } from './units.js';
 import { SIZES, largest } from './path.js';
 import { road, solve } from './screens/way.js';
 import { blank, mmPx as MM } from './print.js';
@@ -41,7 +42,7 @@ export async function facts(it) {
 export function mini(g, room, B, o = {}) {
   const [X, Y, W, H] = B, b = bounds(room.poly), th = o.th || 14, m = T + 4, s = max(0.04, min((W - 2 * th - 14) / (b[2] - b[0] + 2 * m), (H - 2 * th - 14) / (b[3] - b[1] + 2 * m))), x = X + W / 2 - (b[0] + b[2]) / 2 * s, y = Y + H / 2 - (b[1] + b[3]) / 2 * s, pal = palette(room.style, o.dark), P = p => [p[0] * s + x, p[1] * s + y], ws = walls(room.poly); scene(g, { ...room, items: [] }, { s, x, y }, { dark: o.dark, dpr: 1, soft: !o.paper, plain: o.paper }); g.save(); g.translate(x, y); g.scale(s, s);
   for (const it of order(room.items)) { const on = !o.sel || it.id === o.sel; g.globalAlpha = on ? 1 : 0.3; placed(g, it, () => piece(g, tuck(room, it), s, pal)); if (on && o.sel) { g.globalAlpha = 1; placed(g, it, () => { outline(g, it, 3); g.lineWidth = 2.6 / s; g.strokeStyle = pal.ink; g.stroke(); }); } } g.globalAlpha = 1; g.restore();
-  if (o.free) for (const q of o.free) { const w = ws[q.wall], a = P(onWall(w, q.at, 0)), c = P(onWall(w, q.at + q.len, 0)), off = T * s + th / 2 + 4; if (q.len * s < th * 2.3) continue; tape(g, [a[0] - w.n[0] * off, a[1] - w.n[1] * off], [c[0] - w.n[0] * off, c[1] - w.n[1] * off], String(round(q.len)), { thick: th, size: th * 0.92, px: s, stop: true, soft: false }); } return { s, P };
+  if (o.free) for (const q of o.free) { const w = ws[q.wall], a = P(onWall(w, q.at, 0)), c = P(onWall(w, q.at + q.len, 0)), off = T * s + th / 2 + 4; if (q.len * s < th * 2.3) continue; tape(g, [a[0] - w.n[0] * off, a[1] - w.n[1] * off], [c[0] - w.n[0] * off, c[1] - w.n[1] * off], mark(q.len), { thick: th, size: th * 0.92, px: s, stop: true, soft: false }); } return { s, P };
 }
 const say = (g, s, x, y, size, col, weight = 700, width, al = 'left') => { g.font = `${weight} ${size}px ${NUM}`; g.fillStyle = col; g.textAlign = al; g.textBaseline = 'alphabetic'; let f = size; if (width) while (g.measureText(s).width > width && f > size * 0.5) { f -= size * 0.04; g.font = `${weight} ${f}px ${NUM}`; } g.fillText(s, x, y); g.textAlign = 'left'; return g.measureText(s).width; };
 /* a number on a piece of tape, as wide as it needs to be */
@@ -50,11 +51,11 @@ const box = (g, x, y, s, on, col) => { g.strokeStyle = col; g.lineWidth = s * 0.
 /* one piece as a line of the card: box to tick, picture, name, the three sizes. u = size of the letters; returns the height */
 function line(g, x, y, w, u, f, pal, done) {
   const it = f.it, ink = pal.ink, tw = u * 0.95, px = x + tw + u * 0.55, pw = u * 3.6, tx = px + pw + u * 0.5; box(g, x, y + u * 1.05, tw, done, ink); const ex = it.kind === 'dining' || it.kind === 'round' ? 48 : 0, s = min(pw / (it.w + 6), u * 2.3 / (it.d + ex), u * 0.045); g.save(); g.translate(px + pw / 2, y + u * 1.55); g.scale(s, s); piece(g, it, s, pal); g.restore();
-  say(g, thing(it.kind) + ' · ' + sizeStatus(S.room,it) + (f.state === 'no' ? ' · ' + t('a_no') : ''), tx, y + u * 1.02, u * 0.98, ink, 700, x + w - tx); const W = f.max ? t('wa_upTo') + ' ' + f.max : '–', q = plate(g, W, tx, y + u * 1.3, u * 1.42); say(g, '× ' + f.dims[1] + ' × ' + f.dims[2], tx + q + u * 0.35, y + u * 2.62, u * 1.02, ink, 600, x + w - tx - q - u * 0.35); return u * 3.75;
+  say(g, thing(it.kind) + ' · ' + sizeStatus(S.room,it) + (f.state === 'no' ? ' · ' + t('a_no') : ''), tx, y + u * 1.02, u * 0.98, ink, 700, x + w - tx); const W = f.max ? t('wa_upTo') + ' ' + bare(f.max, Math.floor) : '–', q = plate(g, W, tx, y + u * 1.3, u * 1.42); say(g, '× ' + bare(f.dims[1], Math.floor) + ' × ' + bare(f.dims[2], Math.floor), tx + q + u * 0.35, y + u * 2.62, u * 1.02, ink, 600, x + w - tx - q - u * 0.35); return u * 3.75;
 }
 /* sun, wall, fabric, floor: the colours that were chosen */
 function colours(g, x, y, u, room, ink) { const p = palette(room.style, false), F = FLOORS[room.floor] || FLOORS.oak, L = [p.paint, p.f, p.a, p.b, p.w, F[1]]; L.forEach((c, i) => { g.fillStyle = c; g.beginPath(); roundPath(g, x + i * u * 1.7, y, u * 1.5, u * 1.5, u * 0.22); g.fill(); g.strokeStyle = ink; g.lineWidth = u * 0.05; g.stroke(); }); return L.length * u * 1.7; }
-export const doorText = () => { const d = narrowest(); return d ? round(d.w) + ' × ' + round(d.h) : null; };
+export const doorText = () => { const d = narrowest(); return d ? bare(d.w) + ' × ' + bare(d.h) : null; };
 
 /* the whole card as one picture for sending: 1080 wide, as tall as it needs to be */
 export function picture(list, done = {}) {
@@ -75,16 +76,16 @@ export function reportRows(list) {
   if (limit) rows.push([thing(limit.it.kind) + ' · ' + limitText(limit.way),true]);
   rows.push([t('limitations')]);
   for (const [i,o] of route.list.entries()) {
-    const sizes = Object.keys(SIZES[o.kind]).map(k => t('wa_k_'+k) + ' ' + o[k]).join(' · ');
+    const sizes = Object.keys(SIZES[o.kind]).map(k => t('wa_k_'+k) + ' ' + exact(o[k])).join(' · ');
     rows.push(['#' + (i+1) + ' ' + t('wa_'+o.kind) + ' · ' + t(isEntered(o,room)?'entered':'estimated') + ' · ' + sizes, i === limit?.way.at]);
   }
   for (const [i,f] of list.entries()) {
     const r = f.way, it = f.it;
     const state = f.state === 'no' ? 'a_no' : f.state === 'tight' ? 'a_tight' : f.state === 'fits' ? 'a_fits' : f.state === 'unsure' ? 'su_unsure' : 'a_wait';
-    rows.push([(i+1) + '. ' + thing(it.kind) + ' · ' + [it.w,it.d,it.h].join(' × ') + ' · ' + sizeStatus(room,it) + ' · ' + t('roomFit') + ' · ' + (ceilingText(room,it) || t(state)), f.state === 'no']);
+    rows.push([(i+1) + '. ' + thing(it.kind) + ' · ' + [it.w,it.d,it.h].map(exact).join(' × ') + ' · ' + sizeStatus(room,it) + ' · ' + t('roomFit') + ' · ' + (ceilingText(room,it) || t(state)), f.state === 'no']);
     if (!r) continue;
-    rows.push([limitText(r) + ' · ' + t(r.estimate?'estimated':'entered') + ' · ' + t('wa_air') + ' ' + r.air, r.at >= 0]);
-    if (r.packed) r.loads.forEach((load,j) => rows.push([t('carton') + ' ' + (j+1) + ' · ' + load.s.join(' × ') + ' · ' + deliveryState(load.state) + (load.at>=0 ? ' (#'+(load.at+1)+')' : ''), j === r.all[r.at]?.box]));
+    rows.push([limitText(r) + ' · ' + t(r.estimate?'estimated':'entered') + ' · ' + t('wa_air') + ' ' + exact(r.air), r.at >= 0]);
+    if (r.packed) r.loads.forEach((load,j) => rows.push([t('carton') + ' ' + (j+1) + ' · ' + load.s.map(exact).join(' × ') + ' · ' + deliveryState(load.state) + (load.at>=0 ? ' (#'+(load.at+1)+')' : ''), j === r.all[r.at]?.box]));
   }
   return rows;
 }
@@ -117,6 +118,6 @@ function fold(list, done, sz, route, offset) {
   at(0, w => { say(g, nameOf(room), 0, 7.5 * MM, 8 * MM, ink, 700, w); say(g, t('wa_p_size') + ', ' + t('cm'), 0, 13.5 * MM, 4 * MM, '#5E726E', 600, w); rows(one1, w, 18 * MM, u); });
   at(1, (w, h) => { say(g, metres(b[2] - b[0]) + ' × ' + metres(b[3] - b[1]) + ' ' + t('m') + ', ' + one(area(room.poly) / 1e4) + ' ' + t('wa_sq'), 0, 6 * MM, 5 * MM, ink, 700, w); mini(g, room, [-3 * MM, 10 * MM, w + 6 * MM, h - 14 * MM], { paper: true, free: freeWalls(room, null, false, 60).slice(0, 5), th: 4.6 * MM }); });
   at(2, (w, h) => { let y = 0; if (rest.length) y = rows(rest, w, 0, u * 0.94) + 4 * MM; else { say(g, t('wa_notes'), 0, 6 * MM, 5 * MM, ink, 700, w); y = 14 * MM; } g.strokeStyle = '#B9C6C3'; g.lineWidth = 0.25 * MM; g.beginPath(); for (let q = y + 6 * MM; q < h; q += 9 * MM) { g.moveTo(0, q); g.lineTo(w, q); } g.stroke(); });
-  at(3, (w, h) => { let y = 6 * MM; const d = narrowest(); if (d) { say(g, t('wa_doorMin'), 0, y, 4.6 * MM, ink, 700, w); plate(g, round(d.w) + ' × ' + round(d.h), 0, y + 2.5 * MM, 9 * MM); y += 21 * MM; if (!d.sure) { say(g, t('wa_doorGuess'), 0, y - 1.5 * MM, 3.3 * MM, '#B3260F', 600, w); y += 5 * MM; } } const R = route; if (R.length) { y += 2 * MM; say(g, t('wa_all'), 0, y, 4.6 * MM, ink, 700, w); y += 6 * MM; for (const [j,o] of R.entries()) { say(g, '#' + (offset+j+1) + ' ' + t('wa_' + o.kind), 0, y, 3.9 * MM, ink, 600, w * 0.6); say(g, Object.keys(SIZES[o.kind]).map(k => round(o[k])).join(' × '), w, y, 4.2 * MM, ink, 700, w * 0.38, 'right'); y += 5.8 * MM; } } y += 4 * MM; say(g, t('wa_colours'), 0, y, 4.6 * MM, ink, 700, w); colours(g, 0, y + 3 * MM, 6.4 * MM, room, ink); y += 20 * MM; say(g, t('st_' + (room.style || 'shutter')) + ', ' + t('fl_' + (room.floor || 'oak')), 0, y - 2.4 * MM, 3.6 * MM, '#5E726E', 600, w); say(g, t('wa_foldHint'), 0, h, 3.4 * MM, '#5E726E', 400, w); });
+  at(3, (w, h) => { let y = 6 * MM; const d = narrowest(); if (d) { say(g, t('wa_doorMin'), 0, y, 4.6 * MM, ink, 700, w); plate(g, bare(d.w) + ' × ' + bare(d.h), 0, y + 2.5 * MM, 9 * MM); y += 21 * MM; if (!d.sure) { say(g, t('wa_doorGuess'), 0, y - 1.5 * MM, 3.3 * MM, '#B3260F', 600, w); y += 5 * MM; } } const R = route; if (R.length) { y += 2 * MM; say(g, t('wa_all'), 0, y, 4.6 * MM, ink, 700, w); y += 6 * MM; for (const [j,o] of R.entries()) { say(g, '#' + (offset+j+1) + ' ' + t('wa_' + o.kind), 0, y, 3.9 * MM, ink, 600, w * 0.6); say(g, Object.keys(SIZES[o.kind]).map(k => bare(o[k])).join(' × '), w, y, 4.2 * MM, ink, 700, w * 0.38, 'right'); y += 5.8 * MM; } } y += 4 * MM; say(g, t('wa_colours'), 0, y, 4.6 * MM, ink, 700, w); colours(g, 0, y + 3 * MM, 6.4 * MM, room, ink); y += 20 * MM; say(g, t('st_' + (room.style || 'shutter')) + ', ' + t('fl_' + (room.floor || 'oak')), 0, y - 2.4 * MM, 3.6 * MM, '#5E726E', 600, w); say(g, t('wa_foldHint'), 0, h, 3.4 * MM, '#5E726E', 400, w); });
   return p.cv;
 }

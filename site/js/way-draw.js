@@ -1,5 +1,7 @@
 /* The moving picture of "will it come in?": every obstacle cut open like the plan, and the piece going through it. Only what js/path.js has worked out is drawn. */
 import { palette, tape, mix, FLOORS, NUM } from './draw.js';
+import { bare } from './words.js';
+import { unit } from './units.js';
 import { WALL, SLOPE, STEP, RUN, ext } from './path.js';
 const { min, max, abs, sin, cos, tan, hypot, PI } = Math, RAD = PI / 180, GAP = 4, FAR = 9999, tg = tan(SLOPE);
 
@@ -64,7 +66,7 @@ function shadow(g, sc, f, s, P, pal) { const v = []; for (const x of [-1, 1]) fo
 /* scale and place, so that the obstacle, the piece in the middle of its way and the tapes (keys) are seen. m = [left, top, right, bottom] free pixels */
 export function frameIn(sc, W, H, F, s, m, stop = -1, keys = []) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; const put = p => { const q = sc.c.P(p); a = min(a, q[0]); c = max(c, q[0]); b = min(b, q[1]); d = max(d, q[1]); }; for (const l of sc.L) if (typeof l[0] !== 'number') for (const q of l) (q.p || q.line).forEach(put); for (const k of keys) if (sc.T[k]) sc.T[k].forEach(put); if (F && F.length) for (let i = stop >= 0 ? stop : Math.floor(F.length * 0.36); i < (stop >= 0 ? stop + 1 : F.length * 0.66); i += 3) for (const x of [-0.5, 0.5]) for (const y of [-0.5, 0.5]) for (const z of [0, 1]) put(at(F[i], s, x * s[0], y * s[1], z * s[2])); const k = min((W - m[0] - m[2]) / (c - a), (H - m[1] - m[3]) / (d - b)); return { s: k, x: m[0] + (W - m[0] - m[2] - (a + c) * k) / 2, y: m[1] + (H - m[1] - m[3] - (b + d) * k) / 2 }; }
 /* the numbers of the obstacle on yellow tape; keys = which ones, hot = the one that is too small */
-export function tapes(g, sc, V, keys, dpr, hot, big = 1) { for (const k of keys) { const q = sc.T[k]; if (!q) continue; let [a, b] = q.map(p => { const v = sc.c.P(p); return [v[0] * V.s + V.x, v[1] * V.s + V.y]; }); if (a[0] > b[0] + 1) [a, b] = [b, a]; tape(g, a, b, String(Math.round(sc.o[k])), { thick: 15 * dpr * big, size: 14 * dpr * big, px: hypot(b[0] - a[0], b[1] - a[1]) / sc.o[k], dpr, stop: true, plate: k === hot ? '#B3260F' : undefined }); } }
+export function tapes(g, sc, V, keys, dpr, hot, big = 1) { for (const k of keys) { const q = sc.T[k]; if (!q) continue; let [a, b] = q.map(p => { const v = sc.c.P(p); return [v[0] * V.s + V.x, v[1] * V.s + V.y]; }); if (a[0] > b[0] + 1) [a, b] = [b, a]; tape(g, a, b, bare(sc.o[k]) + (unit() === 'ft' ? '″' : ''), { thick: 15 * dpr * big, size: 14 * dpr * big, px: hypot(b[0] - a[0], b[1] - a[1]) / sc.o[k], dpr, stop: true, plate: k === hot ? '#B3260F' : undefined }); } }
 /* a small picture of an obstacle for a button */
 export function sign(cv, o, w, h, dark, style, floor) { const dpr = min(3, window.devicePixelRatio || 1), g = cv.getContext('2d'), sc = stage(o), pal = palette(style, dark); cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); const V = frameIn(sc, cv.width, cv.height, null, null, [2, 2, 2, 2].map(v => v * dpr)); render(g, sc, V, null, { floor }, pal, dpr); }
 

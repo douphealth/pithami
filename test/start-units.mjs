@@ -1,5 +1,5 @@
 /* node start-units.mjs : feet and inches, against sizes worked out by hand (1 foot = 30.48 cm, 1 inch = 2.54 cm). Also what must NOT be read as feet. */
-import { feet, inches, readFeet, setUnit, guessUnit, squareFeet } from '../site/js/units.js'; import { readSize, metres, setLang } from '../site/js/words.js';
+import { feet, inches, inchNo, readFeet, setUnit, guessUnit, squareFeet } from '../site/js/units.js'; import { t, readSize, metres, setLang, bare, exact } from '../site/js/words.js'; import '../site/js/words-way.js'; import { span } from '../site/js/words-sure.js';
 let bad = 0; const near = (a, b) => a === b || a !== null && b !== null && Math.abs(a - b) < 0.02 || Number.isNaN(a) && Number.isNaN(b), eq = (what, a, b) => { if (!near(a, b)) { bad++; console.log('WRONG', what, a, 'not', b); } };
 /* written out: the same in both settings */
 const NAMED = [["13'9\"", 419.1], ['13′ 9″', 419.1], ["13' 9", 419.1], ['13 ft 9 in', 419.1], ['13ft', 396.24], ["10'", 304.8], ['13 feet 9 inches', 419.1], ['84"', 213.36], ['84 in', 213.36], ["12'6.5\"", 382.27], ["13''", 33.02]];
@@ -15,4 +15,9 @@ setUnit('ft'); for (let n = 40; n < 590; n++) { const s = feet(n * 2.54); eq('ba
 for (const [l, u] of [['en-US', 'ft'], ['en-GB', 'm'], ['el-GR', 'm'], ['es-US', 'ft'], ['en', 'm'], ['', 'm'], [undefined, 'm']]) if (guessUnit(l) !== u) { bad++; console.log('guess', l); } if (squareFeet(92903.04) !== 100) { bad++; console.log('square feet'); }
 /* short lengths: by hand 136 / 2.54 = 53.5, 118 / 2.54 = 46.5, 200 / 2.54 = 78.7 */
 for (const [cm, way, s] of [[136, Math.floor, '4′ 5″'], [136, Math.round, '4′ 6″'], [118, Math.ceil, '3′ 11″'], [200, Math.floor, '6′ 6″'], [20, Math.round, '8″'], [0, Math.round, '0″'], [30.48, Math.floor, '1′ 0″'], [30.48, Math.ceil, '1′ 0″'], [1, Math.ceil, '1″'], [390, Math.round, '12′ 10″']]) if (inches(cm, way) !== s) { bad++; console.log('WRONG inches', cm, inches(cm, way), 'not', s); }
+/* furniture and doors in inches: a whole inch or a quarter that is typed is shown again as the same number, though millimetres are kept */
+setUnit('ft'); for (let n = 1; n < 480; n++) { const v = n / 4, cm = Math.round(v * 25.4) / 10; eq('inch ' + v, inchNo(cm), v); eq('typed ' + v, readSize(String(v), false), v * 2.54); } eq('95 cm', inchNo(95), 37.4); eq('never more than there is', inchNo(95.1, Math.floor), 37.4);
+/* a sentence turns only its lengths into inches; what is missing is rounded up, what is free down, and something is never called nothing */
+for (const [k, v, s] of [['wa_stuck', { at: 'at the door', n: 1 }, 'Stuck at the door: 1″ missing'], ['l_lack', { cm: 3 }, '2″ too big'], ['l_pass', { cm: 92 }, 'You have 3′ 0″ to pass'], ['w_bed', { cm: 2 }, 'Only <1″ beside the bed'], ['wa_tileSum', { a: 12.5, w: 30, h: 60, j: 3, k: 10 }, '12.5 m² ÷ (1′ 0″ × 2′ 0″ with a 3 mm joint) + 10% waste.'], ['wa_drops', { n: 2, w: 140, h: 2.6 }, '2 widths of 4′ 7″, each 2.6 m long'], ['marginError', null, 'Uncertainty per side (in)'], ['cm', null, 'in']]) eq(k, t(k, v), s);
+eq('a doubt stays visible', span(95 - 0.4) !== span(95 + 0.4), true); setUnit('m'); eq('centimetres as before', [t('cm'), bare(95.4), exact(95.4), t('wa_stuck', { at: 'here', n: 1 }), readSize('95', false)].join(), 'cm,95,95.4,Stuck here: 1 cm missing,95');
 console.log(bad ? bad + ' wrong' : 'all right'); process.exitCode = bad ? 1 : 0;

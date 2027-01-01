@@ -15,8 +15,8 @@ function live() { const [w, d] = dims(); L.set(w); D.set(d); head(); if (quick) 
 function head() { if (S.room.guess?.draft) { A.head({ word: t('draftStatus'), sub: t('unknownWall') }); return; } const g = S.room.guess.size, a = area(S.room.poly), n = ft() ? squareFeet(a) : one(a / 1e4), [w, d] = dims(); A.head({ word: t('h_size'), sub: S.room.poly.length !== 4 ? t('s_shape') : ft() ? t(g ? 'st_ftHow' : 'st_areaFt', { n }) : g && w === 420 && d === 340 ? t('s_example') : t(g ? 's_area_about' : settled() ? 's_area' : 's_areaGuest', { n }) }); }
 /* one undo step for a whole number, not for every digit */
 const start = () => { if (!base) { mark(); base = JSON.parse(JSON.stringify(S.room)); A.undoButtons(); } }, end = () => { if (!base) return; base = null; unmark(); A.changed(); };
-/* in feet a number may still grow (131 becomes 1311), so there the next box waits for the key */
-const following = () => { boxes.len.next = ft() ? null : boxes.len.go; };
+/* in feet a number may still grow (131 becomes 1311), so there both boxes wait for the key */
+const following = () => { for (const b of Object.values(boxes)) b.next = ft() ? null : b.go; };
 function change(u) { setUnit(u); kept().unit = u; save(); following(); for (const q of [L, D]) q.inp.blur(); A.draw(); A.plan.ask(); }
 
 export default {

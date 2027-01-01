@@ -28,7 +28,7 @@
       "purpose": "any"
     },
     {
-      "src": "icon-512.png",
+      "src": "icon-mask.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -63,6 +63,36 @@
           "type": "image/png"
         }
       ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "shots/phone-fit.jpg",
+      "sizes": "780x1560",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Will it fit?"
+    },
+    {
+      "src": "shots/phone-plan.jpg",
+      "sizes": "780x1560",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Your room, to scale"
+    },
+    {
+      "src": "shots/phone-3d.jpg",
+      "sizes": "780x1560",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "The same room in 3D"
+    },
+    {
+      "src": "shots/wide.jpg",
+      "sizes": "1920x1200",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Your room on a computer"
     }
   ]
 }

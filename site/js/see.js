@@ -44,6 +44,8 @@ const FIRST = { living: 'sofa armchair coffee tv plant corner lamp rug bookcase 
 let sheet = null; const css = () => sheet || (sheet = new Promise(r => document.head.append(el('link', '', { rel: 'stylesheet', href: new URL('../see.css', import.meta.url).href, on: { load: r, error: r } }))));
 const EDGE = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
 
+/* these come in sets: one that was missed is as large as the one that was found */
+const ALIKE = new Set(['chair', 'stool', 'armchair', 'night']);
 export function openSee(box, draft, words, o = {}) {
   if (!draft || !draft.cam || !draft.photo) return null; css(); const t = words ? (k, v) => mine[k] ? say(k, v) : wording(words)(k, v) : say, ph = draft.photo, cam = draft.cam, img = cam.img || [ph.width, ph.height], C = { ...cam, img }, room = clean({ poly: draft.poly, h: draft.h, openings: draft.openings, style: draft.style || '', floor: draft.floor || '', items: [] }), ws = walls(room.poly), home = bounds(room.poly);
   let L = (draft.items || []).map(i => ({ ...i })), hot = null, back = [], hold = null, raf = 0, passes = 0, late = 0, dead = false, p = null, flat = false, area = [0, 0, 1], choosing = null, busy = false, light = null, tapped = null, tried = false, wrongs = new Set(); const from = new Map(), pose = new Map(), item = id => L.find(i => i.id === id), dark = matchMedia('(prefers-color-scheme: dark)');
@@ -80,16 +82,24 @@ export function openSee(box, draft, words, o = {}) {
   /* a kind was chosen */
   function take(k) {
     const c = choosing; choosing = null; mark(); const K = KINDS[k]; let it; if (c.id) { const old = item(c.id), q = from.get(c.id), f = q && !old.hand && as(q, k, draft); it = f ? { ...f, id: old.id } : { ...fresh(k), id: old.id, x: old.x, y: old.y, r: old.r }; if (!f) settleOne(it, 25); if (old.hand) it.hand = old.hand; L = L.map(i => i.id === old.id ? it : i); }
-    else { it = fresh(k); it.hand = 1; const at = c.px ? floorAt(C, c.px[0], c.px[1], K.flat ? 0 : (K.up || 0) + it.h * 0.35) : null; [it.x, it.y] = at && inside(room.poly, at[0], at[1]) ? at : c.at || [(home[0] + home[2]) / 2, (home[1] + home[3]) / 2]; it.r = faceUs(it); settleOne(it, K.back ? 70 : 8); makeRoom(it); L = L.concat(it); }
+    else { it = fresh(k); it.hand = 1; const at = c.px ? floorAt(C, c.px[0], c.px[1], K.flat ? 0 : (K.up || 0) + it.h * 0.35) : null; [it.x, it.y] = at && inside(room.poly, at[0], at[1]) ? at : c.at || [(home[0] + home[2]) / 2, (home[1] + home[3]) / 2]; it.r = faceUs(it); settleOne(it, K.back ? 70 : 8); makeRoom(it); if (role(it) === 'seat') atTable(it, !!c.px); L = L.concat(it); }
     hot = it.id; changed(); over.focus({ preventScroll: true });
   }
-  const fresh = k => { const it = make(k, { guess: true }); if (role(it) === 'table' || role(it) === 'desk') it.seats = 0; if (KINDS[k].flat) it.lock = false; return it; };
+  const fresh = k => { const it = make(k, { guess: true }); if (role(it) === 'table' || role(it) === 'desk') it.seats = 0; if (KINDS[k].flat) it.lock = false; const twin = ALIKE.has(k) && L.find(i => i.kind === k); if (twin) { it.w = twin.w; it.d = twin.d; it.h = twin.h; } return it; };
   /* a piece that stands free looks along the walls, towards the camera; a chair looks at its table */
   const faceUs = it => { const near1 = role(it) === 'seat' && L.find(i => (role(i) === 'table' || role(i) === 'desk') && dist([i.x, i.y], [it.x, it.y]) < 60 + (i.w + i.d) / 2), to = near1 ? [near1.x, near1.y] : [C.eye[0], C.eye[2]]; let b = 0, m = -2; for (const w of ws) { const r = facing(w.n), v = (w.n[0] * (to[0] - it.x) + w.n[1] * (to[1] - it.y)) / (dist(to, [it.x, it.y]) || 1); if (v > m) { m = v; b = r; } } return b; };
   /* where it lands: flush with a wall or a neighbour that is close, never through a wall */
   const settleOne = (it, pull) => { const s = snap({ ...room, items: L.filter(i => i.id !== it.id) }, it, it.x, it.y, pull); if (s) { it.x = s.x; it.y = s.y; if (KINDS[it.kind].back) it.r = s.r; } pushIn(room, it, ws); };
   /* a tap is a few centimetres off: a new piece steps aside up to 40 cm when another one is there already */
   const clash = i => blocked({ ...room, openings: [], items: L.filter(q => q.id !== i.id) }, i).length, makeRoom = it => { if (!clash(it)) return; for (let R = 4; R <= 40; R += 4) for (let a = 0; a < 16; a++) { const q = { ...it, x: it.x + Math.cos(a * Math.PI / 8) * R, y: it.y + Math.sin(a * Math.PI / 8) * R }; pushIn(room, q, ws); if (dist([q.x, q.y], [it.x, it.y]) < 45 && !clash(q)) { it.x = q.x; it.y = q.y; return; } } };
+  /* a chair without a tapped place goes to the widest gap round the table and looks at it; at a round table a tapped one looks at it too */
+  const atTable = (it, put) => {
+    const T = L.filter(i => role(i) === 'table' && i.kind !== 'coffee' && KINDS[i.kind].g === 'dining').sort((a, b) => dist([a.x, a.y], [it.x, it.y]) - dist([b.x, b.y], [it.x, it.y]))[0]; if (!T) return; const disc = KINDS[T.kind].disc, turned = q => facing([T.x - q[0], T.y - q[1]].map(v => v / (dist(q, [T.x, T.y]) || 1)));
+    if (put) { if (disc && dist([it.x, it.y], [T.x, T.y]) < T.w / 2 + 70) it.r = turned([it.x, it.y]); return; }
+    const far = it.d / 2 + 4, P = []; if (disc) for (let a = 0; a < 72; a++) { const q = [T.x + Math.cos(a * Math.PI / 36) * (T.w / 2 + far), T.y + Math.sin(a * Math.PI / 36) * (T.d / 2 + far)]; P.push([...q, turned(q)]); }
+    else for (const [x, y, nx, ny] of [[0, 1, 1, 0], [0, -1, 1, 0], [1, 0, 0, 1], [-1, 0, 0, 1]]) { const half = (nx ? T.w : T.d) / 2 - it.w / 2; for (let s = -4; s <= 4; s++) { const k = s / 4 * Math.max(0, half), q = toWorld(T, x * (T.w / 2 + far) + nx * k, y * (T.d / 2 + far) + ny * k), m = toWorld(T, nx * k, ny * k); P.push([...q, facing([m[0] - q[0], m[1] - q[1]].map(v => v / (dist(q, m) || 1)))]); } }
+    const seats = L.filter(i => role(i) === 'seat'); let best = null; for (const [x, y, r] of P) { const q = { ...it, x, y, r }; if (!inside(room.poly, x, y)) continue; pushIn(room, q, ws); if (dist([q.x, q.y], [x, y]) > 1 || clash(q)) continue; const gap = Math.min(900, ...seats.map(i => dist([i.x, i.y], [x, y]))) - dist([x, y], [T.x, T.y]) * 0.01; if (!best || gap > best.gap + 0.5) best = { gap, x, y, r }; } if (best) Object.assign(it, { x: best.x, y: best.y, r: best.r });
+  };
   const free1 = () => { const q = floorAt(C, img[0] / 2, img[1] * 0.72); return q && inside(room.poly, q[0], q[1]) ? q : [(home[0] + home[2]) / 2, (home[1] + home[3]) / 2]; };
   function turn() { const i = item(hot); if (!i) return; mark(); i.r = (i.r + 90) % 360; i.hand = i.hand || 1; pushIn(room, i, ws); changed(); }
   function out() { const i = item(hot); if (!i) return; mark(); L = L.filter(q => q !== i); hot = null; changed(); sub.textContent = t('see_gone', { name: thing(i.kind) }); over.focus({ preventScroll: true }); }

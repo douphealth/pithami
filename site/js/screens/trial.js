@@ -65,7 +65,7 @@ export function tools(A) {
     btn(tr('Scan my room','Σκανάρισε το δωμάτιό μου'), () => A.go('capture'), 'soft q-full','camera'),
     btn(tr('Detailed room plan','Αναλυτική κάτοψη'), () => A.go('size'), 'soft q-full','plan'),
     btn(tr('Compare products','Σύγκρινε προϊόντα'), () => A.go('compare'), 'soft q-full','bag')),
-    roads(A,['scan']), guides, more
+    roads(A,['scan']), guides, more, btn(tr('Install the app','Εγκατάσταση της εφαρμογής'), () => A.install(), 'text b-put', 'plus')
   ]);
 }
 
@@ -231,7 +231,8 @@ export function startTrial(A, el) {
   main.id='b-fit';
   const scan=btn(tr('Scan my room','Σκανάρισε το δωμάτιό μου'),()=>A.go('capture'),'soft','camera'); scan.id='b-capture';
   const door=btn(tr('Will it go through the door?','Περνάει από την πόρτα;'),()=>plan(A,'way'),'soft','come'); door.id='b-door';
-  add(el,presets,h('div',{cls:'q-dims'},space,item), check, main, scan, door, limit);
+  const put=btn(tr('Install the app','Εγκατάσταση της εφαρμογής'),()=>A.install(),'text','plus'); put.id='b-put';
+  add(el,presets,h('div',{cls:'q-dims'},space,item), check, main, scan, door, limit, put);
 
   let v, gesture, frame=0;
   const draw=()=>{ frame=0; v=paintTrial(cv,trial,size,A.dark); };

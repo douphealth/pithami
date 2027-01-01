@@ -13,6 +13,10 @@
 
   d.addEventListener('focusin', function (e) { var i = e.target; if (B.ready || i.tagName !== 'INPUT') return; var all = function () { try { i.setSelectionRange(0, 99); } catch (x) { } }; all(); setTimeout(all, 0); });
 
+  /* the browser's offer to install may come before the app is there: js/install.js uses it, nothing pops up by itself */
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); B.ask = e; if (B.onask) B.onask(); });
+  window.addEventListener('appinstalled', function () { B.ask = null; });
+
   var shown = false;
   function ours(s) { return !s || String(s).indexOf(location.origin) >= 0 || String(s).charAt(0) === '/'; }
   window.addEventListener('error', function (e) { var t = e.target; if (t && t.tagName === 'SCRIPT') { if (ours(t.src)) lost('load ' + t.src); return; } if (t && t !== window) return; if (/ResizeObserver/.test(e.message || '')) return; if (e.filename && !ours(e.filename)) return; if (!e.filename && !e.error) return; trouble(e.message); }, true);

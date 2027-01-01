@@ -17,7 +17,6 @@ export const words = {
   mo_code: ['Κωδικός με το δωμάτιό σου', 'Code with your room'], mo_send: ['Στείλε τον σύνδεσμο', 'Send the link'], mo_copy: ['Αντίγραφο του συνδέσμου', 'Copy the link'], mo_copyS: ['Αντιγραφή', 'Copy'], mo_copied: ['Ο σύνδεσμος αντιγράφηκε', 'The link is copied'], mo_pcHow: ['Στείλε τον σύνδεσμο στον εαυτό σου, με e-mail ή μήνυμα, και άνοιξέ τον στον υπολογιστή.', 'Send the link to yourself, by e-mail or message, and open it on the computer.'],
   mo_long: ['Αυτό το δωμάτιο έχει πολλά μέσα και ο κωδικός θα γινόταν πολύ πυκνός για την κάμερα. Στείλε τον σύνδεσμο στο κινητό σου με e-mail ή μήνυμα.', 'This room holds a lot, and the code would be too dense for the camera. Send the link to your phone by e-mail or message.'],
   mo_none: ['Αυτό το δωμάτιο δεν χωράει σε σύνδεσμο. Βγάλε μερικά έπιπλα και ξαναδοκίμασε.', 'This room does not fit in a link. Take a few pieces out and try again.'],
-  mo_put: ['Βάλε την Πιθαμή στην οθόνη σου', 'Put Pithami on your screen'], mo_iphone: ['Πάτα το κουμπί Κοινοποίηση του Safari και μετά «Προσθήκη στην οθόνη Αφετηρίας».', 'Tap the Share button in Safari, then “Add to Home Screen”.'], mo_mac: ['Στο Safari άνοιξε το μενού Αρχείο και πάτα «Προσθήκη στο Dock».', 'In Safari, open the File menu and choose “Add to Dock”.'],
   /* a picture dropped or pasted */
   mv_drop: ['Άφησε εδώ τη φωτογραφία του χώρου', 'Drop the photo of the room here'], mv_notPic: ['Αυτό δεν είναι φωτογραφία. Θέλω JPG, PNG ή HEIC.', 'That is not a photo. It has to be JPG, PNG or HEIC.']
 };

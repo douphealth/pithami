@@ -33,7 +33,7 @@ async function main() {
     },
     /* one file that gets lost on a weak line: the app starts all the same, and what was tapped counts */
     async start() {
-      for (const file of ['app.js', 'dom.js', 'words.js']) { const c = await context(), p = await c.newPage(); let n = 0; await p.route('**/js/' + file, async r => { if (n++) { await r.continue(); return; } await wait(400); await r.fulfill({ status: 503, body: 'lost' }); }); const go = p.goto(main.root + '/en/'); await p.locator('#b-fit').waitFor(); await p.evaluate(() => document.querySelector('#b-fit').click()); await go; await ready(p); await p.locator('#q-W').waitFor(); assert(await p.locator('#trouble').isHidden(), file); await c.close(); }
+      for (const file of ['app.js', 'dom.js', 'words.js']) { const c = await context(), p = await c.newPage(); let n = 0; await p.route('**/js/' + file, async r => { if (n++) { await r.continue(); return; } await wait(400); await r.fulfill({ status: 503, body: 'lost' }); }); const go = p.goto(main.root + '/en/'); await p.locator('#b-fit').dispatchEvent('click'); /* a locator, because the page may be opening itself again at this very moment */ await go; await ready(p); await p.locator('#q-W').waitFor(); assert(await p.locator('#trouble').isHidden(), file); await c.close(); }
       { const c = await context(), p = await c.newPage(); let n = 0; await p.route('**/js/app.js', r => { n++; return r.fulfill({ status: 503, body: 'lost' }); }); await p.goto(main.root + '/en/'); await p.locator('#trouble button').waitFor(); await wait(1500); assert(n <= 4, 'it does not go round and round: ' + n); await c.close(); }
       return 'a file that got lost once does not stop the start; lost for good, the page says so';
     },

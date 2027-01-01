@@ -24,7 +24,7 @@ if (check && read(NEXT) !== nextText) { console.log('NOT up to date: run stamp.m
 if (!check) fs.writeFileSync(path.join(ROOT, NEXT), nextText);
 const LINKS = /(?:<link rel="modulepreload"(?: fetchpriority="low")? href="[^"]*">\r?\n?)+/, PAGES = ['index.html', 'el/index.html', 'en/index.html'].filter(f => fs.existsSync(path.join(ROOT, f)) && LINKS.test(read(f))), html = {}; if (!PAGES.includes('index.html')) throw new Error('index.html has no list of modules');
 for (const f of PAGES) html[f] = read(f).replace(LINKS, () => [...seen].filter(q => q !== 'js/app.js').map(q => '<link rel="modulepreload" fetchpriority="low" href="/' + q + '">').join('\n') + '\n').replace(/<meta name="version" content="[^"]*">\r?\n/, '');
-const hash = b => 'sha256-' + crypto.createHash('sha256').update(b).digest('base64'), files = walk().filter(f => !PAGES.includes(f) && !/^(_headers|_redirects|sw\.js|404\.html|404\.css|share\.jpg|robots\.txt|sitemap\.xml)$|\.json$|^see\/|^js\/vendor\/ort\/ort-gpu/.test(f)), list = files.map(f => [f, hash(fs.readFileSync(path.join(ROOT, f)))]);
+const hash = b => 'sha256-' + crypto.createHash('sha256').update(b).digest('base64'), files = walk().filter(f => !PAGES.includes(f) && !/^(_headers|_redirects|sw\.js|404\.html|404\.css|share\.jpg|robots\.txt|sitemap\.xml)$|\.json$|^see\/|^shots\/|^js\/vendor\/ort\/ort-gpu/.test(f)), list = files.map(f => [f, hash(fs.readFileSync(path.join(ROOT, f)))]);
 const V = 'pithami2-' + crypto.createHash('sha256').update(JSON.stringify(html) + JSON.stringify(list)).digest('hex').slice(0, 10); for (const f of PAGES) { html[f] = html[f].replace('<link rel="manifest"', () => '<meta name="version" content="' + V + '">\n<link rel="manifest"'); list.push([f, hash(html[f])]); } list.sort((a, b) => a[0] < b[0] ? -1 : 1);
 if (!files.length || !fs.existsSync(path.join(ROOT, '404.html'))) throw new Error('404.html is missing: without it the host answers every wrong address with the first page');
 const allSet = new Set(list.map(([f]) => f));
@@ -38,7 +38,7 @@ const coreJs = graph([
 ]);
 const coreStatic = [
   ...PAGES, 'app.css', 'quick-fit.css', 'start.css', 'more.css', 'way.css', 'letter.css',
-  'app.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'
+  'app.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-mask.png'
 ];
 const coreList = [...new Set([...coreStatic, ...coreJs])].filter(f => allSet.has(f)).sort();
 const sw = read('sw.js')

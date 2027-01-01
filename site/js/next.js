@@ -25,6 +25,7 @@ export const NEXT = [
   'js/onward.js',
   'js/move-kit.js',
   'js/words-move.js',
+  'js/install.js',
   'js/screens/size.js',
   'js/screens/capture.js',
   'js/scan.js',

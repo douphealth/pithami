@@ -5,6 +5,7 @@ import { walls, onWall, bounds } from '../geom.js';
 import { palette, tape, floor as drawFloor, shell, opening, roundPath, mix, trace, NUM, T, FLOORS } from '../draw.js';
 import { h, add, icon, btn, tapeBox, say } from '../dom.js';
 import { addOpening } from '../fit.js';
+import { stamp } from '../sure.js';
 import { ready, Board, numBox, choice, num, metre } from '../way-parts.js';
 import { USUAL, measure, paint, boards, tiles, skirting, paper, curtain, pieces } from '../materials.js';
 export { ready };
@@ -78,7 +79,7 @@ function live(A) { clearTimeout(timer); timer = setTimeout(() => { if (S.screen 
 function set(A, k, o, redraw) { Object.assign(settings()[k], o); saveSoon(); if (redraw) { save(); A.draw(); } else live(A); }
 const nb = (A, k, key, label, o) => { const s = settings()[k], v = values()[k]; return numBox({ id: 'wm-' + key, label, value: v[key], usual: s[key] === undefined && !o.set, min: o.min, max: o.max, step: o.step || 1, dec: o.dec || 0, unit: o.unit, on: x => { const l = document.querySelector(`label[for="wm-${key}"] small`); if (l) l.remove(); set(A, k, { [key]: x }); }, end: () => save() }); };
 const tb = (A, k, key, label, a, b, metres) => { const s = settings()[k], v = values()[k], e = tapeBox({ id: 'wm-' + key, label, value: v[key], min: a, max: b, steps: true, metres, on: x => { const l = document.querySelector(`label[for="wm-${key}"] small`); if (l) l.remove(); set(A, k, { [key]: x }); }, end: () => save(), wrong(small) { say(t(small ? 'least' : 'most', { cm: small ? a : b })); } }).el; if (s[key] === undefined) e.querySelector('label').append(h('small', null, ' ' + t('wa_usual'))); return e; };
-const high = A => { const e = tapeBox({ id: 'wm-H', label: t('wa_height'), value: S.room.h, min: 150, max: 900, steps: true, metres: true, start() { mark(); A.undoButtons(); }, on(v) { S.room.h = v; S.room.guess.height = false; settings().h = 1; const l = document.querySelector('label[for="wm-H"] small'); if (l) l.remove(); A.changed(true); live(A); }, end() { unmark(); A.changed(); } }).el; if (usualH()) e.querySelector('label').append(h('small', null, ' ' + t('wa_usual'))); return e; };
+const high = A => { const e = tapeBox({ id: 'wm-H', label: t('wa_height'), value: S.room.h, min: 150, max: 900, steps: true, metres: true, start() { mark(); A.undoButtons(); }, on(v) { S.room.h = v; S.room.sure = { ...(S.room.sure || {}), h: stamp(v, 'typed') }; S.room.guess.height = false; S.room.guess.verified = false; settings().h = 1; const l = document.querySelector('label[for="wm-H"] small'); if (l) l.remove(); A.changed(true); live(A); }, end() { unmark(); A.changed(); } }).el; if (usualH()) e.querySelector('label').append(h('small', null, ' ' + t('wa_usual'))); return e; };
 
 const FORM = {
   paint: (A, v) => [h('div', { cls: 'pair' }, nb(A, 'paint', 'cover', t('wa_cover'), { min: 1, max: 30, unit: t('wa_sq') }), high(A)), choice(t('wa_coats'), [1, 2, 3].map(n => [n, n + ' ' + (n === 1 ? t('wa_coat1') : t('wa_coats2'))]), v.coats, n => set(A, 'paint', { coats: n }, 1)), choice(t('wa_ceil'), [[false, t('wa_walls')], [true, t('wa_ceil')]], !!v.ceiling, x => set(A, 'paint', { ceiling: x }, 1))],

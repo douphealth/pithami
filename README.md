@@ -87,7 +87,7 @@ node test/stamp.mjs     # writes the version and the file hashes into sw.js and 
 npm test                # checks the stamp, room fit, limits, openings, delivery, share links, scan files, payments with a pretend Stripe and the static pages
 npm run test:mobile     # small phones: the first check from typing to the door, and every screen in both languages without raw words
 npm run test:new        # version 10 in a real Chrome: waiting state, four answers, scan, comparison, report, offline, keyboard
-npm run test:regressions # faults that were once there: snapping to a wall, a deleted photo that came back, the first picture that jumped, 3D without internet after an update
+npm run test:regressions # faults that were once there: snapping to a wall, a deleted photo that came back, the first picture that jumped, 3D without internet after an update, rooms that were lost or doubled, and wrong answers about doors, packs and products
 node test/serve.mjs     # http://127.0.0.1:8886
 ```
 

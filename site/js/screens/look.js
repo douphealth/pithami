@@ -71,7 +71,7 @@ function overlay() {
   if (tab === 'light' && hasWin()) { const D = list('lo_dirs'), dir = a => D[Math.round(a / 45) % 8]; comp = new Compass({ label: t('lo_compass', { d: '' }).replace(/\s*\.?\s*$/, ''), north: t('lo_N'), say: a => t('lo_compass', { d: dir(a) }), on: (a, held) => { turnTo(a, held); } }); comp.room = clean(S.room); comp.a = turnOf(); over.append(comp.cv); comp.draw(); follow(); }
 }
 /* the compass lies like the picture: it follows when the picture is turned */
-function follow() { let last = NaN; const f = () => { if (!comp || !V || !comp.cv.isConnected) return; const y = V.flat ? 0 : V.inTo ? -V.me.yaw : V.cam.yaw; if (Math.abs(y - last) > 0.004) { last = y; comp.set({ yaw: y }); } requestAnimationFrame(f); }; f(); }
+function follow() { const me = comp; let last = NaN, still = 0; const f = () => { if (comp !== me || !V || !me.cv.isConnected) return; const y = V.flat ? 0 : V.inTo ? -V.me.yaw : V.cam.yaw; if (Math.abs(y - last) > 0.004) { last = y; still = 0; me.set({ yaw: y }); } else still++; if (still < 30) requestAnimationFrame(f); else setTimeout(f, 150); }; f(); } // one for each compass, and hardly any work while nothing turns
 
 /* ---------- head: always an answer ---------- */
 const spanText = L => L.slice(0, 2).map(([a, z]) => t(clockText(a) === clockText(z) ? 'lo_brief' : 'lo_from', { a: clockText(a), z: clockText(z) })).join(t('lo_and'));

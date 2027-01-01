@@ -143,7 +143,7 @@ export class Stage {
   async take(w, h, o = {}) {
     const { cam, pad, hot, wipe } = this, was = this.p.want, u = this.in, cut = this.cut; cancelAnimationFrame(this.raf); this.raf = 0; const alive = this.alive; this.alive = false; // nothing else may draw meanwhile
     try { this.hot = null; this.wipe = undefined; this.pad = { l: 0, r: 0, t: 0, b: 0, ...(o.pad || {}) }; if (o.inside === false) this.in = 0; if (o.cam) { this.cam = { zoom: 1, pan: [0, 0], ...o.cam }; const s = [Math.sin(this.cam.yaw), Math.cos(this.cam.yaw)]; this.cut = this.ws.map(q => (q.n[0] * s[0] + q.n[1] * s[1] >= -0.08 ? 1 : 0)); } if (o.light) this.p.setLight(o.light); const v = this.view(w, h, true); if (this.in > 0) v.roof = true; if (o.tapes === false) v.tapes = null; return await this.p.still(v, w, h, o.passes || 48, o.limit); }
-    finally { Object.assign(this, { cam, pad, hot, wipe, in: u, cut, alive }); if (o.light) this.p.setLight(was); if (alive) this.touch(); }
+    finally { Object.assign(this, { cam, pad, hot, wipe, in: u, cut, alive: alive && !this.gone }); if (this.alive) { if (o.light) this.p.setLight(was); this.touch(); } }
   }
   /* a picture to share, on paper colour */
   async picture(w = 1200, h = 1200) {
@@ -151,5 +151,5 @@ export class Stage {
     if (this.lost) drawFlat(x, this.room, { x: w * 0.04, y: h * 0.04, w: w * 0.92, h: h * 0.92, pose: this.pose }); else { const pad = this.pad, hot = this.hot; this.pad = { l: 0, r: 0, t: 0, b: 0 }; this.hot = null; const v = this.view(w, h, true); this.pad = pad; this.hot = hot; cancelAnimationFrame(this.raf); this.raf = 0; try { x.drawImage(await this.p.still(v, w, h, 48), 0, 0); } finally { this.touch(); } }
     return new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
   }
-  stop() { this.alive = false; cancelAnimationFrame(this.raf); this.raf = 0; this.off.forEach(f => f()); this.ro.disconnect(); this.plan(false); this.asIs(null); cancelAnimationFrame(this.raf); this.raf = 0; this.p.end(); this.cv.remove(); }
+  stop() { this.gone = true; this.alive = false; cancelAnimationFrame(this.raf); this.raf = 0; this.off.forEach(f => f()); this.ro.disconnect(); this.plan(false); this.asIs(null); cancelAnimationFrame(this.raf); this.raf = 0; this.p.end(); this.cv.remove(); }
 }

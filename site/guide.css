@@ -7,6 +7,13 @@ header{border-bottom:1px solid var(--rule);padding:10px 0 22px}
 header a:first-child{font-size:1.4rem;text-decoration:none;font-weight:800;border-left:20px solid #ffce1f;padding-left:9px}
 a{color:inherit;text-underline-offset:4px;padding-block:9px}
 h1{font-size:clamp(2.35rem,6.6vw,4.2rem);line-height:1.03;letter-spacing:-.04em;margin:1.1em 0 .45em;text-wrap:balance}
+h2{font-size:clamp(1.35rem,3.4vw,1.75rem);line-height:1.15;letter-spacing:-.02em;margin:1.7em 0 .5em;text-wrap:balance}
+article p,li{text-wrap:pretty}
+ul{padding-left:1.1em}li{margin:.4em 0}
+.t{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--rule);font-weight:400}
+thead th{font-weight:700;vertical-align:bottom}
 .open{display:inline-block;background:var(--ink);color:var(--paper);border-radius:14px;padding:14px 22px;text-decoration:none;font-weight:700;margin:8px 0}
 nav{border-top:1px solid var(--rule);padding-top:18px;margin-top:34px;justify-content:flex-start}
 @media(prefers-color-scheme:dark){:root{--ink:#e0f0ea;--paper:#10211e;--rule:#597971}}

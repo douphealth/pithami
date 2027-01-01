@@ -1,6 +1,7 @@
 import { $, h, add, icon, btn, sheet, shut } from '../dom.js';
 import { t, lang, thing } from '../words.js';
 import { S, touched, openRoom, meta } from '../store.js';
+import { pack } from '../share-code.js';
 import { choices, limits, units, understand, readDims, preset, measure, place, adoptPose, asRoom } from '../quick-fit.js';
 import { paintTrial } from '../quick-drawing.js';
 import { roads, shot, kept, units as applyPlannerUnit } from '../start-kit.js';
@@ -162,12 +163,14 @@ function glyph(kind) {
 
 /* next: 'answer', the plan; 'way', whether it comes through the door */
 function plan(A, next = 'answer') {
-  const r = asRoom(trial);
+  const r = asRoom(trial), had = S.rooms.find(q => q.items.length && pack(q) === pack(r));
   // A new planner follows the trial units. Leave an existing planner preference alone.
   if (!kept().unit && !S.rooms.some(touched)) {
     kept().unit = u === 'in' ? 'ft' : 'm';
     applyPlannerUnit();
   }
+  // The same check once more: the room it made before, if nothing was changed there.
+  if (had) { openRoom(had.id); S.sel = had.items[0].id; A.go(next); return; }
   // Reuse only the untouched shell. Never replace a measured room, even by accident.
   if (!touched(S.room)) r.id = S.room.id;
   A.use(r); openRoom(r.id); S.sel = r.items[0].id;

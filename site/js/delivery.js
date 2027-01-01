@@ -6,8 +6,9 @@ export const TURN_KINDS = new Set(['side', 'corner', 'stairs', 'turn']);
 
 export function linkDoor(o, room) {
   o.set ||= {};
-  const door = room.openings.find(d => d.id === o.room && ['door','opening'].includes(d.kind));
-  if (!door) { delete o.room; return; }
+  const doors = room.openings.filter(d => ['door','opening'].includes(d.kind)), door = doors.find(d => d.id === o.room) || doors[0];
+  if (!door) return; // taken out, and perhaps back in a moment
+  o.room = door.id; // the guessed door was replaced by the real one: that is the door of this way now
   for (const k of ['w','h']) if (!o.set[k]) o[k] = door[k];
 }
 /* Explicit distinction between linked room door and independent route overrides. */

@@ -15,12 +15,46 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same pull request stops the older run. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  unit-and-browser-qa:
+  # The checks run side by side, grouped so that every group takes about as long as the others.
+  qa:
+    name: qa (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: unit, quick fit, phones, routes
+            run: |
+              npm test
+              npm run test:quick
+              npm run test:mobile
+              npm run test:routes
+          - name: offline, core flows, camera aiming
+            run: |
+              npm run test:browser
+              npm run test:new
+              npm run test:aim-photo
+          - name: remediation gates
+            run: npm run test:remediation
+          - name: full acceptance
+            run: npm run test:acceptance
+          - name: faults that must not come back
+            run: npm run test:regressions
     steps:
+      # without the 187 MB of the second look (site/see/big-*), which no check here opens
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/site/see/big-*
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -29,50 +63,28 @@ jobs:
         run: npm ci
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
-      - name: Stamp check and deterministic unit tests
-        run: npm test
-      - name: Browser E2E — Quick Fit
+      - name: Checks
         env:
           NO_SANDBOX: "1"
-        run: npm run test:quick
-      - name: Browser E2E — Phones, every screen in both languages
-        env:
-          NO_SANDBOX: "1"
-        run: npm run test:mobile
-      - name: Browser E2E — Bilingual Routes
-        env:
-          NO_SANDBOX: "1"
-        run: npm run test:routes
-      - name: Browser E2E — Reliability, SW & Offline
-        env:
-          NO_SANDBOX: "1"
-        run: npm run test:browser
-      - name: Browser E2E — v10 Core Flows
-        env:
-          NO_SANDBOX: "1"
-        run: npm run test:new
-      - name: Browser E2E — Remediation Gates (P0.1–P1.2)
-        env:
-          NO_SANDBOX: "1"
-        run: npm run test:remediation
-      - name: Browser E2E — Full End-to-End Acceptance (P0.1–P1.2, SQLite Payment Funnel, A4/Letter, AXTree)
-        env:
-          NO_SANDBOX: "1"
-        run: npm run test:acceptance
-      - name: Browser E2E — Camera Floor-Corner Aiming & 3D 8-Chair Fidelity
-        env:
-          NO_SANDBOX: "1"
-        run: npm run test:aim-photo
-      - name: Browser E2E — Faults that must not come back
-        env:
-          NO_SANDBOX: "1"
-        run: npm run test:regressions
+        run: ${{ matrix.run }}
+
+  # One answer for all of them. A group that failed, was cancelled or was skipped is not a pass.
+  unit-and-browser-qa:
+    needs: qa
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every group passed
+        run: test "${{ needs.qa.result }}" = success
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: site/sw.js
+          sparse-checkout-cone-mode: false
       - name: Publish release version marker and test summary
-        if: always()
         run: |
           node -e "const fs=require('fs'),sw=fs.readFileSync('site/sw.js','utf8');const v=sw.match(/const V = '([^']+)'/)[1];const core=(sw.match(/const CORE = \[([\s\S]*?)\];/)[1].match(/'[^']+'/g)||[]).length;const files=(sw.match(/: 'sha256-/g)||[]).length;fs.writeFileSync('qa-summary.json',JSON.stringify({commit:process.env.GITHUB_SHA,version:v,coreFiles:core,manifestFiles:files,timestamp:new Date().toISOString()},null,2));"
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: qa-report
           path: qa-summary.json

@@ -155,6 +155,8 @@ const inAddress = r => { try { if (typeof history === 'undefined' || typeof loca
 
 function broadcast(msg) { try { if (channel) channel.postMessage({ ...msg, from: TAB_ID }); } catch { } }
 
+/* there is space again: the copy in the address would come back as an old second room */
+const offAddress = () => { try { if (/[#&]r=/.test(location.hash)) history.replaceState({ ...history.state, mine: undefined }, '', location.pathname + location.search); } catch { } };
 /* Transactional read-merge-write: only locally modified rooms/fields are written; remote edits to other rooms are preserved. */
 export function save(opts = {}) {
   const r = S.room; if (!r) return;
@@ -279,6 +281,7 @@ export function save(opts = {}) {
     for (const [k, v] of Object.entries(mergedMeta)) if (S.meta[k] !== v) S.meta[k] = v;
     S.sel = nextSel;
     S.gone = [];
+    if (S.full || typeof history !== 'undefined' && history.state && history.state.mine) offAddress();
     S.full = false;
     snapshotBase(mergedRevs);
     syncConflictsFromMeta();
@@ -365,6 +368,7 @@ export function syncNow() {
     S.rooms = nextRooms;
     S.room = S.rooms.find(q => q.id === S.room.id) || S.rooms[0];
     if (S.sel && !S.room.items.some(i => i.id === S.sel)) S.sel = null;
+    if (activeChanged) forget(); // undo would take back what the other tab did
     syncConflictsFromMeta();
     notify({ type: 'sync', activeChanged });
   }
@@ -423,13 +427,15 @@ let marked = '';
 export function mark() { marked = tell(snap()); if (S.back[S.back.length - 1] !== marked) S.back.push(marked); if (S.back.length > 60) S.back.shift(); S.fwd = []; if (!past) past = setTimeout(savePast, 300); }
 /* after a change that came to nothing: forget the step */
 export function unmark() { if (S.back[S.back.length - 1] === snap()) S.back.pop(); }
-function swap(from, to) { let x; do { x = from.pop(); } while (x && x === snap()); if (!x) return false; const r = clean(JSON.parse(x)); if (!r) return false; to.push(tell(snap())); recall(x); put(r); savePast(); return true; }
+function swap(from, to) { let x; do { x = from.pop(); } while (x && x === snap()); if (!x) return false; const r = clean(JSON.parse(x)); if (!r) return false; if (r.id === S.room.id) { if (S.room.name) r.name = S.room.name; else delete r.name; } /* a new name is no step */ to.push(tell(snap())); recall(x); put(r); savePast(); return true; }
 export const undo = () => swap(S.back, S.fwd), redo = () => swap(S.fwd, S.back);
 /* the room as it is from now on */
 export function put(r) { const i = S.rooms.findIndex(q => q.id === r.id); if (i >= 0) S.rooms[i] = r; else S.rooms.push(r); S.room = r; if (S.sel && !r.items.some(q => q.id === S.sel)) S.sel = null; save(); }
 
 export function newRoom() { const r = firstRoom(); r.id = freshId(); S.rooms.push(r); openRoom(r.id); return r; }
 export function openRoom(id) { const r = S.rooms.find(q => q.id === id); if (!r) return; S.room = r; S.sel = null; S.back = []; S.fwd = []; save(); savePast(); }
+/* the steps no longer lead anywhere sensible (a piece went to another room, another tab changed this one): also the copy that outlives a reload */
+export function forget() { S.back = []; S.fwd = []; savePast(); }
 export function removeRoom(id) { const i = S.rooms.findIndex(q => q.id === id); if (i < 0) return null; const [r] = S.rooms.splice(i, 1), was = clone(S.meta[id]); S.gone.push(id); if (S.room.id === id) { if (S.rooms.length) openRoom(S.rooms.slice().sort((a, b) => (meta(b.id).t || 0) - (meta(a.id).t || 0))[0].id); else newRoom(); } save(); return () => { S.gone = S.gone.filter(q => q !== id); S.rooms.splice(i, 0, r); if (was) S.meta[id] = was; openRoom(id); }; } // the way in, its boxes and where the room came from belong to it
 /* did the person do anything with it? An untouched example is no room of theirs. */
 export const touched = r => r.items.length > 0 || !r.guess.size || !r.guess.door || !!r.name || !!(S.meta[r.id] && S.meta[r.id].mine);

@@ -2,7 +2,7 @@
 import { S, load, save, saveSoon, flush, mark, unmark, undo, redo, meta, touched, nameOf, onSync, resolveConflict } from './store.js';
 import { t, lang, setLang, metres } from './words.js';
 import { $, h, icon, btn, say, hush, sheet, shut, sheetOpen, fitWord } from './dom.js';
-import { bounds } from './geom.js';
+import { bounds, simple, area } from './geom.js';
 import { reshape } from './fit.js';
 import home from './screens/home.js';
 import { units } from './start-kit.js';
@@ -14,7 +14,7 @@ let bootSize = ['4.20', '3.40'], sizeAdopted = false, warmed = false, planReady 
 /* a line at the top as soon as a tap takes longer than a moment */
 const waiting = on => { clearTimeout(slow); if (on) slow = setTimeout(() => document.documentElement.classList.add('loading'), 160); else document.documentElement.classList.remove('loading'); };
 const stubPlan = { set() { }, ask() { }, fit() { }, walk() { }, whole() { }, z: { k: 1 }, t: {}, w: null };
-const ensurePlan = () => planReady || (planReady = import('./plan.js').then(m => { A.plan = new m.Plan($('#plan'), on); return A.plan; }));
+const ensurePlan = () => planReady || (planReady = import('./plan.js').then(m => { A.plan = new m.Plan($('#plan'), on); return A.plan; }).catch(e => { planReady = null; throw e; })); // a failed load is tried again at the next tap
 const on = {}; for (const k of ['grab', 'live', 'drop', 'pick', 'open', 'place', 'gap', 'wall', 'pull', 'slide', 'spot', 'locked', 'zoom']) on[k] = (...a) => { const f = SC[S.screen].on && SC[S.screen].on[k] || common[k]; if (f) return f(A, ...a); }; on.trouble = e => { console.warn(e); boot.trouble(e && e.message || e); };
 
 export const A = {
@@ -29,7 +29,7 @@ export const A = {
       if (!loaded) hush(); waiting(true);
       Promise.all([needPlan ? ensurePlan() : null, !SC[name] && LATER[name] ? import(`./screens/${LATER[name]}.js`).then(m => Promise.resolve(m.ready).then(() => { const mod = name === 'window' ? m.windows : m[name] || m.default; SC[name] = mod; if (name === 'size' && !sizeAdopted && mod.adopt) { sizeAdopted = true; mod.adopt(A, bootSize[0], bootSize[1]); } })) : null])
         .then(() => { if (turn === A.turn) { waiting(false); A.go(name, how, true); } })
-        .catch(e => { if (turn !== A.turn) return; waiting(false); A.lost(e); if (how === 'pop' || S.screen === 'home') A.go('home', 'same'); });
+        .catch(e => { if (turn !== A.turn) return; waiting(false); if (how === 'pop' || S.screen === 'home') A.go('home', 'same'); A.lost(e); }); // in this order: a new screen takes the message away
       return;
     } // screens and 2D plan canvas are fetched when somebody leaves Quick Fit
     waiting(false); if (name !== 'home' && name !== 'quick') A.warm();
@@ -77,7 +77,7 @@ export const A = {
 const STEP = { scan: 'scan_start', snap: 'scan_start', aim: 'scan_start', got: 'scan_done', answer: 'fit_check', compare: 'compare_view' };
 const common = {
   grab() { mark(); A.base = JSON.parse(JSON.stringify(S.room)); A.undoButtons(); },
-  pull(_, poly) { const b = bounds(poly), r = reshape(A.base, poly); if (b[2] - b[0] < 100 || b[3] - b[1] < 100 || b[2] - b[0] > 1500 || b[3] - b[1] > 1500 || poly.some((p, i) => { const q = poly[(i + 1) % poly.length], a = A.base.poly[i], c = A.base.poly[(i + 1) % poly.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.min(15, 0.9 * Math.hypot(c[0] - a[0], c[1] - a[1])) || (q[0] - p[0]) * (c[0] - a[0]) + (q[1] - p[1]) * (c[1] - a[1]) <= 0; })) return; r.guess.size = false; A.use(r); A.changed(true); if (A.sc.live) A.sc.live(A); },
+  pull(_, poly) { const b = bounds(poly), r = reshape(A.base, poly); if (b[2] - b[0] < 100 || b[3] - b[1] < 100 || b[2] - b[0] > 1500 || b[3] - b[1] > 1500 || !simple(poly) || area(poly) < 10000 || poly.some((p, i) => { const q = poly[(i + 1) % poly.length], a = A.base.poly[i], c = A.base.poly[(i + 1) % poly.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.min(15, 0.9 * Math.hypot(c[0] - a[0], c[1] - a[1])) || (q[0] - p[0]) * (c[0] - a[0]) + (q[1] - p[1]) * (c[1] - a[1]) <= 0; })) return; r.guess.size = false; A.use(r); A.changed(true); if (A.sc.live) A.sc.live(A); },
   slide(_, r) { A.use(r); r.guess = { ...r.guess }; A.changed(true); },
   drop() { unmark(); A.changed(); },
   zoom(_, z) { const o = $('#over'); let b = $('#b-whole'); if (z && !b) { b = btn(t('r_whole'), () => A.plan.whole(), 'ic', 'whole'); b.id = 'b-whole'; o.prepend(b); } else if (!z && b) b.remove(); }
@@ -101,7 +101,7 @@ function measure() { const v = window.visualViewport, H = Math.round(v && v.scal
 function start() {
   const ROAD = /^#(aim|scan|snap|photo|way|materials|size|trace|kinds|quick|capture|compare)$/, called = ROAD.exec(location.hash), got = load(), early = boot.early.slice(), len = $('#len').value, wid = $('#wid').value; bootSize = [len, wid]; document.documentElement.lang = lang(); document.title = t('title'); chrome(); $('#app').classList.remove('fit-start'); measure(); $('#start')?.remove(); $('#b-tools')?.remove(); A.plan = stubPlan;
   $('#b-back').onclick = () => A.back(); $('#b-undo').onclick = () => A.step(undo); $('#b-redo').onclick = () => A.step(redo); $('#b-more').onclick = () => A.menu(); $('#b-lang').onclick = () => A.language(lang() === 'el' ? 'en' : 'el');
-  units(); /* a room that was just measured and not kept yet comes back, also when it is the first thing this person ever did here */ const asleep = S.screen === 'got' && S.meta.start && S.meta.start.got, to = called ? 'home' : asleep ? 'got' : history.state && /^(trace|snap)$/.test(history.state.s) && !got.got && !got.bad ? history.state.s : S.first || !(got.got || got.bad || got.again) || !got.got && /^(snap|scan|got)$/.test(S.screen) ? 'home' : S.screen; A.go(LATER[to] ? 'home' : to, 'same'); if (LATER[to]) A.go(to, 'same'); const follow = q => { if (!q) return; if (location.hash) try { history.replaceState(history.state, '', location.pathname + location.search); } catch { } A.go(q[1] === 'photo' ? 'snap' : q[1]); }; follow(called); addEventListener('hashchange', () => follow(ROAD.exec(location.hash)));
+  units(); /* a room that was just measured and not kept yet comes back, also when it is the first thing this person ever did here */ const asleep = S.screen === 'got' && S.meta.start && S.meta.start.got, to = called ? 'home' : asleep ? 'got' : history.state && /^(trace|snap)$/.test(history.state.s) && !got.got && !got.bad ? history.state.s : S.first || !(got.got || got.bad || got.again) || !got.got && /^(snap|scan|got)$/.test(S.screen) ? 'home' : S.screen; A.go(LATER[to] ? 'home' : to, 'same'); if (LATER[to]) A.go(to, 'same'); const follow = q => { if (!q) return; if (location.hash) try { history.replaceState(history.state, '', location.pathname + location.search); } catch { } A.go(q[1] === 'photo' ? 'snap' : q[1]); }; follow(called); addEventListener('hashchange', () => { if (/[#&]r=/.test(location.hash)) { location.reload(); return; } follow(ROAD.exec(location.hash)); }); // a room that was sent, opened in a tab where the app already runs
   addEventListener('popstate', e => { const s = e.state && e.state.s; if (sheetOpen()) { shut(); try { history.pushState({ s: S.screen, n: (e.state && e.state.n || 0) + 1 }, ''); } catch { } return; } if (A.sc && A.sc.pop && s !== S.screen && A.sc.pop()) { try { history.pushState({ s: S.screen, n: (e.state && e.state.n || 0) + 1 }, ''); } catch { } return; } A.go(s && (SC[s] || LATER[s]) ? s : 'home', 'pop'); });
   const v = window.visualViewport; if (v) { v.addEventListener('resize', measure); v.addEventListener('scroll', measure); } addEventListener('resize', measure); addEventListener('orientationchange', () => setTimeout(measure, 250));
   for (const q of [darkQ, calmQ, wide]) { const f = () => { A.draw(); A.fitHead(); }; if (q.addEventListener) q.addEventListener('change', f); else q.addListener(f); }

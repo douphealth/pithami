@@ -229,5 +229,5 @@
 /* somebody who has a room sees the rooms next, not this first screen */
 .again:not(.live) #b-tools { display: none; }
 /* the app on the phone or the computer: offered at the end, never inside the installed app */
-#b-put, .b-put { justify-self: center; min-height: 44px; color: var(--ink); font-size: .92rem; gap: 6px; } :is(#b-put, .b-put) .ico { width: 18px; height: 18px; }
+#b-put, .b-put { justify-self: center; min-height: 44px; color: var(--ink); font-size: .92rem; gap: 6px; } #b-put { margin-block: -9px -8px; } :is(#b-put, .b-put) .ico { width: 18px; height: 18px; }
 @media (display-mode: standalone) { #b-put, .b-put { display: none !important; } }

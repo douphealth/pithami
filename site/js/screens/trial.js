@@ -10,7 +10,10 @@ import { roads, shot, kept, units as applyPlannerUnit } from '../start-kit.js';
 const tr = (en, el) => lang() === 'el' ? el : en;
 const room = () => tr('Room', 'Δωμάτιο');
 const edit = () => tr('Measurements', 'Διαστάσεις');
-const title = () => tr('Will it fit?', 'Χωράει;');
+const TITLE = { sofa: ['Will this sofa fit?', 'Χωράει αυτός ο καναπές;'], bed: ['Will this bed fit?', 'Χωράει αυτό το κρεβάτι;'], desk: ['Will this desk fit?', 'Χωράει αυτό το γραφείο;'], wardrobe: ['Will this wardrobe fit?', 'Χωράει αυτή η ντουλάπα;'] };
+const title = () => tr(...(TITLE[trial.kind] || TITLE.sofa));
+/* what happens here, in three words: the same in both static pages */
+const stages = () => [tr('Space', 'Χώρος'), tr('Furniture', 'Έπιπλο'), tr('Decision', 'Απόφαση')].flatMap((w, i) => [i ? ' ' : null, h('span', { cls: 'q-step' }, h('b', null, String(i + 1)), ' ' + w)]).filter(Boolean);
 const unitName = u => u === 'cm' ? tr('cm','εκ.') : u === 'm' ? tr('m','μ.') : tr('in','ίντσες');
 const num = (n, digits) => {
   const value = String(+n.toFixed(digits));
@@ -219,7 +222,6 @@ export function endTrial() {
 export function startTrial(A, el) {
   endTrial(); speak();
   $('#app').classList.add('fit-start');
-  A.head({ word:title(), sub:tr('Pick a piece and drag it into place.', 'Διάλεξε έπιπλο και σύρε το στη θέση του.') });
   const toolsButton=btn(tr('Tools','Εργαλεία'),()=>tools(A),'text','more');
   toolsButton.id='b-tools'; $('#top').append(toolsButton);
   const cv=h('canvas',{id:'q-plan',tabindex:'0',role:'application','aria-describedby':'q-help'});
@@ -227,9 +229,11 @@ export function startTrial(A, el) {
   const keep = state => { if(steps.length>=30) steps.shift(); steps.push(state); };
   const rotate=()=>{ keep(trial);trial=place({...trial,r:(trial.r+90)%360,autoAngle:false},trial.x,trial.y,false);render(); };
   const turn=btn(tr('Rotate 90°','Στροφή 90°'),rotate,'soft','turn');
-  turn.id='q-rotate';
+  turn.id='q-rotate'; turn.setAttribute('aria-label',tr('Rotate 90°','Στροφή 90°')); turn.lastChild.replaceChildren(tr('Rotate','Στροφή'),h('span',{cls:'q-deg'},' 90°'));
   const center=btn(tr('Center','Κέντρο'),()=>{keep(trial);trial=adoptPose(trial);render();},'soft','whole');
-  const actions=h('div',{cls:'q-actions'},undo,turn,center);
+  /* the same numbers in space: only once they are the person's own, because this makes a room of them */
+  const cube=btn('3D',()=>{plan(A);import('../views.js').then(v=>v.show(A,'3d')).catch(A.lost);},'soft','cube'); cube.id='q-3d'; cube.setAttribute('aria-label',tr('See it in 3D','Δες το σε 3D'));
+  const actions=h('div',{cls:'q-actions'},undo,turn,center,cube);
   const help=h('span',{cls:'vh',id:'q-help'});
   const stage=h('div',{id:'trial'},badge,cv,actions,
     help);
@@ -244,21 +248,22 @@ export function startTrial(A, el) {
   const space=row('W'), item=row('w');
   const check=h('div',{id:'q-result',role:'status','aria-live':'polite','aria-atomic':'true'});
   const limit=h('p',{cls:'q-limit'});
-  const main=btn('',()=>trial.custom ? plan(A) : change(),'main','ruler');
+  const main=btn('',()=>trial.custom ? plan(A) : change(),'soft','ruler');
   main.id='b-fit';
-  const scan=btn(tr('Scan my room','Σκανάρισε το δωμάτιό μου'),()=>A.go('capture'),'soft','camera'); scan.id='b-capture';
+  const scan=btn(tr('Scan my room','Σκάναρε τον χώρο μου'),()=>A.go('capture'),'main','camera'); scan.id='b-capture';
   const door=btn(tr('Will it go through the door?','Περνάει από την πόρτα;'),()=>plan(A,'way'),'soft','come'); door.id='b-door';
   const put=btn(tr('Install the app','Εγκατάσταση της εφαρμογής'),()=>A.install(),'text','plus'); put.id='b-put';
-  add(el,presets,h('div',{cls:'q-dims'},space,item), check, main, scan, door, limit, put);
+  add(el,presets,h('div',{cls:'q-dims'},space,item), check, scan, main, door, limit, put);
 
-  let v, gesture, frame=0;
+  let v, gesture, frame=0, asked='';
   const draw=()=>{ frame=0; v=paintTrial(cv,trial,size,A.dark); };
   function render() {
     const p=trial, m=measure(p);
+    if(asked!==p.kind) { asked=p.kind; A.head({ word:title(), sub:stages() }); }
     help.textContent=u==='in' ? tr('Arrow keys move 1 inch. Shift moves 5 inches. R rotates.','Μετακίνηση με βέλη ανά 1 ίντσα, με Shift ανά 5. Στροφή με R.') :
       tr('Arrow keys move 1 cm. Shift moves 5 cm. R rotates.','Μετακίνηση με βέλη ανά 1 εκ., με Shift ανά 5 εκ. Στροφή με R.');
     for(const b of presets.children) b.setAttribute('aria-pressed',String(b.dataset.piece===p.kind));
-    badge.textContent=!p.entered ? tr('Example room','Παράδειγμα δωματίου') :
+    badge.textContent=!p.entered ? tr('Example. Drag it into place.','Παράδειγμα. Σύρε το στη θέση του.') :
       p.custom ? tr('Your dimensions','Οι διαστάσεις σου') : tr('Sample furniture','Ενδεικτικό έπιπλο');
     space.firstChild.textContent=room(); space.children[1].textContent=dims(p.W,p.D,p.H);
     item.firstChild.textContent=thing(p.kind); item.children[1].textContent=dims(p.w,p.d,p.h);
@@ -269,9 +274,10 @@ export function startTrial(A, el) {
       m.height==null ? tr('Floor only. Height, doors and access are unchecked.','Μόνο δάπεδο. Δεν ελέγχθηκαν ύψος, πόρτες και πρόσβαση.') :
       tr('Doors, assembly and walking space are unchecked.','Δεν ελέγχθηκαν πόρτες, συναρμολόγηση και χώρος κίνησης.');
     main.replaceChildren(icon(p.custom?'plan':'ruler'),h('span',null,p.custom ?
-      tr('Continue in 2D','Συνέχεια σε κάτοψη') : tr('Use my measurements','Βάλε τις διαστάσεις σου')));
+      tr('Continue in 2D','Συνέχεια σε κάτοψη') : tr('Enter measurements','Βάλε διαστάσεις')));
+    main.className='b '+(p.custom?'main':'soft'); cube.hidden=!p.custom;
     // with the person's own sizes the next question is the door, not another way to measure
-    door.hidden=!p.custom||m.state==='no'; scan.hidden=!door.hidden;
+    door.hidden=!p.custom||m.state==='no'; scan.hidden=p.custom;
     remember();
     undo.disabled=!steps.length;
     cv.setAttribute('aria-label',[badge.textContent,space.children[1].textContent,thing(p.kind),

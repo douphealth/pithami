@@ -29,6 +29,7 @@ No price is decided yet. The price lives only in Stripe. The page and the server
 
 - `/api/checkout` makes the Checkout Session. It takes only the language from the page. Price, amount and addresses come from the settings and from Stripe.
 - The buyer gets a code of twelve signs. It is also in the description on Stripe's receipt. The server keeps only its fingerprint. "I have a code" opens the report on another device.
+- A live key with `SALES_LIVE=yes` still sells nothing until the same database holds one test-mode order that was paid, delivered, opened again with its code (`restored`) and refunded in full. `proved()` in `functions/_lib/shop.js` checks it. So steps 1, 5 and 6 below are not only advice: do 6 before 5, because a refunded report no longer opens. A database made before this column needs `ALTER TABLE orders ADD COLUMN restored INTEGER;`.
 - Access comes only from a signed webhook with the right session, amount and currency. Coming back from the payment page proves nothing.
 - Every event is safe to repeat. A row changes only from the state it expects, so nothing is delivered, counted or refunded twice.
 - A full refund in Stripe, or a dispute, closes the report. A partial refund does not.

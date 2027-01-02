@@ -42,6 +42,7 @@ jobs:
               npm run test:new
               npm run test:aim-photo
               npm run test:trust
+              npm run test:guide
           - name: remediation gates
             run: npm run test:remediation
           - name: full acceptance

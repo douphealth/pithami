@@ -24,7 +24,8 @@ const door = { kind: 'door', w: 80, h: 205, set: { w: 1, h: 1 }, sure: { w: M(80
 { const o = { kind: 'door', w: 80, h: 185, set: { w: 1, h: 1 } }, s = [200, 65, 190], r = shipment([o], [s], 3, sure(pass, firstRoom(), s.map(v => M(v, 'typed')))); assert.equal(r.state, 'no'); }
 
 /* limits, sources, times */
-assert.deepEqual(full(M(80, 'cal', { e: 3, t: Date.UTC(2026, 11, 29) })), { value: 80, low: 77, high: 83, source: 'cal', confidence: 'medium', time: '2026-12-29T00:00:00.000Z', verified: false, missing: false });
+assert.deepEqual(full(M(80, 'cal', { e: 3, t: Date.UTC(2026, 11, 29) })), { value: 80, low: 77, high: 83, source: 'cal', confidence: 'medium', time: '2026-12-29T00:00:00.000Z', verified: false, missing: false, limits: 'planning_margin' });
+assert.equal(full(M(80, 'tape')).limits, 'reading'); assert.deepEqual([full(M(80, 'lidar', { c: 'high' })).deviceRecognition, clean({ ...firstRoom(), h: 250, sure: { walls: [], h: M(250, 'lidar', { c: 'low' }) } }).sure.h.c], ['high', 'low'], 'the word of the device stays a word, apart from the margin');
 assert(soft(M(80, 'guess')) && soft(M(80, 'photo')) && soft(M(80, 'tape', { gone: true })) && !soft(M(80, 'typed')));
 const r0 = firstRoom(); assert(list(r0).every(q => q.m.s === 'guess')); assert.equal(wallM({ ...r0, guess: { ...r0.guess, size: false } }, 0).s, 'typed');
 
@@ -53,6 +54,11 @@ assert.equal(hardest(spot(...gap(203, 200, 0.3, 'tape'))).state, 'fits'); assert
 /* a piece of 240 in a room of 220, typed: no */
 { const [r, it] = gap(400, 110, 1, 'typed'); r.h = 220; r.sure.h = undefined; r.guess.height = true; it.h = 240; it.sure = { w: M(110, 'tape'), d: M(40, 'tape'), h: M(240, 'tape') }; const u = spot(r, it).find(q => q.axis === 'up'); assert.deepEqual([u.state, u.soft, askFor(u).what], ['unsure', true, 'height'], 'a ceiling that nobody measured makes nothing too tall: it is asked for'); it.h = 215; it.sure.h = M(215, 'tape'); assert.equal(spot(r, it).find(q => q.axis === 'up').state, 'unsure'); }
 { const [r, it] = gap(400, 110, 1, 'typed'); r.h = 220; r.sure.h = undefined; it.h = 240; assert.equal(spot(r, it).find(q => q.axis === 'up').state, 'no'); assert.equal(fitNow(...kindest(r, it, setSize)).state, 'no'); }
+/* a ceiling that nobody measured certifies nothing, however low the piece: on the floor it may still fit. A low sofa is not asked about it */
+{ const up = (h, H) => { const [r, it] = gap(400, 110, 0.3, 'tape'); it.h = h; it.sure = { w: M(110, 'tape'), d: M(40, 'tape'), h: M(h, 'tape') }; if (!H) { r.h = 270; r.guess.height = true; r.sure.h = undefined; } const L = spot(r, it); return [L.find(q => q.axis === 'up'), hardest(L)]; };
+  for (const h of [150, 180, 200, 269]) { const [u, H] = up(h); assert.deepEqual([u.state, u.open, H.axis, askFor(H).what], ['unsure', true, 'up', 'height'], h + ' cm'); assert.notEqual(H.state, 'fits'); }
+  { const [u, H] = up(83); assert.equal(u.state, 'unsure'); assert.equal(u.aside, true); assert.notEqual(H.axis, 'up'); assert.equal(H.state, 'fits'); }
+  assert.equal(up(180, true)[0].state, 'fits'); }
 /* two pieces side by side, both typed: standing flush is no doubt about the room */
 { const [r, it] = gap(400, 200, 0.3, 'tape'); r.items.push(make('sideboard', { w: 100, d: 40, h: 80, x: 350, y: 20, id: 'n' })); assert.equal(hardest(spot(r, it)).state, 'fits'); }
 

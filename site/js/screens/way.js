@@ -98,6 +98,14 @@ export function limitText(r) {
 }
 /* the name of one length of an obstacle, or of a side of the piece, for "measure …" */
 function question(R) { const r = R.all[R.at], p = askWay(r); if (!p) return null; return {p, i:R.at, text:askText(p,named(p.what === 'item' && !R.packed ? {...p,kind:R.it.kind === 'box' ? 'other' : R.it.kind} : p,null,p.what === 'way' ? {key:label(R.list[R.at],p.key),what:t('wa_'+R.list[R.at].kind)} : null))}; }
+/* what would change the answer of a way that is not open: legs off, packing off, the door off its hinges; one of them, or only all together. Worked out with the same sums; whether the legs do come off is for the person to look at */
+export function options(it, w = road()) {
+  const now = solve(it, w), R0 = { fits: 0, unsure: 1, tight: 1, no: 2 }, rank = r => r.each ? 0 : R0[r.state] ?? 3; if (now.at < 0 || rank(now) === 0) return [];
+  const legs = legsOf(it), off = offOf(w, it), K = [!now.packed && legs > 0 && 'legs', !now.packed && w.air > 1 && 'pack', w.list.some(o => o.kind === 'door' || o.kind === 'side') && 'leaf'].filter(k => k && !off[k]);
+  const go = keys => { const r = solve(it, w, { ...off, ...Object.fromEntries(keys.map(k => [k, true])) }); return { keys, rank: rank(r) }; }, better = o => o.rank < rank(now), one = K.map(k => go([k])).filter(better), best = one.filter(o => o.rank === 0); if (best.length) return best;
+  const all = K.length > 1 ? go(K) : null; return all && better(all) && (all.rank === 0 || !one.length) ? [all] : one;
+}
+export const optionText = (L, it) => { if (!L.length) return []; const how = L.map(o => o.keys.map(k => t('wa_h_' + k)).join(' + ')).join(' / '); return [t(L[0].rank ? 'alt_tight' : 'alt_ok', { how }), ...(L.some(o => o.keys.includes('legs')) ? [t('alt_legs', { n: legsOf(it) })] : [])]; };
 const cm = v => max(1, ceil(v - 0.05)); export const atName = o => t('wa_at' + SHORT[o.kind]);
 export function verdict(R) {
   if (R.at < 0) return { state: 'none', word: t('wa_none'), sub: t('wa_noneSub') }; const r = R.all[R.at], o = R.list[R.at], at = atName(o), n = max(0, floor(r.air + 0.02)); if (R.state === 'no') return { state: 'no', word: t('wa_no'), sub: t(cm(r.lack.cm) === 1 && unit() !== 'ft' ? 'wa_stuck1' : 'wa_stuck', { at, n: cm(r.lack.cm) }) };

@@ -145,7 +145,7 @@ function layer(way) {
     plan(c, m, m, in2 - 2, work.plan, spin, ink, k); c.beginPath(); c.arc(m, m, 4.5, 0, 7); c.fillStyle = ink; c.fill(); if (live && live.fresh) { live.fresh = false; counts(); const p = work.plan, s = sizeOf(p); if (s) count.dataset.size = s; else delete count.dataset.size; }
   }
 
-  function close(r) { if (over) return; over = true; work.known = ar && eye.Y !== null; eye.end(); document.removeEventListener('visibilitychange', wake); removeEventListener('resize', turned); root.remove(); if (app) app.inert = false; if (r === 'closed' || r === 'cut') { for (const id of ids) work.drop(id); } done({ why: r }); }
+  function close(r) { if (over) return; over = true; work.known = ar && eye.Y !== null; work.proof = { way: eye.way, ...eye.proof }; eye.end(); document.removeEventListener('visibilitychange', wake); removeEventListener('resize', turned); root.remove(); if (app) app.inert = false; if (r === 'closed' || r === 'cut') { for (const id of ids) work.drop(id); } done({ why: r }); }
   const turned = () => { big = 0; W2 = null; };
   root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); if (held) pause(false); else pause(true); } else if (e.key === 'Tab') { const L = [...root.querySelectorAll('button')].filter(q => q.getClientRects().length), i = L.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === L.length - 1) { e.preventDefault(); L[e.shiftKey ? L.length - 1 : 0].focus(); } } });
   document.addEventListener('visibilitychange', wake); addEventListener('resize', turned); stop.focus({ preventScroll: true }); counts();
@@ -167,7 +167,7 @@ function sizeOf(P) { if (!P || !P.ok || P.cover < 0.8) return ''; let best = nul
 async function after() {
   busy = true; const w = work; draw(); try {
     if (!w.load.ready && !w.load.on && !w.opening) w.open(); const fail = new Promise((_, no) => { w.trouble = no; }); await Promise.race([w.all(), fail]); w.trouble = null; if (work !== w || !busy) return; if (!w.F.length) throw Object.assign(new Error('walls'), { why: 'walls' });
-    w.last = true; moment(); await new Promise(r => setTimeout(r, 40)); const draft = await room(w); if (work !== w || !busy) return; busy = false; if (!draft) { why = 'walls'; draw(); return; } finish(); /* the lines of a whole turn fit each other to 3 in 100, the room only to 7: all of them are off the same way */ if (draft.sides) for (const s of draft.sides) if (s.seen) s.err = Math.max(s.err, 0.07 * s.cm); if (draft.herr) draft.herr = Math.max(draft.herr, 0.07 * draft.h); A.got(draft);
+    w.last = true; moment(); await new Promise(r => setTimeout(r, 40)); const draft = await room(w); if (work !== w || !busy) return; busy = false; if (!draft) { why = 'walls'; draw(); return; } draft.proof = w.proof || null; finish(); /* the lines of a whole turn fit each other to 3 in 100, the room only to 7: all of them are off the same way */ if (draft.sides) for (const s of draft.sides) if (s.seen) s.err = Math.max(s.err, 0.07 * s.cm); if (draft.herr) draft.herr = Math.max(draft.herr, 0.07 * draft.h); A.got(draft);
   } catch (e) { if (work !== w || !busy) return; busy = false; console.warn(e); why = e && e.why || 'walls'; draw(); }
 }
 function finish() { const w = work; work = null; if (!w) return; w.end(); if (w.brain && w.brain.stop) w.brain.stop(); }

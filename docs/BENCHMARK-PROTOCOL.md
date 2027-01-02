@@ -35,6 +35,9 @@ Minimum qualification matrix per device class: **â‰¥ 12 distinct real rooms** (â
   "roomId": "room01",
   "deviceClass": "ios_lidar_companion",
   "deviceModel": "iPhone16,1",
+  "synthetic": false,
+  "truthTool": "class2_tape",
+  "measuredAt": "2027-01-10T11:30:00Z",
   "method": "lidar",
   "shape": "rect",
   "lighting": "daylight",
@@ -48,6 +51,10 @@ Minimum qualification matrix per device class: **â‰¥ 12 distinct real rooms** (â
   ]
 }
 ```
+
+Every line must be whole. `synthetic` is `false`, `truthTool` is `class2_tape` or `laser`, each `trialId` is used once, all five true lengths are there (also when the app gave up), and every check carries what the app really answered: `fits`, `tight`, `unsure` or `no`. A line with anything missing is listed under `rejected`, counts for nothing, and keeps the method `UNVERIFIED`.
+
+The ceiling height is the clear height at the lowest place, under a beam or a lowered part.
 
 ## 4. Evaluating Results & Grounding Confidence Policy
 
@@ -69,4 +76,7 @@ The evaluator reports per `(deviceClass, method)`:
 - At least 4 of those rooms measured completely 3 times or more.
 - For each of the five lengths, the 95th percentile of the error stays within the doubt the app itself adds for that source (`off()` in `site/js/sure.js`: for example LiDAR 2 cm or 1 %, tracking and a photo with one known length 4 cm or 5 %, whichever is larger).
 - At least 30 `verdictChecks` of pieces that truly do not fit, 10 of them too large by less than 5 cm, plus 10 that fit by less than 3 cm.
-- No wrong `"fits"` and no synthetic trial.
+- At least 10 checks with 10 cm or more to spare and 10 of pieces 10 cm or more too large, and a clear answer in 80 % of each. At least 80 % of the scans gave a room. An app that always says "not enough evidence" is never wrong, and proves nothing.
+- No wrong `"fits"`, no wrong `"no"`, no incomplete line.
+
+The 95th percentile is the next measured error at or above it, never a value between two. `falsePositiveFits.upTo` says how high the true rate of wrong answers may still be: with none wrong out of 30 it is about 10 %.

@@ -1,24 +1,25 @@
-/* Every length with its doubt. One record M = { v, e, s, t, ok, gone }: the value in cm, how far it may be off to either side, where it came from, when (ms), whether a
-   person confirmed it with a tape, and whether that part of the room was hidden or missing. Plain sums, no page.
+/* Every length with its doubt. One record M = { v, e, s, t, ok, gone, c }: the value in cm, how far it may be off to either side, where it came from, when (ms), whether a
+   person confirmed it with a tape, and whether that part of the room was hidden or missing. c: how sure the device was that it recognised the part (high, medium, low): a word about recognition, never an error in cm. Plain sums, no page.
      room.sure = { walls: [M …], h: M }   opening.sure = { w: M, h: M }   item.sure = { w: M, d: M, h: M }
    A record counts only while its value is still the value of the room; a size that was changed some other way loses its history and is read from the older marks (guess, confirmed). */
 import { walls, bounds, turn } from './geom.js';
 import { OPEN } from './catalog.js';
 import { gaps } from './fit.js';
-import { headroom, doorCheck, roofKnown } from './clearance.js';
+import { headroom, doorCheck } from './clearance.js';
 
 /* the order is part of the link format: only ever add at the end */
 export const SOURCES = ['guess', 'photo', 'cal', 'track', 'depth', 'lidar', 'typed', 'tape', 'shop'];
 /* what may be off when nothing better is known: at least so many cm, or that part of the length. Planning margins of this app, not promises of a maker */
 const OFF = { guess: [6, 0.15], photo: [10, 0.12], cal: [4, 0.05], track: [4, 0.05], depth: [3, 0.03], lidar: [2, 0.01], typed: [0.4, 0], tape: [0.3, 0], shop: [0.5, 0] };
+const WORDS = new Set(['high', 'medium', 'low']), READ = new Set(['typed', 'tape', 'shop']);
 const finite = Number.isFinite, r1 = v => Math.round(v * 10) / 10;
 export const off = (v, s) => r1(Math.max(OFF[s][0], OFF[s][1] * v));
-export const M = (v, s = 'guess', o = {}) => ({ v: r1(v), e: finite(o.e) ? r1(Math.max(0, o.e)) : off(v, s), s, ...(o.t ? { t: o.t } : {}), ...(o.ok ? { ok: true } : {}), ...(o.gone ? { gone: true } : {}) });
+export const M = (v, s = 'guess', o = {}) => ({ v: r1(v), e: finite(o.e) ? r1(Math.max(0, o.e)) : off(v, s), s, ...(o.t ? { t: o.t } : {}), ...(o.ok ? { ok: true } : {}), ...(o.gone ? { gone: true } : {}), ...(WORDS.has(o.c) ? { c: o.c } : {}) });
 export const stamp = (v, s, o = {}) => M(v, s, { t: Date.now(), ...o });
 /* a stored record, checked: only data, never trusted */
 export function cleanM(q, v) {
   if (!q || typeof q !== 'object' || !finite(q.v) || Math.abs(q.v - v) > 0.6 || !SOURCES.includes(q.s) || !finite(q.e) || q.e < 0 || q.e > 2000) return null;
-  return { v: r1(v), e: r1(q.e), s: q.s, ...(finite(q.t) && q.t > 1.6e12 && q.t < 4e12 ? { t: Math.round(q.t) } : {}), ...(q.ok === true ? { ok: true } : {}), ...(q.gone === true ? { gone: true } : {}) };
+  return { v: r1(v), e: r1(q.e), s: q.s, ...(finite(q.t) && q.t > 1.6e12 && q.t < 4e12 ? { t: Math.round(q.t) } : {}), ...(q.ok === true ? { ok: true } : {}), ...(q.gone === true ? { gone: true } : {}), ...(WORDS.has(q.c) ? { c: q.c } : {}) };
 }
 const some = o => Object.values(o).some(q => Array.isArray(q) ? q.some(Boolean) : q) ? o : null;
 export function cleanSure(q, sizes) { if (!q || typeof q !== 'object') return null; const o = {}; for (const [k, v] of Object.entries(sizes)) { if (Array.isArray(v)) { o[k] = v.map((x, i) => cleanM(Array.isArray(q[k]) ? q[k][i] : null, x)); if (!o[k].some(Boolean)) delete o[k]; } else { const m = cleanM(q[k], v); if (m) o[k] = m; } } return some(o); }
@@ -27,7 +28,9 @@ export function cleanSure(q, sizes) { if (!q || typeof q !== 'object') return nu
 export const soft = m => m.gone || m.s === 'guess' || m.s === 'photo';
 export const trust = m => soft(m) ? 'none' : m.e <= 1 ? 'high' : m.e <= Math.max(3, 0.02 * m.v) ? 'medium' : 'low';
 /* the record as it is shown, exported and printed */
-export const full = m => ({ value: m.v, low: r1(Math.max(0, m.v - m.e)), high: r1(m.v + m.e), source: m.s, confidence: trust(m), time: m.t ? new Date(m.t).toISOString() : null, verified: !!m.ok, missing: !!m.gone });
+export const full = m => ({ value: m.v, low: r1(Math.max(0, m.v - m.e)), high: r1(m.v + m.e), source: m.s, confidence: trust(m), time: m.t ? new Date(m.t).toISOString() : null, verified: !!m.ok, missing: !!m.gone,
+  /* what low and high rest on: a person read the length, or this app chose a margin that no test on real phones has confirmed yet */
+  limits: READ.has(m.s) ? 'reading' : 'planning_margin', ...(m.c ? { deviceRecognition: m.c } : {}) });
 
 /* ---------- reading a room ---------- */
 export function wallM(room, i, ws = walls(room.poly)) {
@@ -106,11 +109,11 @@ export function spot(room, it) {
     const res = check(axis ? 'down' : 'across', G[a].cm + G[b].cm, 0, parts);
     out.push(isDraft ? { ...res, soft: true, state: 'unsure' } : ungrounded && res.state !== 'no' ? { ...res, soft: true, state: 'unsure' } : res);
   }
-  /* a ceiling that even its lowest guess leaves far above the piece is no question worth asking */
-  const H = headroom(room, it), up = check('up', H.gap, 3, [{ what: 'height', m: heightM(room) }, { what: 'item', id: it.id, kind: it.kind, key: 'h', m: itemM(it, 'h') }]); /* with a ceiling that nobody measured: far more than enough is enough, and nothing is too tall for it */ out.push(isDraft ? { ...up, soft: true, state: 'unsure' } : !roofKnown(room) && up.low <= 30 ? { ...up, soft: true, state: 'unsure', open: true } : !ungrounded && up.state === 'unsure' && up.low > 30 ? { ...up, soft: false, state: 'fits' } : up.soft && up.slack < -0.05 ? { ...up, state: 'no' } : ungrounded && up.state !== 'no' ? { ...up, soft: true, state: 'unsure' } : up); return out;
+  /* above is its own question: without a measured ceiling it stays open, whatever the usual height says. aside: a piece lower than any ceiling does not hold up the answer about the floor */
+  const H = headroom(room, it), up = check('up', H.gap, 3, [{ what: 'height', m: heightM(room) }, { what: 'item', id: it.id, kind: it.kind, key: 'h', m: itemM(it, 'h') }]); out.push(isDraft ? { ...up, soft: true, state: 'unsure' } : !H.known ? { ...up, soft: true, state: 'unsure', open: true, ...(H.low ? { aside: true } : {}) } : /* under a measured ceiling a piece of unmeasured height with far more than enough above it is no question worth asking */ !ungrounded && up.state === 'unsure' && up.low > 30 ? { ...up, soft: false, state: 'fits' } : up.soft && up.slack < -0.05 ? { ...up, state: 'no' } : ungrounded && up.state !== 'no' ? { ...up, soft: true, state: 'unsure' } : up); return out;
 }
 /* the axis that decides */
-export const hardest = L => L.slice().sort((a, b) => RANK[b.state] - RANK[a.state] || a.low - b.low)[0] || null;
+export const hardest = L => (L.some(c => !c.aside) ? L.filter(c => !c.aside) : L.slice()).sort((a, b) => RANK[b.state] - RANK[a.state] || a.low - b.low)[0] || null;
 
 /* the most generous reading of the same room and piece: if even that has no place, the answer is no */
 export function kindest(room, it, size) {

@@ -1,4 +1,4 @@
-import { headroom } from '../clearance.js';
+import { headroom, roofKnown } from '../clearance.js';
 import { ceilingText, roomLabel } from '../status.js';
 /* Screen 4: the answer in one word, as large as the screen allows, and what to do about it. */
 import { S, mark, unmark, meta } from '../store.js';
@@ -14,6 +14,7 @@ import { h, add, icon, btn, tapeBox, say, sheet, shut } from '../dom.js';
 import { pinchPoints, buzz } from '../plan.js';
 import { panel as openingPanel } from './openings.js';
 import { tile } from './pick.js';
+import { point, badges, roughWall } from './point.js';
 
 /* ---------- what the engine said last ---------- */
 export const facts = {
@@ -22,7 +23,7 @@ export const facts = {
   places() { const F = facts.fit, it = chosen(); if (!F || !it || F.id !== it.id || !F.f.places || KINDS[it.kind].sky) return []; const out = [], box = p => ({ x: p.x, y: p.y, w: it.w, d: it.d, r: p.r }), near = (a, b) => overlap(a, b) > Math.min(it.w, it.d) * 0.35; for (const p of F.f.places) { const q = box(p); if (out.length < 3 && !near(q, box(it)) && !out.some(o => near(q, box(o)))) out.push(p); } return out; },
   forPlan() {
     const it = chosen(), F = facts.fit, ok = it && F && F.id === it.id && F.f.map && !KINDS[it.kind].sky, C = facts.check, w = C && C.walk, hot = new Set(); for (const i of S.room.items) for (const b of hits(i)) { hot.add(i.id); if (b.door) hot.add(b.door); else if (b.with !== 'wall' && b.with !== 'door') hot.add(b.with); }
-    let pass = null; if (w && w.at && w.cm < 200) { const ab = pinchPoints(S.room, w.at); if (ab) pass = { cm: w.cm, ab }; } if (ok && (!facts.glow || facts.glow.map !== F.f.map)) facts.glow = { map: F.f.map, item: { ...it } }; return { glow: ok ? facts.glow : null, places: ok ? facts.places() : [], hot, pass, quiet: hot.size > 0 };
+    let pass = null; if (w && w.at && w.cm < 200) { const ab = pinchPoints(S.room, w.at); if (ab) pass = { cm: w.cm, ab }; } if (ok && (!facts.glow || facts.glow.map !== F.f.map)) facts.glow = { map: F.f.map, item: { ...it } }; return { glow: ok ? facts.glow : null, places: ok ? facts.places() : [], hot, pass, quiet: hot.size > 0, vague: roughWall };
   }
 };
 export const chosen = () => S.room.items.find(i => i.id === S.sel) || null;
@@ -52,12 +53,17 @@ export function warnText(w, extra) { // extra: a piece that is only being tried 
 /* { state, word, sub, plain } for one piece, or for the whole room */
 let shown = '';
 export function verdict(it) {
-  const v = doubted(it), key = S.room.id + '/' + (it ? it.id : ''), wait = { state: 'none', word: t('su_wait'), sub: '', plain: '' };
+  const v = floorOnly(doubted(it), it), key = S.room.id + '/' + (it ? it.id : ''), wait = { state: 'none', word: t('su_wait'), sub: '', plain: '' };
   /* nothing is called a fit before the check of this very room and piece has come back: a page that was opened again says that it is working it out */
   if (v.state === 'fits' && facts.failed) return { state: 'unsure', word: four('unsure'), sub: t('oops'), plain: t('oops') };
   if (v.state === 'fits' && (facts.busy || S.room.items.length && !facts.check) && shown !== key) return wait;
   if (v.state === 'fits') shown = key; else if (v.state !== 'none') shown = '';
   return v;
+}
+/* a yes reaches only as far as what was measured: without a ceiling it is a yes for the floor */
+function floorOnly(v, it) {
+  if (v.state !== 'fits' || S.room.guess?.draft || !S.room.items.length || roofKnown(S.room)) return v;
+  const word = t(it ? 'a_floor' : 'a_allFloor'); return { ...v, word, plain: word + '. ' + t('roofOpen') + ' ' + (v.sub || '') };
 }
 /* the answer for exact numbers, and then what the doubt of the numbers leaves of it */
 function doubted(it) {
@@ -166,11 +172,11 @@ export default {
   update(A) { if (A.openId) return; live(A); const it = chosen(); if (it && A.boxes) A.boxes.forEach((b, i) => { b.set(it[i ? 'd' : 'w']); const l = b.el.querySelector('label'), s = t(i ? 'depth' : 'width') + (itemM(it, i ? 'd' : 'w').s === 'guess' ? ', ' + t('usual') : ''); if (l.textContent !== s) l.textContent = s; }); this.extra(A, A.verdict, it); this.over(A); },
   extra(A, v, it) {
     const m = document.getElementById('more'); if (!m) return; const out = []; if (v.no && v.f && v.f.largest && v.f.largest.w >= KINDS[it.kind].w[0]) { const cm = Math.floor(v.f.largest.w); out.push(h('div', { cls: 'warn' }, h('span', { cls: 'tx' }, t('largest', { cm })), btn(t('makeIt', { cm }), () => { mark(); const q = chosen(); grow(q, 'w', cm); const m = meta(); m.auto = (m.auto || []).concat(q.id); A.walkNow = true; A.changed(); A.draw(); think(A); }, 'soft'))); }
-    if (v.here && v.f && v.f.place) out.push(h('div', { cls: 'warn' }, h('span', { cls: 'tx' }, t('l_elsewhere')), btn(t('moveThere'), () => moveTo(A, v.f.place), 'soft'))); const D = it && doorLine(it, v.f); if (D && D.bad) out.push(h('div', { cls: 'warn' }, icon('alert'), h('span', { cls: 'tx' }, D.text), btn(t('wa_seeWay'), () => A.go('way'), 'soft'))); if (!out.length) out.push(...warnings(A, it)); if (!out.length && it && it.guess) out.push(h('p', { cls: 'hint' }, facts.places().length ? [h('i', { cls: 'dot' }), ' ', t('green')] : t('sizeGuess'))); if (it && facts.road && facts.road.id === it.id && facts.road.found === false && v.state !== 'no') out.push(h('p', { cls: 'hint', id: 'no-road' }, t('su_noRoad'))); const ask = v.ask ? h('div', { cls: 'warn su-ask' }, h('span', { cls: 'tx' }, v.lead || ''), btn(t('su_measureIt'), () => measureIt(A, v.ask, it), 'soft', 'ruler')) : null; if (ask) out.unshift(ask); const metaLine = roomLabel(S.room, it); m.replaceChildren(h('button', { type: 'button', cls: 'accuracy su-how', on: { click: () => import('./doubt.js').then(m => m.doubt(A)).catch(A.lost) } }, metaLine + ' · ' + t('su_how')), ...out.filter(Boolean));
+    if (v.here && v.f && v.f.place) out.push(h('div', { cls: 'warn' }, h('span', { cls: 'tx' }, t('l_elsewhere')), btn(t('moveThere'), () => moveTo(A, v.f.place), 'soft'))); const D = it && doorLine(it, v.f); if (D && D.bad) out.push(h('div', { cls: 'warn' }, icon('alert'), h('span', { cls: 'tx' }, D.text), btn(t('wa_seeWay'), () => A.go('way'), 'soft'))); if (!out.length) out.push(...warnings(A, it)); if (!out.length && it && it.guess) out.push(h('p', { cls: 'hint' }, facts.places().length ? [h('i', { cls: 'dot' }), ' ', t('green')] : t('sizeGuess'))); if (it && facts.road && facts.road.id === it.id && facts.road.found === false && v.state !== 'no') out.push(h('p', { cls: 'hint', id: 'no-road' }, t('su_noRoad'))); const ask = v.ask ? h('div', { cls: 'warn su-ask' }, h('span', { cls: 'tx' }, v.lead || ''), btn(t('su_measureIt'), () => measureIt(A, v.ask, it), 'soft', 'ruler')) : null; if (ask) out.unshift(ask); m.replaceChildren(h('button', { type: 'button', cls: 'accuracy su-how', on: { click: () => import('./doubt.js').then(m => m.doubt(A)).catch(A.lost) } }, badges(S.room, it).flatMap(b => [b, ' ']), h('span', { cls: 'su-more' }, t('su_how'))), ...out.filter(Boolean));
   },
   over(A) { if (S.room.items.length && !document.getElementById('b-look')) { const l = btn(t('look'), () => A.go('look'), 'soft', 'look'); l.id = 'b-look'; document.getElementById('over').append(l); } if (A.can3d && !document.getElementById('b-3d')) { const b = btn(t(document.documentElement.classList.contains('is3d') ? 'view2d' : 'view3dShort'), () => import('./extras.js').then(m => m.open3d(A)).catch(A.lost), 'soft', 'cube'); b.id = 'b-3d'; document.getElementById('b-back').after(b); } if (A.can3d === undefined && facts.check) { A.can3d = false; import('./extras.js').then(m => m.find(A)).catch(() => { }); } if (DESK.matches || document.getElementById('half')) import('../views.js').then(m => m.begin(A)).catch(() => { }); if (MOUSE.matches || DESK.matches) import('../desk.js').then(m => m.start(A)).catch(() => { }); },
   again(A) { facts.gap = null; facts.fit = null; think(A, { still: true }); },
-  leave() { facts.gap = null; },
+  leave(A) { facts.gap = null; A?.plan?.set?.({ vague: null }); },
   facts: A => ({ ...facts.forPlan(), open: A.openId }),
   on: {
     grab(A, id) { mark(); A.base = JSON.parse(JSON.stringify(S.room)); if (id && id !== S.sel) { S.sel = id; facts.fit = null; facts.gap = null; A.plan.set({ sel: id, glow: null, places: [] }); A.fresh = true; } if (id) A.openId = null; A.undoButtons(); if (id) fit(S.room, chosen()).then(f => { if (f && chosen() && chosen().id === id) { facts.fit = { id, f }; A.plan.set({ glow: facts.glow = { map: f.map, item: { ...chosen() } }, places: [] }); } }).catch(() => { }); },
@@ -186,5 +192,5 @@ export default {
   }
 };
 /* straight to the box of the one length that would settle it */
-export function measureIt(A, p, it) { if (p.what === 'item') { if (p.id && p.id !== S.sel) { S.sel = p.id; A.draw(); } /* width and depth have their boxes on this screen; the height is in the sheet */ const box = document.querySelector('#scr #p-' + p.key); if (box) { box.focus(); box.select(); return; } details(A); setTimeout(() => document.querySelector('#sheet #p-' + p.key)?.focus(), 90); return; } A.go('size'); requestAnimationFrame(() => { if (p.what === 'height') document.getElementById('room-h')?.focus(); else A.sc.on.wall(A, p.i); }); void it; void told; }
+export function measureIt(A, p, it) { if (p.what === 'item') { if (p.id && p.id !== S.sel) { S.sel = p.id; A.draw(); } /* width and depth have their boxes on this screen; the height is in the sheet */ const box = document.querySelector('#scr #p-' + p.key); if (box) { box.focus(); box.select(); return; } details(A); setTimeout(() => document.querySelector('#sheet #p-' + p.key)?.focus(), 90); return; } /* one length is missing: one length is asked for */ if (point(A, p, () => { if (S.screen !== 'answer') return; facts.check = facts.fit = null; A.draw(); think(A, { still: true }); })) return; A.go('size'); requestAnimationFrame(() => { if (p.what === 'height') document.getElementById('room-h')?.focus(); else A.sc.on.wall(A, p.i); }); void it; void told; }
 const saveLater = A => A.changed(true); void flat; void seatsOf; void bounds;

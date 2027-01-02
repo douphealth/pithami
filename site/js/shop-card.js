@@ -1,4 +1,4 @@
-import {sizeStatus, roomLabel, ceilingText} from './status.js';
+import {sizeStatus, roomLabel, ceilingText, ceilingNote} from './status.js';
 import {isEntered,worse} from './delivery.js';
 import {limitText,deliveryState} from './screens/way.js';
 /* The card for the shop: what may be bought, worked out once and then drawn on the screen, as a picture and on paper that folds to pocket size. No prices of our own, nothing is sent. */
@@ -81,8 +81,8 @@ export function reportRows(list) {
   }
   for (const [i,f] of list.entries()) {
     const r = f.way, it = f.it;
-    const state = f.state === 'no' ? 'a_no' : f.state === 'tight' ? 'a_tight' : f.state === 'fits' ? 'a_fits' : f.state === 'unsure' ? 'su_unsure' : 'a_wait';
-    rows.push([(i+1) + '. ' + thing(it.kind) + ' · ' + [it.w,it.d,it.h].map(exact).join(' × ') + ' · ' + sizeStatus(room,it) + ' · ' + t('roomFit') + ' · ' + (ceilingText(room,it) || t(state)), f.state === 'no']);
+    const state = f.state === 'no' ? 'a_no' : f.state === 'tight' ? 'a_tight' : f.state === 'fits' ? ceilingNote(room,it) ? 'a_floor' : 'a_fits' : f.state === 'unsure' ? 'su_unsure' : 'a_wait';
+    rows.push([(i+1) + '. ' + thing(it.kind) + ' · ' + [it.w,it.d,it.h].map(exact).join(' × ') + ' · ' + sizeStatus(room,it) + ' · ' + t('roomFit') + ' · ' + (ceilingText(room,it) || [t(state), ceilingNote(room,it)].filter(Boolean).join('. ')), f.state === 'no']);
     if (!r) continue;
     rows.push([limitText(r) + ' · ' + t(r.estimate?'estimated':'entered') + ' · ' + t('wa_air') + ' ' + exact(r.air), r.at >= 0]);
     if (r.packed) r.loads.forEach((load,j) => rows.push([t('carton') + ' ' + (j+1) + ' · ' + load.s.map(exact).join(' × ') + ' · ' + deliveryState(load.state) + (load.at>=0 ? ' (#'+(load.at+1)+')' : ''), j === r.all[r.at]?.box]));

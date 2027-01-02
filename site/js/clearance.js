@@ -28,14 +28,17 @@ export function roofKnown(room) {
   if (q && typeof q === 'object' && Number.isFinite(q.v) && Math.abs(q.v - room.h) <= 0.6) return !q.gone && q.s !== 'guess' && q.s !== 'photo';
   return g.height === false;
 }
-/* state: fits | tight | no, and 'unsure' where only a guessed ceiling says tight or no */
+/* No room of this app has a lower ceiling than this (the limits of size.js and share-code.js). */
+export const LOWEST = 150;
+/* state: fits | tight | no. Without a measured ceiling always 'unsure': a usual 270 cm proves nothing, neither a yes nor a no.
+   low: the piece would stand under any ceiling the app accepts, so the open ceiling does not stop the answer about the floor. It is still told as not checked. */
 export function headroom(room, it) {
   const top = (it.h || 0) + upOf(it);
   const gap = room.h - top;
   // A planning allowance, not a claim about a particular installation method.
   const buffer = 3 + (room.guess?.height === false && !it.guess ? 0 : 2);
   const known = roofKnown(room);
-  return { top, gap, buffer, known, state: gap >= buffer ? 'fits' : !known ? 'unsure' : gap < -1e-7 ? 'no' : 'tight' };
+  return { top, gap, buffer, known, low: top + buffer <= LOWEST, state: !known ? 'unsure' : gap >= buffer ? 'fits' : gap < -1e-7 ? 'no' : 'tight' };
 }
 export function doorCheck(o, dims, buffer = 3) {
   const [a,b] = [...dims].sort((a,b) => a - b);

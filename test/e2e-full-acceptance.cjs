@@ -560,7 +560,7 @@ async function main() {
 
       // 6b. Server unavailable (Stripe API down) -> fail-closed! No entitlement leakage!
       shopLib.forget(); stripeDown = true;
-      await p.getByRole('button', { name: /Full report \(PDF\)/ }).click();
+      await p.getByRole('button', { name: /Purchase file \(PDF\)/ }).click();
       await p.waitForFunction(() => /temporarily unavailable/i.test(document.querySelector('#toast.on')?.textContent || ''));
       assert.equal(await p.locator('#p-save-pdf').count(), 0, 'paid report did NOT open during outage');
       stripeDown = false;
@@ -568,14 +568,14 @@ async function main() {
       // 6c. Corrupt offer payload -> fail-closed!
       await p.evaluate(async () => (await import('/js/dom.js')).hush());
       offerCorrupt = true;
-      await p.getByRole('button', { name: /Full report \(PDF\)/ }).click();
+      await p.getByRole('button', { name: /Purchase file \(PDF\)/ }).click();
       await p.waitForFunction(() => /temporarily unavailable/i.test(document.querySelector('#toast.on')?.textContent || ''));
       assert.equal(await p.locator('#p-save-pdf').count(), 0, 'paid report did NOT open on corrupt offer');
       offerCorrupt = false;
 
       // 6d. Valid offer -> Payment sheet opens -> Checkout API creates order -> Cancel return (?pay=no) retains room
       shopLib.forget();
-      await p.getByRole('button', { name: /Full report \(PDF\)/ }).click();
+      await p.getByRole('button', { name: /Purchase file \(PDF\)/ }).click();
       await p.locator('#sheet.on').waitFor();
       const paySheetText = await p.locator('#sheet').innerText();
       assert(paySheetText.includes('19') && paySheetText.includes('Pithami E2E Test') && paySheetText.includes('14'));
@@ -628,7 +628,7 @@ async function main() {
       });
       await pRec.locator('.cmp-card').nth(1).waitFor();
       await pRec.waitForFunction(() => !/Working/i.test(document.getElementById('word').textContent));
-      await pRec.getByRole('button', { name: /Full report \(PDF\)/ }).click();
+      await pRec.getByRole('button', { name: /Purchase file \(PDF\)/ }).click();
       await pRec.getByRole('button', { name: /I have a code/i }).click();
       await pRec.locator('#pay-code').fill('AAAA-BBBB-CCCC');
       await pRec.getByRole('button', { name: 'Next', exact: true }).click();
@@ -636,7 +636,7 @@ async function main() {
       await pRec.locator('#pay-code').fill(orderB.code);
       await pRec.getByRole('button', { name: 'Next', exact: true }).click();
       await pRec.waitForFunction(() => !document.querySelector('#sheet.on'));
-      await pRec.getByRole('button', { name: /Full report \(PDF\)/ }).click();
+      await pRec.getByRole('button', { name: /Purchase file \(PDF\)/ }).click();
       await pRec.locator('#p-save-pdf').waitFor();
 
       // 6g. Signed charge.refunded webhook revokes entitlement immediately!
@@ -646,7 +646,7 @@ async function main() {
       });
       assert.equal((await fetch(origin + '/api/stripe-webhook', { method: 'POST', headers: { 'Stripe-Signature': signStripe(refundPayload) }, body: refundPayload })).status, 200);
       await pRec.keyboard.press('Escape');
-      await pRec.getByRole('button', { name: /Full report \(PDF\)/ }).click();
+      await pRec.getByRole('button', { name: /Purchase file \(PDF\)/ }).click();
       await pRec.waitForFunction(() => /refunded/i.test(document.querySelector('#toast.on')?.textContent || ''));
       assert.equal(await pRec.locator('#p-save-pdf').count(), 0, 'refunded order cannot reopen paid report');
 
@@ -678,7 +678,7 @@ async function main() {
       });
       await p.locator('.cmp-card').nth(1).waitFor();
       await p.waitForFunction(() => !/Working/i.test(document.getElementById('word').textContent));
-      await p.getByRole('button', { name: /Full report \(PDF\)/ }).click();
+      await p.getByRole('button', { name: /Purchase file \(PDF\)/ }).click();
       await p.locator('#p-save-pdf').waitFor();
 
       // Download A4 PDF
@@ -734,7 +734,7 @@ async function main() {
       });
       await pm.locator('.cmp-card').nth(1).waitFor();
       await pm.waitForFunction(() => !/Working/i.test(document.getElementById('word').textContent));
-      await pm.getByRole('button', { name: /Full report \(PDF\)/ }).click();
+      await pm.getByRole('button', { name: /Purchase file \(PDF\)/ }).click();
       await pm.locator('#p-save-pdf').waitFor();
       // Share succeeds -> share_completed
       await pm.locator('#p-save-pdf').click();

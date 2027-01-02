@@ -40,7 +40,7 @@ export const price = o => new Intl.NumberFormat(lang() === 'el' ? 'el-GR' : 'en-
 
 const VALID_STATES = new Set(['paid', 'refunded', 'pending', 'failed', 'none']);
 /* what the server says about the code of this device: paid | refunded | pending | failed | none. Without a connection a payment that was seen before still counts, for a month */
-export async function state(code = (get() || {}).code) { if (!code) return 'none'; try { const raw = (await api('order', { code }))?.state, s = VALID_STATES.has(raw) ? raw : 'unknown', o = get(); if (o && o.code === code && s !== 'unknown') set({ ...o, state: s, seen: s === 'paid' ? Date.now() : 0 }); return s; } catch { const o = get(); return o && o.code === code && o.state === 'paid' && Date.now() - o.seen < 30 * 864e5 ? 'paid' : 'unknown'; } }
+export async function state(code = (get() || {}).code, restore = false) { if (!code) return 'none'; try { const raw = (await api('order', { code, ...(restore ? { restore: true } : {}) }))?.state, s = VALID_STATES.has(raw) ? raw : 'unknown', o = get(); if (o && o.code === code && s !== 'unknown') set({ ...o, state: s, seen: s === 'paid' ? Date.now() : 0 }); return s; } catch { const o = get(); return o && o.code === code && o.state === 'paid' && Date.now() - o.seen < 30 * 864e5 ? 'paid' : 'unknown'; } }
 
 export async function gate(A, payEnabled = SITE.pay) {
   const o = await offer(payEnabled);
@@ -66,7 +66,7 @@ function show(A, o) {
   const text = (title, body) => btn(t(title), () => sheet(t(title), [h('p', { cls: 'pay-text' }, body), h('div', { cls: 'foot' }, btn(t('back'), () => show(A, o), 'soft', 'back'))]), 'text');
   sheet(t('pay_h'), [h('p', null, t('pay_get')), h('p', { cls: 'hint' }, t('pay_s')), h('p', { cls: 'hint' }, t('pay_refund', { n: o.refundDays }) + ' ' + t('pay_seller', { name: o.seller + ', ' + o.contact })), h('div', { cls: 'row' }, text('pay_terms', o.terms[lang()]), text('pay_privacy', o.privacy[lang()]), btn(t('pay_code'), () => code(A), 'text')), h('div', { cls: 'foot' }, go)]);
 }
-function code(A) { const f = h('input', { cls: 'field', id: 'pay-code', type: 'text', autocomplete: 'off', maxlength: '20', 'aria-label': t('pay_code') }), err = h('p', { cls: 'q-error', role: 'alert' }); sheet(t('pay_code'), [h('p', null, t('pay_codeS')), f, err, h('div', { cls: 'foot' }, btn(t('next'), async () => { const v = f.value.trim().toUpperCase(), s = await state(v); if (s !== 'paid') { err.textContent = t('pay_codeBad'); return; } set({ code: v, state: 'paid', seen: Date.now() }); shut(true); A.go('compare'); }, 'main', 'check'))]); f.focus(); }
+function code(A) { const f = h('input', { cls: 'field', id: 'pay-code', type: 'text', autocomplete: 'off', maxlength: '20', 'aria-label': t('pay_code') }), err = h('p', { cls: 'q-error', role: 'alert' }); sheet(t('pay_code'), [h('p', null, t('pay_codeS')), f, err, h('div', { cls: 'foot' }, btn(t('next'), async () => { const v = f.value.trim().toUpperCase(), s = await state(v, true); if (s !== 'paid') { err.textContent = t('pay_codeBad'); return; } set({ code: v, state: 'paid', seen: Date.now() }); shut(true); A.go('compare'); }, 'main', 'check'))]); f.focus(); }
 /* at most a minute: the message of the bank usually comes within seconds. The code is on the receipt as well */
 export async function settle(A) {
   const q = new URLSearchParams(location.search), how = q.get('pay'); if (!how || !SITE.pay) return; q.delete('pay'); try { history.replaceState(history.state, '', location.pathname + (q.size ? '?' + q : '') + location.hash); } catch { }

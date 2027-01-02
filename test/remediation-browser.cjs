@@ -366,8 +366,8 @@ async function main() {
         assert(/EKTORP|KIVIK/.test(cmpA11y.stageLabel), 'stage aria-label names product: ' + cmpA11y.stageLabel);
         assert(cmpA11y.stageLabel.includes(el ? 'Στο δωμάτιο:' : 'In the room:') && cmpA11y.stageLabel.includes(el ? 'Στη διαδρομή:' : 'On the way in:'), 'stage aria-label explicitly scopes Room vs Way in: ' + cmpA11y.stageLabel);
 
-        // Click Full report (PDF) -> ONE explicit Save as PDF button triggers direct download (no second modal)
-        await p.getByRole('button', { name: el ? /Έκθεση με όλα/ : /Full report \(PDF\)/ }).click();
+        // Click Purchase file (PDF) -> ONE explicit Save as PDF button triggers direct download (no second modal)
+        await p.getByRole('button', { name: el ? /Φάκελος αγοράς/ : /Purchase file \(PDF\)/ }).click();
         await p.locator('#p-save-pdf').waitFor();
         const dlPromise = p.waitForEvent('download');
         await p.locator('#p-save-pdf').click();

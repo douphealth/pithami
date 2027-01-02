@@ -1,5 +1,7 @@
 /* Turning round once with the phone: the two eyes, the round of places to look at, and the work on the pictures. No page in here (screens/scan.js draws).
      able()              → Promise<{ ar, hold, hand, cam }>   ar: the phone knows its place in the room and hands out its pictures (Chrome on Android); hold: camera + motion sensor
+                           ar says nothing about depth: whether this phone measures depth is known only inside a running session, see .proof
+     .proof              what a scan really had, filled while it runs: { tracking: true once the phone found its place, depth: 'none' | 'allowed' | 'used', floor: 'touch' | 'plane' | 'depth' | '' }
      new Eye.ar(root) / new Eye.hold(root)
         .start()         → Promise. CALL IT STRAIGHT IN THE TAP. Fails with 'denied' | 'noCamera' | 'noSensor' | 'failed'
         .look()          → where the phone looks now { R, yaw, el, roll, speed (degrees a second), turned, p } or null
@@ -71,7 +73,7 @@ const fail = why => new Error(why);
 
 /* ---------- the camera and the motion sensor: the phone knows only where it looks ---------- */
 class Hold {
-  constructor(root, o = {}) { this.root = root; this.o = o; this.way = 'hold'; this.T = new Trail(); this.video = h('video', { playsinline: true, muted: true, autoplay: true, 'aria-hidden': 'true', cls: 'sc-video' }); this.video.muted = true; root.prepend(this.video); this.by = 0; }
+  constructor(root, o = {}) { this.root = root; this.o = o; this.way = 'hold'; this.proof = { tracking: false, depth: 'none', floor: '' }; this.T = new Trail(); this.video = h('video', { playsinline: true, muted: true, autoplay: true, 'aria-hidden': 'true', cls: 'sc-video' }); this.video.muted = true; root.prepend(this.video); this.by = 0; }
   start() { // iPhone: both questions straight out of the tap
     const ask = c => { try { return c && c.requestPermission ? c.requestPermission() : Promise.resolve('granted'); } catch (e) { return Promise.reject(e); } }, a = ask(window.DeviceOrientationEvent), b = ask(window.DeviceMotionEvent); b.catch(() => { });
     return a.catch(() => 'denied').then(async yes => {
@@ -102,11 +104,11 @@ class Hold {
 /* ---------- the phone knows the real room (WebXR with the camera's pictures: Chrome on Android) ---------- */
 const VS = 'attribute vec2 a;uniform vec4 m;varying vec2 q;void main(){q=vec2(a.x*.5+.5,.5-a.y*.5)+m.xy;gl_Position=vec4(a,0.,1.);}', FS = 'precision mediump float;uniform sampler2D s;varying vec2 q;void main(){gl_FragColor=vec4(texture2D(s,q).rgb,1.);}';
 class Real {
-  constructor(root, o = {}) { this.root = root; this.o = o; this.way = 'ar'; this.T = new Trail(); this.floor = new Ground(); this.Y = null; this.lost = 0; this.V = null; }
+  constructor(root, o = {}) { this.root = root; this.o = o; this.way = 'ar'; this.proof = { tracking: false, depth: 'none', floor: '' }; this.T = new Trail(); this.floor = new Ground(); this.Y = null; this.lost = 0; this.V = null; }
   start() {
     let ask; try { ask = navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local', 'hit-test', 'dom-overlay', 'camera-access'], optionalFeatures: ['plane-detection', 'anchors', 'local-floor', 'depth-sensing'], domOverlay: { root: this.root }, depthSensing: { usagePreference: ['cpu-optimized'], dataFormatPreference: ['luminance-alpha', 'float32', 'unsigned-short'] } }); } catch (e) { ask = Promise.reject(e); }
     return ask.then(async s => {
-      if (this.over) { s.end(); return; } this.xr = s; s.addEventListener('end', () => { if (!this.over && this.gone) this.gone('closed'); });
+      if (this.over) { s.end(); return; } this.xr = s; /* asked for is not given: the session itself says it */ if (s.enabledFeatures && Array.from(s.enabledFeatures).includes('depth-sensing')) this.proof.depth = 'allowed'; s.addEventListener('end', () => { if (!this.over && this.gone) this.gone('closed'); });
       const cv = sheet(4, 4), gl = this.gl = cv.getContext('webgl2', { xrCompatible: true, alpha: true, antialias: false }) || cv.getContext('webgl', { xrCompatible: true, alpha: true, antialias: false }); if (!gl) throw fail('failed'); try { if (gl.makeXRCompatible) await gl.makeXRCompatible(); } catch { /* was asked for that way already */ }
       this.bind = new XRWebGLBinding(s, gl); this.build(gl); s.updateRenderState({ baseLayer: new XRWebGLLayer(s, gl, { alpha: true, antialias: false, depth: false }), depthNear: 0.05, depthFar: 40 });
       this.ref = await s.requestReferenceSpace('local'); if (this.ref.addEventListener) this.ref.addEventListener('reset', () => { this.T.clear(); this.floor = new Ground(); this.Y = null; if (this.jumped) this.jumped(); });
@@ -120,12 +122,12 @@ class Real {
   }
   frame(now, f) {
     if (this.over) return; const xr = this.xr, gl = this.gl; xr.requestAnimationFrame((n, q) => this.frame(n, q)); const L = xr.renderState.baseLayer; gl.bindFramebuffer(gl.FRAMEBUFFER, L.framebuffer); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); // nothing of ours over the camera: the page lies on top
-    const pose = f.getViewerPose(this.ref); if (!pose || pose.emulatedPosition) { this.lost++; if (this.tick) this.tick(null); return; } this.lost = 0; const v = pose.views[0], m = v.transform.matrix, P = v.projectionMatrix, cam = v.camera || null, at = clock();
+    const pose = f.getViewerPose(this.ref); if (!pose || pose.emulatedPosition) { this.lost++; if (this.tick) this.tick(null); return; } this.lost = 0; this.proof.tracking = true; const v = pose.views[0], m = v.transform.matrix, P = v.projectionMatrix, cam = v.camera || null, at = clock();
     this.V = { fx: P[0] / 2, fy: P[5] / 2, ox: P[8] / 2, oy: P[9] / 2, w: cam ? cam.width : innerWidth, h: cam ? cam.height : innerHeight, cam: cam || (this.V && this.V.cam) }; this.T.push(at, realR(m), [m[12] * 100, -m[14] * 100, m[13] * 100]);
     for (const src of this.src) if (src) for (const q of f.getHitTestResults(src)) { const r = q.getPose(this.ref); const g = r && r.transform.matrix; if (g && g[5] > 0.94 && m[13] - g[13] > 0.25) { this.floor.add(g[13], now); if (this.felt) this.felt({ x: g[12], y: g[13], z: g[14], now }); } }
     if (f.detectedPlanes) for (const q of f.detectedPlanes) { if (q.orientation !== 'horizontal') continue; const s = f.getPose(q.planeSpace, this.ref); if (!s) continue; const b = q.polygon.reduce((o, c) => [Math.min(o[0], c.x), Math.max(o[1], c.x), Math.min(o[2], c.z), Math.max(o[3], c.z)], [9, -9, 9, -9]), y = s.transform.matrix[13]; if ((b[1] - b[0]) * (b[3] - b[2]) > 0.4 && m[13] - y > 0.25) this.floor.add(y, now); }
     /* a plain floor, or one full of furniture, has no pattern that the phone could find: then the depth of the picture tells it */
-    this.floor.peak = Math.max(this.floor.peak, m[13]); const D = this.floor.depth(f, v, now), low = this.floor.y; if (D && this.felt && this.floor.how === 'depth') for (const [x, h1, z] of D) if (Math.abs(h1 - low) < 0.045) this.felt({ x, y: h1, z, now });
+    this.floor.peak = Math.max(this.floor.peak, m[13]); const D = this.floor.depth(f, v, now), low = this.floor.y; if (D) this.proof.depth = 'used'; this.proof.floor = this.floor.how; if (D && this.felt && this.floor.how === 'depth') for (const [x, h1, z] of D) if (Math.abs(h1 - low) < 0.045) this.felt({ x, y: h1, z, now });
     const y = this.floor.y; if (y !== null && m[13] - y > 0.95 && (this.Y === null || Math.abs(this.Y - y) > 0.004)) { this.Y = y; if (this.grounded) this.grounded(); } // a table is not the floor: whoever stands holds the phone a metre above it
     if (this.each) this.each(f, v, m, now); if (this.want && cam) { const { done, dots } = this.want; this.want = null; let o = null; try { o = this.copy(cam, m, dots); if (o && this.taken) this.taken(o, f, v); } catch (e) { console.warn(e); } done(o); } if (this.tick) this.tick(this.look());
   }

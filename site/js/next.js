@@ -12,6 +12,7 @@ export const NEXT = [
   'js/screens/openings.js',
   'js/screens/pick.js',
   'js/words-pieces.js',
+  'js/screens/point.js',
   'js/screens/way.js',
   'js/delivery.js',
   'js/path.js',
@@ -41,7 +42,8 @@ export const NEXT = [
   'js/screens/compare.js',
   'js/shop-card.js',
   'js/print.js',
-  'js/products.js'
+  'js/products.js',
+  'js/product-read.js'
 ];
 /* What the photo screen needs besides: fetched when somebody opens the scan page, one step before it. */
 export const LATE = [

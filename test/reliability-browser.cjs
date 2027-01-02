@@ -46,7 +46,7 @@ async function launch(p) {
   await p.goto(origin+'/en/');
   await p.waitForSelector('#q-plan');
   assert.equal(await p.locator('h1').count(),1);
-  assert.match(await p.locator('h1').innerText(),/Will it fit\?/);
+  assert.match(await p.locator('h1').innerText(),/Will this sofa fit\?/);
   assert(await p.locator('#live[role=status][aria-live=polite][aria-atomic=true]').count());
   assert(!await p.evaluate(()=>performance.getEntriesByType('resource').some(e=>/\/(see|views\.js|brain-worker\.js|screens\/snap\.js)/.test(new URL(e.name).pathname))));
 }

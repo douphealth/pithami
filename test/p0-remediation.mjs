@@ -271,10 +271,11 @@ const ROOT = path.dirname(HERE);
   assert.equal(rp.room.openings[0].sure.h.gone, true, 'incomplete door height edge marked gone:true');
 
   // Benchmark evaluator statistical checks
+  const real = { deviceModel: 'iPhone16,1', synthetic: false, truthTool: 'class2_tape', measuredAt: '2027-01-10T11:30:00Z' }, T = { length: 400, width: 300, height: 260, doorW: 80, doorH: 200 };
   const evalOut = evaluateTrials([
-    { trialId: '1', roomId: 'r1', deviceClass: 'ios_lidar_companion', method: 'lidar', abstained: false, truth: { length: 400, width: 300, height: 260, doorW: 80, doorH: 200 }, measured: { length: 402, width: 299, height: 258, doorW: 81, doorH: 200 }, verdictChecks: [{ actualClearanceCm: -1, predictedState: 'tight' }, { actualClearanceCm: 12, predictedState: 'fits' }] },
-    { trialId: '2', roomId: 'r1', deviceClass: 'ios_lidar_companion', method: 'lidar', abstained: false, truth: { length: 400, width: 300, height: 260, doorW: 80, doorH: 200 }, measured: { length: 404, width: 298, height: 262, doorW: 80, doorH: 199 }, verdictChecks: [{ actualClearanceCm: -2, predictedState: 'no' }] },
-    { trialId: '3', roomId: 'r2', deviceClass: 'ios_lidar_companion', method: 'lidar', abstained: true }
+    { ...real, trialId: '1', roomId: 'r1', deviceClass: 'ios_lidar_companion', method: 'lidar', abstained: false, truth: { length: 400, width: 300, height: 260, doorW: 80, doorH: 200 }, measured: { length: 402, width: 299, height: 258, doorW: 81, doorH: 200 }, verdictChecks: [{ actualClearanceCm: -1, predictedState: 'tight' }, { actualClearanceCm: 12, predictedState: 'fits' }] },
+    { ...real, trialId: '2', roomId: 'r1', deviceClass: 'ios_lidar_companion', method: 'lidar', abstained: false, truth: { length: 400, width: 300, height: 260, doorW: 80, doorH: 200 }, measured: { length: 404, width: 298, height: 262, doorW: 80, doorH: 199 }, verdictChecks: [{ actualClearanceCm: -2, predictedState: 'no' }] },
+    { ...real, trialId: '3', roomId: 'r2', deviceClass: 'ios_lidar_companion', method: 'lidar', abstained: true, truth: T }
   ]);
   const stat = evalOut['ios_lidar_companion::lidar'];
   assert.equal(stat.trials, 3);
@@ -285,9 +286,14 @@ const ROOT = path.dirname(HERE);
   // A set that is large enough but wrong or incomplete must never qualify; only a complete and accurate one does
   const set = (edit = t => t) => Array.from({ length: 20 }, (_, i) => {
     const r = i < 12 ? i : Math.floor((i - 12) / 2), truth = { length: 400 + r, width: 300 + r, height: 260, doorW: 80, doorH: 203 };
-    return edit({ trialId: 't' + i, roomId: 'q' + r, deviceClass: 'ios_lidar_companion', method: 'lidar', abstained: false, truth, measured: Object.fromEntries(Object.entries(truth).map(([k, v]) => [k, v + (i % 3 - 1)])), verdictChecks: [{ actualClearanceCm: -12, predictedState: 'no' }, { actualClearanceCm: -2, predictedState: 'tight' }, { actualClearanceCm: 1, predictedState: 'tight' }] });
+    return edit({ ...real, trialId: 't' + i, roomId: 'q' + r, deviceClass: 'ios_lidar_companion', method: 'lidar', abstained: false, truth, measured: Object.fromEntries(Object.entries(truth).map(([k, v]) => [k, v + (i % 3 - 1)])), verdictChecks: [{ actualClearanceCm: -12, predictedState: 'no' }, { actualClearanceCm: -2, predictedState: 'tight' }, { actualClearanceCm: 1, predictedState: 'tight' }, { actualClearanceCm: 14, predictedState: 'fits' }] });
   }), judge = edit => evaluateTrials(set(edit))['ios_lidar_companion::lidar'], keep = (t, o) => ({ ...t, ...o });
-  assert.deepEqual([judge().status, judge().missing], ['QUALIFIED', []]);
+  assert.deepEqual([judge().status, judge().missing, judge().coverage], ['QUALIFIED', [], 1]);
+  /* forty checks that do not say what the app answered: no evidence, and no low share of wrong answers either */
+  const silent = judge(t => keep(t, { verdictChecks: [{ actualClearanceCm: -12 }, { actualClearanceCm: -2 }] }));
+  assert.equal(silent.status, 'UNVERIFIED'); assert.deepEqual([silent.falsePositiveFits.negativeClearanceChecks, silent.falsePositiveFits.rate, silent.rejected.length, silent.trials], [0, null, 20, 0]);
+  /* the 95th percentile is a measured error, not a value between two */
+  const odd = judge(t => t.trialId === 't0' ? keep(t, { measured: { ...t.measured, length: t.truth.length + 9 } }) : t); assert.equal(odd.errorsCm.length.p95, 1); assert.equal(odd.errorsCm.length.max, 9);
   const bad = {
     'errors of 200 cm': t => keep(t, { measured: { ...t.measured, length: t.truth.length + 200 } }),
     'no door height': t => keep(t, { measured: { ...t.measured, doorH: undefined } }),
@@ -295,6 +301,13 @@ const ROOT = path.dirname(HERE);
     'only two repeats': t => +t.trialId.slice(1) > 15 ? keep(t, { abstained: true }) : t,
     'one wrong yes': t => t.trialId === 't3' ? keep(t, { verdictChecks: [...t.verdictChecks, { actualClearanceCm: -1, predictedState: 'fits' }] }) : t,
     'made up': t => keep(t, { synthetic: true }),
+    'not said whether it is real': t => keep(t, { synthetic: undefined }),
+    'no true height': t => t.trialId === 't5' ? keep(t, { truth: { ...t.truth, height: undefined } }) : t,
+    'no device model': t => t.trialId === 't5' ? keep(t, { deviceModel: '' }) : t,
+    'a line twice': t => t.trialId === 't5' ? keep(t, { trialId: 't4' }) : t,
+    'another word for the answer': t => keep(t, { verdictChecks: t.verdictChecks.map(c => ({ ...c, predictedState: 'maybe' })) }),
+    'never decides': t => keep(t, { verdictChecks: t.verdictChecks.map(c => ({ ...c, predictedState: 'unsure' })) }),
+    'a wrong no': t => t.trialId === 't3' ? keep(t, { verdictChecks: [...t.verdictChecks, { actualClearanceCm: 3, predictedState: 'no' }] }) : t,
     'unknown method': t => keep(t, { method: 'guessing' })
   };
   for (const [why, edit] of Object.entries(bad)) { const out = Object.values(evaluateTrials(set(edit)))[0]; assert.equal(out.status, 'UNVERIFIED', why); assert(out.missing.length, why); }

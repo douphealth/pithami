@@ -23,7 +23,7 @@
 <meta name="theme-color" content="#10211E" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="format-detection" content="telephone=no">
-<meta name="version" content="pithami2-22413bbe98">
+<meta name="version" content="pithami2-88f9ef89a3">
 <link rel="manifest" href="/app.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
@@ -32,6 +32,7 @@
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/start.css">
 <link rel="stylesheet" href="/quick-fit.css">
+<link rel="stylesheet" href="/land.css">
 <script type="module" src="/js/app.js"></script>
 <link rel="modulepreload" fetchpriority="low" href="/js/store.js">
 <link rel="modulepreload" fetchpriority="low" href="/js/fit.js">
@@ -54,7 +55,7 @@
 <link rel="modulepreload" fetchpriority="low" href="/js/next.js">
 </head>
 <body>
-<div id="app" class="fit-start" data-screen="home" data-state="none">
+<div id="app" class="fit-start land" data-screen="home" data-state="none">
 <header id="top">
 <button type="button" class="b ic" id="b-back" hidden></button>
 <b id="brand"><svg viewBox="0 0 34 24" aria-hidden="true"><path fill="#FFCE1F" d="M4 3h29v18H4z"/><path fill="none" stroke="#1B1A12" stroke-width="1.6" d="M9 3v6M14 3v9M19 3v6M24 3v9M29 3v6"/><path fill="none" stroke="#8A9391" stroke-width="3" d="M2.500 1v22"/></svg><span>Πιθαμή</span></b>
@@ -65,7 +66,10 @@
 <button type="button" class="b text" id="b-tools"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico dots"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span>Εργαλεία</span></button>
 </header>
 
-<div id="head"><h1 id="word">Χωράει αυτός ο καναπές;</h1><p id="sub"><span class="q-step"><b>1</b> Χώρος</span> <span class="q-step"><b>2</b> Έπιπλο</span> <span class="q-step"><b>3</b> Απόφαση</span></p></div>
+<div id="head"><h1 id="word">Χωράει αυτός ο καναπές;</h1><p id="sub">Δες το σε κλίμακα πριν το πληρώσεις.</p></div>
+<!-- picture -->
+<figure id="pic"><img src="/pic/sofa-s.webp" srcset="/pic/sofa-s.webp 760w, /pic/sofa.webp 1500w" sizes="(min-width: 900px) 62vw, 100vw" width="1500" height="1140" alt="Δωμάτιο 320 × 260 εκ. με καναπέ 228 εκ. και μια κίτρινη μετροταινία κατά μήκος του" decoding="async" id="pic-img" fetchpriority="high"></figure>
+<!-- /picture -->
 <section id="stage">
 <svg id="first" viewBox="-35 -52 380 354" aria-hidden="true">
 <rect width="320" height="260" fill="#ead1b3" stroke="#293d39" stroke-width="7"/>
@@ -101,6 +105,25 @@
 </section>
 <section id="scr" hidden></section>
 </main>
+<!-- story -->
+<section id="play"><h2>Σύρε το εκεί που το θέλεις</h2><p>Η κάτοψη είναι σε κλίμακα. Σύρε το έπιπλο, στρίψε το και δες πόσα εκατοστά μένουν σε κάθε πλευρά.</p></section>
+<section id="story" lang="el" data-pic="Δωμάτιο 320 × 260 εκ. με καναπέ 228 εκ. και μια κίτρινη μετροταινία κατά μήκος του">
+<div class="s-door"><div class="s-in"><div><h2>Στο δωμάτιο χωράει.<br>Από την πόρτα περνάει;</h2><p class="s-big">Ο ίδιος καναπές, 228 × 95 × 83 εκ., σε δύο πόρτες:</p>
+<ul class="s-doors"><li data-fit="no"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M6 6l12 12M18 6L6 18"/></svg><span><b>Πόρτα 80 εκ.</b> Δεν περνάει, ούτε στο πλάι</span></li><li data-fit="fits"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M5 12.500l4.500 4.500L19 7"/></svg><span><b>Πόρτα 90 εκ.</b> Περνάει στο πλάι, με 3,5 εκ. σε κάθε πλευρά</span></li></ul>
+<p>Βάλε τη διαδρομή σου από τον δρόμο ως το δωμάτιο: πόρτες, διάδρομο, στροφές, ασανσέρ, σκάλα. Κάθε εμπόδιο ελέγχεται χωριστά. Το συνεχόμενο πέρασμα το επιβεβαιώνεις εσύ.</p><button type="button" class="b main" id="b-st-way"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M14 4h6v16h-6M3 12h11M10 8l4 4-4 4"/></svg><span>Έλεγξε τη διαδρομή</span></button></div>
+<img src="/pic/door-s.webp" srcset="/pic/door-s.webp 760w, /pic/door.webp 1500w" sizes="(min-width: 900px) 55vw, 100vw" width="1500" height="1140" alt="Ο ίδιος καναπές, γυρισμένος στο πλάι, περνάει από πόρτα 90 εκ." decoding="async" loading="lazy"></div></div>
+<div class="s-steps s-in"><h2>Από τον χώρο ως την απόφαση</h2><ol>
+<li><div class="s-art"><svg viewBox="-6 -6 332 74" aria-hidden="true"><path class="tape" d="M0 0h320v44H0z"/><path class="tick" d="M0 0V16M10 0V9M20 0V9M30 0V9M40 0V9M50 0V16M60 0V9M70 0V9M80 0V9M90 0V9M100 0V16M110 0V9M120 0V9M130 0V9M140 0V9M150 0V16M160 0V9M170 0V9M180 0V9M190 0V9M200 0V16M210 0V9M220 0V9M230 0V9M240 0V9M250 0V16M260 0V9M270 0V9M280 0V9M290 0V9M300 0V16M310 0V9M320 0V9"/><path class="end" d="M0 -5v54M320 -5v54"/><text x="160" y="38">320</text></svg></div><h3><span class="q-step"><b>1</b> Χώρος</span></h3><p>Σκάναρε με το κινητό ή γράψε μήκος και πλάτος. Αν κάποιο μήκος δεν είναι αρκετά σίγουρο, ζητάει μόνο αυτό.</p></li>
+<li><div class="s-art"><p class="s-label"><b>Τριθέσιος καναπές</b><span>Πλάτος 228 · Βάθος 95 · Ύψος 83 εκ.</span></p></div><h3><span class="q-step"><b>2</b> Έπιπλο</span></h3><p>Γράψε τις διαστάσεις ή επικόλλησε το κείμενο του προϊόντος από το κατάστημα. Σύγκρινε δύο ή τρία μοντέλα.</p></li>
+<li><div class="s-art"><p class="s-say"><span data-fit="fits"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M5 12.500l4.500 4.500L19 7"/></svg>Χωράει</span> <span data-fit="tight"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>Οριακά</span> <span data-fit="no"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M6 6l12 12M18 6L6 18"/></svg>Δεν χωράει</span> <span data-fit="unsure"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>Λείπουν στοιχεία</span></p></div><h3><span class="q-step"><b>3</b> Απόφαση</span></h3><p>Καθαρή απάντηση, με όσα μένουν ανοιχτά. Και ένας φάκελος αγοράς (PDF) για το κατάστημα και τους μεταφορείς.</p></li></ol></div>
+<div class="s-sure"><div class="s-in"><img class="s-phone" src="/pic/phone-el.webp" width="600" height="1299" alt="Η οθόνη της απάντησης: το έπιπλο στην κάτοψη, τα περιθώρια και τι έχει μετρηθεί" loading="lazy" decoding="async">
+<div><h2>Όταν δεν ξέρει, στο λέει</h2><p class="s-big">Ένα «χωράει» αξίζει όσο οι μετρήσεις πίσω του. Γι’ αυτό κάθε μήκος γράφει από πού προέρχεται.</p><dl><div><dt><span class="tb-b" data-grade="ok"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M5 12.500l4.500 4.500L19 7"/></svg><b>Μετρημένο</b></span></dt><dd>Με μετροταινία, ή επιβεβαιωμένο από εσένα.</dd></div><div><dt><span class="tb-b" data-grade="said"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M5 12.500l4.500 4.500L19 7"/></svg><b>Δηλωμένο</b></span></dt><dd>Το έγραψες ή το δίνει ο κατασκευαστής.</dd></div><div><dt><span class="tb-b" data-grade="est"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><b>Εκτίμηση</b></span></dt><dd>Από κάμερα ή αισθητήρα, με το πιθανό σφάλμα δίπλα.</dd></div><div><dt><span class="tb-b" data-grade="none"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg><b>Χωρίς μέτρηση</b></span></dt><dd>Δεν μετράει ως «χωράει». Σου ζητάει αυτό το ένα μήκος.</dd></div></dl></div></div></div>
+<ul class="s-facts s-in"><li><b>Δωρεάν</b> Ο έλεγχος, η κάτοψη και το 3D.</li><li><b>Χωρίς λογαριασμό</b> Ανοίγεις και μετράς.</li><li><b>Στη συσκευή σου</b> Δωμάτια και φωτογραφίες δεν ανεβαίνουν πουθενά.</li><li><b>Και χωρίς internet</b> Μετά το πρώτο άνοιγμα.</li></ul>
+<div class="s-end"><div class="s-in"><h2>Μέτρησε πριν πληρώσεις</h2><div class="s-go"><button type="button" class="b main" id="b-st-scan"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M4 8h4l2-3h4l2 3h4v11H4zM12 16.500a3.200 3.200 0 100-6.400 3.200 3.200 0 000 6.400z"/></svg><span>Σκάναρε τον χώρο μου</span></button><button type="button" class="b soft" id="b-st-type"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><span>Βάλε διαστάσεις</span></button></div>
+<img src="/pic/wardrobe-s.webp" srcset="/pic/wardrobe-s.webp 760w, /pic/wardrobe.webp 1500w" sizes="(min-width: 900px) 50vw, 100vw" width="1500" height="1140" alt="" decoding="async" loading="lazy"></div></div>
+<footer class="s-foot"><div class="s-in"><p><b>Πιθαμή</b>, η: η απόσταση από τον αντίχειρα ως το μικρό δάχτυλο, με την παλάμη ανοιχτή. Το πρώτο μέτρο που έχει κανείς πάνω του.</p><nav aria-label="Οδηγοί μέτρησης"><h2>Οδηγοί μέτρησης</h2><ul><li><a href="/el/furniture-fit/">Χωράει το έπιπλο;</a></li><li><a href="/el/door-clearance/">Περνάει από την πόρτα;</a></li><li><a href="/el/room-planner/">Σχεδίασε δωμάτιο σε 2D και 3D</a></li><li><a href="/el/room-scan/">Σάρωση με το κινητό</a></li><li><a href="/el/photo-estimate/">Εκτίμηση από φωτογραφία</a></li><li><a href="/el/floor-plan/">Από υπάρχουσα κάτοψη</a></li><li><a href="/el/paint-flooring/">Πόση μπογιά και πόσο δάπεδο;</a></li></ul></nav><button type="button" class="b text b-put" id="b-st-put"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M12 5v14M5 12h14"/></svg><span>Εγκατάσταση της εφαρμογής</span></button></div></footer>
+</section>
+<!-- /story -->
 </div>
 <div id="sheet"></div>
 <div id="toast" role="status" aria-live="polite"></div>

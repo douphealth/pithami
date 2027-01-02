@@ -489,6 +489,7 @@ async function main() {
       await p.evaluate(() => pithami.app.go('way'));
       await p.waitForFunction(() => document.documentElement.dataset.state === 'no');
       await auditAxTree(p, 'Delivery way');
+      await p.getByText('Details', { exact: true }).click(); // one tap shows the lines behind the answer, and they stay open
       assert.match(await p.locator('#wa-breakdown').innerText(), /Openings:.*won.?t fit|Doesn.?t fit|No/i);
 
       // Scenario D: independent route override -> #wa-override shown -> click "Use room door" resets back to 185

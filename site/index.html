@@ -23,7 +23,7 @@
 <meta name="theme-color" content="#10211E" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="format-detection" content="telephone=no">
-<meta name="version" content="pithami2-22413bbe98">
+<meta name="version" content="pithami2-88f9ef89a3">
 <link rel="manifest" href="/app.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
@@ -32,6 +32,7 @@
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/start.css">
 <link rel="stylesheet" href="/quick-fit.css">
+<link rel="stylesheet" href="/land.css">
 <script type="module" src="/js/app.js"></script>
 <link rel="modulepreload" fetchpriority="low" href="/js/store.js">
 <link rel="modulepreload" fetchpriority="low" href="/js/fit.js">
@@ -54,7 +55,7 @@
 <link rel="modulepreload" fetchpriority="low" href="/js/next.js">
 </head>
 <body>
-<div id="app" class="fit-start" data-screen="home" data-state="none">
+<div id="app" class="fit-start land" data-screen="home" data-state="none">
 <header id="top">
 <button type="button" class="b ic" id="b-back" hidden></button>
 <b id="brand"><svg viewBox="0 0 34 24" aria-hidden="true"><path fill="#FFCE1F" d="M4 3h29v18H4z"/><path fill="none" stroke="#1B1A12" stroke-width="1.6" d="M9 3v6M14 3v9M19 3v6M24 3v9M29 3v6"/><path fill="none" stroke="#8A9391" stroke-width="3" d="M2.500 1v22"/></svg><span>Pithami</span></b>
@@ -65,7 +66,10 @@
 <button type="button" class="b text" id="b-tools"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico dots"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span>Tools</span></button>
 </header>
 
-<div id="head"><h1 id="word">Will this sofa fit?</h1><p id="sub"><span class="q-step"><b>1</b> Space</span> <span class="q-step"><b>2</b> Furniture</span> <span class="q-step"><b>3</b> Decision</span></p></div>
+<div id="head"><h1 id="word">Will this sofa fit?</h1><p id="sub">See it to scale before you pay for it.</p></div>
+<!-- picture -->
+<figure id="pic"><img src="/pic/sofa-s.webp" srcset="/pic/sofa-s.webp 760w, /pic/sofa.webp 1500w" sizes="(min-width: 900px) 62vw, 100vw" width="1500" height="1140" alt="A 320 × 260 cm room with a 228 cm sofa and a yellow tape measure along its full width" decoding="async" id="pic-img" fetchpriority="high"></figure>
+<!-- /picture -->
 <section id="stage">
 <svg id="first" viewBox="-35 -52 380 354" aria-hidden="true">
 <rect width="320" height="260" fill="#ead1b3" stroke="#293d39" stroke-width="7"/>
@@ -101,6 +105,25 @@
 </section>
 <section id="scr" hidden></section>
 </main>
+<!-- story -->
+<section id="play"><h2>Drag it where you want it</h2><p>The plan is to scale. Drag the piece, turn it, and see how many centimetres are left on every side.</p></section>
+<section id="story" lang="en" data-pic="A 320 × 260 cm room with a 228 cm sofa and a yellow tape measure along its full width">
+<div class="s-door"><div class="s-in"><div><h2>It fits the room.<br>Does it fit the door?</h2><p class="s-big">The same sofa, 228 × 95 × 83 cm, at two doors:</p>
+<ul class="s-doors"><li data-fit="no"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M6 6l12 12M18 6L6 18"/></svg><span><b>80 cm door</b> Does not pass, not even on its side</span></li><li data-fit="fits"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M5 12.500l4.500 4.500L19 7"/></svg><span><b>90 cm door</b> Passes on its side, 3.5 cm free on each side</span></li></ul>
+<p>Add your way in from the street to the room: doors, hallway, turns, lift, stairs. Each obstacle is checked on its own. Whether it passes in one go is for you to confirm.</p><button type="button" class="b main" id="b-st-way"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M14 4h6v16h-6M3 12h11M10 8l4 4-4 4"/></svg><span>Check the way in</span></button></div>
+<img src="/pic/door-s.webp" srcset="/pic/door-s.webp 760w, /pic/door.webp 1500w" sizes="(min-width: 900px) 55vw, 100vw" width="1500" height="1140" alt="The same sofa, turned on its side, passing a 90 cm door" decoding="async" loading="lazy"></div></div>
+<div class="s-steps s-in"><h2>From the space to the decision</h2><ol>
+<li><div class="s-art"><svg viewBox="-6 -6 332 74" aria-hidden="true"><path class="tape" d="M0 0h320v44H0z"/><path class="tick" d="M0 0V16M10 0V9M20 0V9M30 0V9M40 0V9M50 0V16M60 0V9M70 0V9M80 0V9M90 0V9M100 0V16M110 0V9M120 0V9M130 0V9M140 0V9M150 0V16M160 0V9M170 0V9M180 0V9M190 0V9M200 0V16M210 0V9M220 0V9M230 0V9M240 0V9M250 0V16M260 0V9M270 0V9M280 0V9M290 0V9M300 0V16M310 0V9M320 0V9"/><path class="end" d="M0 -5v54M320 -5v54"/><text x="160" y="38">320</text></svg></div><h3><span class="q-step"><b>1</b> Space</span></h3><p>Scan with your phone or type length and width. If one length is not certain enough, it asks for that one only.</p></li>
+<li><div class="s-art"><p class="s-label"><b>Three-seat sofa</b><span>Width 228 · Depth 95 · Height 83 cm</span></p></div><h3><span class="q-step"><b>2</b> Furniture</span></h3><p>Type the sizes or paste the product text from the shop. Compare two or three models.</p></li>
+<li><div class="s-art"><p class="s-say"><span data-fit="fits"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M5 12.500l4.500 4.500L19 7"/></svg>It fits</span> <span data-fit="tight"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>Tight</span> <span data-fit="no"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M6 6l12 12M18 6L6 18"/></svg>It does not fit</span> <span data-fit="unsure"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>Not enough evidence</span></p></div><h3><span class="q-step"><b>3</b> Decision</span></h3><p>A clear answer, with what is still open. And a purchase file (PDF) for the shop and the movers.</p></li></ol></div>
+<div class="s-sure"><div class="s-in"><img class="s-phone" src="/pic/phone-en.webp" width="600" height="1299" alt="The answer screen: the piece on the plan, the space left and what has been measured" loading="lazy" decoding="async">
+<div><h2>When it does not know, it says so</h2><p class="s-big">A “fits” is worth as much as the measurements behind it. So every length says where it comes from.</p><dl><div><dt><span class="tb-b" data-grade="ok"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M5 12.500l4.500 4.500L19 7"/></svg><b>Measured</b></span></dt><dd>With a tape, or confirmed by you.</dd></div><div><dt><span class="tb-b" data-grade="said"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M5 12.500l4.500 4.500L19 7"/></svg><b>Entered</b></span></dt><dd>You typed it, or the maker gives it.</dd></div><div><dt><span class="tb-b" data-grade="est"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><b>Estimate</b></span></dt><dd>From a camera or sensor, with the likely error beside it.</dd></div><div><dt><span class="tb-b" data-grade="none"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg><b>Not measured</b></span></dt><dd>Never counts as “fits”. It asks you for that one length.</dd></div></dl></div></div></div>
+<ul class="s-facts s-in"><li><b>Free</b> The check, the plan and the 3D.</li><li><b>No account</b> Open it and measure.</li><li><b>On your device</b> Rooms and photos are not uploaded anywhere.</li><li><b>Works offline</b> After the first visit.</li></ul>
+<div class="s-end"><div class="s-in"><h2>Measure before you pay</h2><div class="s-go"><button type="button" class="b main" id="b-st-scan"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M4 8h4l2-3h4l2 3h4v11H4zM12 16.500a3.200 3.200 0 100-6.400 3.200 3.200 0 000 6.400z"/></svg><span>Scan my room</span></button><button type="button" class="b soft" id="b-st-type"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><span>Enter measurements</span></button></div>
+<img src="/pic/wardrobe-s.webp" srcset="/pic/wardrobe-s.webp 760w, /pic/wardrobe.webp 1500w" sizes="(min-width: 900px) 50vw, 100vw" width="1500" height="1140" alt="" decoding="async" loading="lazy"></div></div>
+<footer class="s-foot"><div class="s-in"><p><b>Pithamí</b> is the Greek hand span: thumb to little finger, palm open. The first ruler anyone carries.</p><nav aria-label="Measuring guides"><h2>Measuring guides</h2><ul><li><a href="/en/furniture-fit/">Will the furniture fit?</a></li><li><a href="/en/door-clearance/">Will it fit through the door?</a></li><li><a href="/en/room-planner/">Plan a room in 2D and 3D</a></li><li><a href="/en/room-scan/">Scan with your phone</a></li><li><a href="/en/photo-estimate/">Estimate from a photo</a></li><li><a href="/en/floor-plan/">From an existing floor plan</a></li><li><a href="/en/paint-flooring/">How much paint and flooring?</a></li></ul></nav><button type="button" class="b text b-put" id="b-st-put"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M12 5v14M5 12h14"/></svg><span>Install the app</span></button></div></footer>
+</section>
+<!-- /story -->
 </div>
 <div id="sheet"></div>
 <div id="toast" role="status" aria-live="polite"></div>

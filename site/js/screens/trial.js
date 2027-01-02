@@ -12,8 +12,8 @@ const room = () => tr('Room', 'Δωμάτιο');
 const edit = () => tr('Measurements', 'Διαστάσεις');
 const TITLE = { sofa: ['Will this sofa fit?', 'Χωράει αυτός ο καναπές;'], bed: ['Will this bed fit?', 'Χωράει αυτό το κρεβάτι;'], desk: ['Will this desk fit?', 'Χωράει αυτό το γραφείο;'], wardrobe: ['Will this wardrobe fit?', 'Χωράει αυτή η ντουλάπα;'] };
 const title = () => tr(...(TITLE[trial.kind] || TITLE.sofa));
-/* what happens here, in three words: the same in both static pages */
-const stages = () => [tr('Space', 'Χώρος'), tr('Furniture', 'Έπιπλο'), tr('Decision', 'Απόφαση')].flatMap((w, i) => [i ? ' ' : null, h('span', { cls: 'q-step' }, h('b', null, String(i + 1)), ' ' + w)]).filter(Boolean);
+/* the same line in the static pages */
+const lead = () => tr('See it to scale before you pay for it.', 'Δες το σε κλίμακα πριν το πληρώσεις.');
 const unitName = u => u === 'cm' ? tr('cm','εκ.') : u === 'm' ? tr('m','μ.') : tr('in','ίντσες');
 const num = (n, digits) => {
   const value = String(+n.toFixed(digits));
@@ -190,6 +190,27 @@ function glyph(kind) {
   s.firstChild.setAttribute('d',paths[kind]); return s;
 }
 
+/* The first visit: the room as a picture with the piece in it, and what the app does below it. As soon as the sizes are the person's own, all of that makes way for the drawing. */
+const SHOWN = { sofa: ['A 320 × 260 cm room with a 228 cm sofa and a yellow tape measure along its full width', 'Δωμάτιο 320 × 260 εκ. με καναπέ 228 εκ. και μια κίτρινη μετροταινία κατά μήκος του'], bed: ['The same room with a 170 cm wide bed', 'Το ίδιο δωμάτιο με κρεβάτι πλάτους 170 εκ.'], desk: ['The same room with a 120 cm desk', 'Το ίδιο δωμάτιο με γραφείο 120 εκ.'], wardrobe: ['The same room with a 120 cm wide, 220 cm tall wardrobe', 'Το ίδιο δωμάτιο με ντουλάπα πλάτους 120 και ύψους 220 εκ.'] };
+async function tell() {
+  const s = $('#story'), l = lang(); if (!s || s.lang === l) return;
+  try {
+    const d = new DOMParser().parseFromString(await (await fetch('/' + l + '/')).text(), 'text/html'), q = d.querySelector('#story'), play = d.querySelector('#play'); if (!q || !play || lang() !== l) return;
+    s.replaceChildren(...[...q.childNodes].map(n => document.importNode(n, true))); $('#play').replaceChildren(...[...play.childNodes].map(n => document.importNode(n, true))); s.lang = l;
+  } catch { /* without a line it stays in the language it came in; what is needed for the check is drawn here */ }
+}
+function picture(kind) {
+  const i = $('#pic-img'); if (!i) return; const small = '/pic/' + kind + '-s.webp'; i.alt = tr(...SHOWN[kind]); if (i.dataset.kind === kind || !i.dataset.kind && kind === 'sofa') return;
+  const set = small + ' 760w, /pic/' + kind + '.webp 1500w', next = new Image(), show = () => { if (i.dataset.kind !== kind) return; i.srcset = set; i.src = small; i.classList.remove('off'); };
+  i.dataset.kind = kind; i.classList.add('off'); next.onload = next.onerror = show; next.sizes = i.sizes; next.srcset = set; // the old one stays until the new one is there
+}
+/* the buttons below the first check do the same as the ones in it */
+function lower(A) {
+  const s = $('#story'); if (!s || s.onclick) return; const does = { 'b-st-way': () => A.go('way'), 'b-st-scan': () => A.go('capture'), 'b-st-type': () => { $('#app').scrollTop = 0; $('#b-fit')?.click(); }, 'b-st-put': () => A.install() };
+  s.onclick = e => { const b = e.target.closest('button'); if (b && does[b.id]) does[b.id](); };
+  const i = $('#pic-img'); if (i) i.onerror = () => { i.onerror = null; i.removeAttribute('srcset'); i.src = i.getAttribute('src').replace(/(-s)?\.webp$/, '-s.webp'); }; // the large one is not kept for offline
+}
+
 const timeless = q => JSON.parse(JSON.stringify(q, (k, v) => k === 't' ? undefined : v));
 /* next: 'answer', the plan; 'way', whether it comes through the door */
 function plan(A, next = 'answer') {
@@ -214,14 +235,14 @@ function plan(A, next = 'answer') {
 
 export function endTrial() {
   dispose?.(); dispose = null;
-  $('#app').classList.remove('fit-start');
+  $('#app').classList.remove('fit-start', 'land'); $('#app').scrollTop = 0;
   $('#trial')?.remove();
   $('#b-tools')?.remove();
 }
 
 export function startTrial(A, el) {
   endTrial(); speak();
-  $('#app').classList.add('fit-start');
+  $('#app').classList.add('fit-start'); lower(A); tell();
   const toolsButton=btn(tr('Tools','Εργαλεία'),()=>tools(A),'text','more');
   toolsButton.id='b-tools'; $('#top').append(toolsButton);
   const cv=h('canvas',{id:'q-plan',tabindex:'0',role:'application','aria-describedby':'q-help'});
@@ -255,11 +276,12 @@ export function startTrial(A, el) {
   const put=btn(tr('Install the app','Εγκατάσταση της εφαρμογής'),()=>A.install(),'text','plus'); put.id='b-put';
   add(el,presets,h('div',{cls:'q-dims'},space,item), check, scan, main, door, limit, put);
 
-  let v, gesture, frame=0, asked='';
+  let v, gesture, frame=0, asked='', landed;
   const draw=()=>{ frame=0; v=paintTrial(cv,trial,size,A.dark); };
   function render() {
-    const p=trial, m=measure(p);
-    if(asked!==p.kind) { asked=p.kind; A.head({ word:title(), sub:stages() }); }
+    const p=trial, m=measure(p), land=!p.custom && S.screen==='home', app=$('#app');
+    if(app.classList.toggle('land',land)!==landed) { landed=land; app.scrollTop=0; } if(land) picture(p.kind);
+    if(asked!==p.kind) { asked=p.kind; A.head({ word:title(), sub:lead() }); }
     help.textContent=u==='in' ? tr('Arrow keys move 1 inch. Shift moves 5 inches. R rotates.','Μετακίνηση με βέλη ανά 1 ίντσα, με Shift ανά 5. Στροφή με R.') :
       tr('Arrow keys move 1 cm. Shift moves 5 cm. R rotates.','Μετακίνηση με βέλη ανά 1 εκ., με Shift ανά 5 εκ. Στροφή με R.');
     for(const b of presets.children) b.setAttribute('aria-pressed',String(b.dataset.piece===p.kind));

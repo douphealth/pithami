@@ -37,7 +37,7 @@ const coreJs = graph([
   'js/screens/rooms.js', 'js/screens/doubt.js', 'js/report.js', 'js/print.js', 'js/pay.js', 'js/home-board.js'
 ]);
 const coreStatic = [
-  ...PAGES, 'app.css', 'quick-fit.css', 'start.css', 'more.css', 'way.css', 'letter.css',
+  ...PAGES, 'app.css', 'quick-fit.css', 'land.css', 'pic/sofa-s.webp', 'pic/bed-s.webp', 'pic/desk-s.webp', 'pic/wardrobe-s.webp', 'start.css', 'more.css', 'way.css', 'letter.css',
   'app.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-mask.png'
 ];
 const coreList = [...new Set([...coreStatic, ...coreJs])].filter(f => allSet.has(f)).sort();

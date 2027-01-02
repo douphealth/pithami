@@ -130,9 +130,11 @@ function paint(A, w) { const i = current(w); if (i < 0) { show.halt(); show.cv.h
 function live(A) { const w = road(); R = solve(chosen(w), w); const v = verdict(R), i = current(w), ov = i >= 0 ? routeOverrides(w.list[i], S.room) : { overrides: [] }, P = R.parts || breakdown(R, 'none', S.room), stateLabel = s => s === 'none' ? '–' : deliveryState(s); paint(A, w); document.querySelectorAll('.wa-road .tile[data-i]').forEach(b => mark(b, R.all[+b.dataset.i], +b.dataset.i === i)); const e = document.getElementById('wa-how'); if (e) e.replaceChildren(...[
     ...lines(w,i),
     ...wholeWay(A,w),
+    onward(A,w),
     h('p',{cls:'accuracy',id:'wa-limit'},limitText(R)),
+    h('details',{cls:'fold',open:unfolded,on:{toggle:e => { unfolded = e.target.open; }}},h('summary',null,t('nx_more')),
     h('p',{cls:'hint',id:'wa-basis'},t(R.estimate ? 'estimated' : 'entered') + ' · ' + (R.packed ? t('carton') + ' ' + (R.all[i].box+1) : t('assembled')) + ' · ' + R.all[i].s.map(exact).join(' × ') + ' ' + t('cm') + ' · ' + t('wa_air') + ' ' + exact(R.air) + ' ' + t('cm')),
-    h('p',{cls:'hint',id:'wa-breakdown'},t('wa_v_openings') + ': ' + stateLabel(P.openings) + ' · ' + t('wa_v_turns') + ': ' + stateLabel(P.turns) + ' · ' + t('wa_v_continuous') + ': ' + routeWord(P.continuousRoute)),
+    h('p',{cls:'hint',id:'wa-breakdown'},t('wa_v_openings') + ': ' + stateLabel(P.openings) + ' · ' + t('wa_v_turns') + ': ' + stateLabel(P.turns) + ' · ' + t('wa_v_continuous') + ': ' + routeWord(P.continuousRoute))),
     ov.overrides.length ? h('p',{cls:'hint',id:'wa-override'},t('wa_v_override',{k:ov.overrides.map(k => label(w.list[i], k)).join(', '), w:round(ov.door.w), h:round(ov.door.h)}),' ',btn(t('wa_v_useDoor'),()=>{ for (const k of ov.overrides) { delete w.list[i].set[k]; if (w.list[i].sure) delete w.list[i].sure[k]; } linkDoor(w.list[i],S.room); save(); A.draw(); },'text')) : null,
     ...(R.packed ? R.loads.map((load,j) => h('p',{cls:'hint'},t('carton') + ' ' + (j+1) + ' · ' + load.s.map(exact).join(' × ') + ' · ' + deliveryState(load.state) + ' (#' + (load.at+1) + ')')) : [])].filter(Boolean));
   A.head({word:v.word, sub:v.sub, big:true, state:v.state,
@@ -140,6 +142,9 @@ function live(A) { const w = road(); R = solve(chosen(w), w); const v = verdict(
   if (e) {
     for (const b of document.querySelectorAll('.wa-road [data-i]')) b.classList.toggle('limiting', +b.dataset.i === R.at);
   } }
+let unfolded = false;
+/* the way is described and open: the file for the shop is what is left to do */
+const onward = (A,w) => (R.state === 'fits' || R.each) && w.list.every(o => isEntered(o,S.room)) && S.room.items.length ? h('button',{type:'button',cls:'next1',on:{click:() => import('../report.js').then(m => m.report(A)).catch(A.lost)}},icon('print'),h('span',null,h('small',null,t('nx_t')),h('b',null,t('nx_rep')),h('span',null,t('nx_repS'))),icon('back')) : null;
 /* what no sum can prove: that nothing is missing, and that there is room to turn between two places */
 function wholeWay(A,w) {
   if (!R.each && !R.continuous) return []; const ways = R.all.map(r => r.way && r.way.up), turns = ways.some((v,i) => i && v !== ways[i-1]) || R.list.length > 1, two = R.s.slice().sort((a,b) => a - b);

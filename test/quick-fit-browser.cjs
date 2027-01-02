@@ -24,9 +24,10 @@ async function run(){
       const label=()=>canvas.getAttribute('aria-label');
       const press=s=>touch?p.locator(s).tap():p.locator(s).click();
       const bounds=async()=>{
-        const clipped=await p.evaluate(()=>[...document.querySelectorAll('#top,#q-plan,#b-fit,#panel,#q-result,.q-actions,.q-presets,.q-dims')].filter(e=>{
-          const r=e.getBoundingClientRect();
-          return !r.width||r.left<-.5||r.right>innerWidth+.5||r.top<-.5||r.bottom>innerHeight+1||e.scrollWidth>e.clientWidth+1;
+        // the first visit shows the room, the pieces, the answer and both ways in at once; the drawing stands below. Nothing may run out to the side
+        const clipped=await p.evaluate(()=>[...document.querySelectorAll('#top,#pic,#q-plan,#b-fit,#b-capture,#panel,#q-result,.q-actions,.q-presets,.q-dims,#play,#story')].filter(e=>{
+          const r=e.getBoundingClientRect(), low=document.querySelector('#app.land') && e.matches('#q-plan,#panel,.q-actions,.q-dims,#play,#story');
+          return !r.width||r.left<-.5||r.right>innerWidth+.5||r.top<-.5||(!low&&r.bottom>innerHeight+1)||e.scrollWidth>e.clientWidth+1;
         }).map(e=>[e.id||e.className,e.getBoundingClientRect().toJSON()]));
         assert.deepEqual(clipped,[],width+'px '+JSON.stringify(clipped));
       };
@@ -46,7 +47,7 @@ async function run(){
       const start=await label();
       await canvas.press('ArrowLeft');
       assert.notEqual(await label(),start);
-      const rect=await canvas.boundingBox();
+      await canvas.scrollIntoViewIfNeeded(); await p.waitForTimeout(150); const rect=await canvas.boundingBox();
       await p.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
       await p.mouse.down();
       await p.mouse.move(rect.x+rect.width*.30,rect.y+rect.height*.25,{steps:5});
@@ -54,7 +55,7 @@ async function run(){
       const moved=await label();
       await press('.q-actions button:first-child');
       assert.notEqual(await label(),moved);
-      await press('#b-lang');
+      await p.evaluate(()=>{document.querySelector('#app').scrollTop=0}); await press('#b-lang');
       await bounds();
       assert.equal(await p.locator('html').getAttribute('lang'),'el');
       await fit.click();

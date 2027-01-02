@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "stamp": "node test/stamp.mjs",
-    "test": "node test/stamp.mjs --check && node test/reliability.mjs && node test/quick-fit.mjs && node test/tape-check.mjs && node test/tv-size.mjs && node test/tv-find.mjs && node test/corner-sure.mjs && node test/sure.mjs && node test/roomplan.mjs && node test/product-read.mjs && node test/till.mjs && node test/trace-maths.mjs && node test/p0-remediation.mjs && node test/storage-tabs.mjs && node test/photo-aim-accuracy.mjs && node test/photo-dining.mjs && node test/start-units.mjs && node test/home-fit.test.mjs && node test/scale-sums.mjs && node test/settle.mjs && node test/aim-maths.mjs && node test/engine-fit.mjs",
+    "test": "node test/landing.mjs --check && node test/landing-facts.mjs && node test/stamp.mjs --check && node test/reliability.mjs && node test/quick-fit.mjs && node test/tape-check.mjs && node test/tv-size.mjs && node test/tv-find.mjs && node test/corner-sure.mjs && node test/sure.mjs && node test/roomplan.mjs && node test/product-read.mjs && node test/till.mjs && node test/trace-maths.mjs && node test/p0-remediation.mjs && node test/storage-tabs.mjs && node test/photo-aim-accuracy.mjs && node test/photo-dining.mjs && node test/start-units.mjs && node test/home-fit.test.mjs && node test/scale-sums.mjs && node test/settle.mjs && node test/aim-maths.mjs && node test/engine-fit.mjs",
     "test:quick": "node test/quick-fit-browser.cjs && node test/inches-browser.cjs && node test/install-browser.cjs",
     "test:mobile": "node test/mobile-browser.cjs",
     "test:browser": "node test/reliability-browser.cjs",

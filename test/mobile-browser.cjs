@@ -30,7 +30,7 @@ const SCREENS = ['home', 'answer', 'menu', 'ideas', 'plans', 'better', 'pick', '
   /* 1. the first check, from typing to the door */
   const flow = async (lang, width, height) => {
     const { c, p } = await phone(lang, width, height), where = lang + ' ' + width + 'x' + height; await p.locator('#q-plan').waitFor();
-    assert.deepEqual(await inView(p, ['#b-fit', '#b-capture', '#q-result', '.q-presets', '.q-dims', '#q-rotate']), [], where + ': all of the first screen is in view');
+    assert.deepEqual(await inView(p, ['#b-fit', '#b-capture', '#q-result', '.q-presets', '#pic-img', '#word']), [], where + ': the room, the answer and both ways in are in view');
     await p.tap('#b-fit'); await p.fill('#q-W', '4,20'); await p.fill('#q-D', '3.4'); await p.fill('#q-H', '2,70'); await p.tap('#q-w');
     assert.deepEqual(await p.$$eval('.q-inputs input', L => L.slice(0, 3).map(i => i.value)), ['420', '340', '270'], where + ': metres typed in boxes of centimetres show as centimetres');
     await p.evaluate(() => { const d = new DataTransfer(); d.setData('text', '218 x 88 x 85 cm'); document.querySelector('#q-w').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });

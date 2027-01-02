@@ -1,13 +1,22 @@
 /* Deterministic empirical benchmark evaluator for P0.5 physical-device room scans.
    Reads JSONL trials (see docs/BENCHMARK-PROTOCOL.md), computes repeatability SD, p50/p90/p95 errors
    for length/width/height/doorW/doorH, abstention rate, and false-positive 'fits' rate by device/method
-   and actual clearance band. Never claims qualification without meeting real-sample minimums. */
+   and actual clearance band. QUALIFIED needs every rule of docs/BENCHMARK-PROTOCOL.md §4; anything missing leaves it
+   UNVERIFIED, and `missing` says what. */
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { off } from '../site/js/sure.js';
 
 const AXES = ['length', 'width', 'height', 'doorW', 'doorH'];
 const MIN_ROOMS_FOR_QUAL = 12;
 const MIN_REPEAT_GROUPS = 4;
+const MIN_REPEATS = 3;
+/* none wrong out of 30 still allows a true rate of up to about 10 % (95 % confidence): fewer would prove nothing */
+const MIN_NEGATIVE = 30;
+const MIN_NEAR = 10; // of them just too large, and as many that fit by less than 3 cm: there a wrong yes is likely
+/* The error limit of a method is the doubt the app itself adds to a length from that source (sure.js). If real errors
+   are larger than that, the app's "fits" is not covered. A method without such a source can never qualify. */
+const SOURCE = { lidar: 'lidar', depth: 'depth', track: 'track', round: 'cal', photo: 'cal' };
 
 export function percentile(sorted, p) {
   if (!sorted.length) return null;
@@ -57,24 +66,26 @@ export function evaluateTrials(trials) {
     const errors = {};
     const repeat = {};
     for (const axis of AXES) {
-      const absErrs = [];
+      const absErrs = [], shares = [];
       const byRoom = new Map();
       for (const tr of completed) {
         const tv = tr.truth?.[axis], mv = tr.measured?.[axis];
         if (typeof tv === 'number' && Number.isFinite(tv) && typeof mv === 'number' && Number.isFinite(mv)) {
           absErrs.push(Math.abs(mv - tv));
+          if (SOURCE[list[0].method]) shares.push(Math.abs(mv - tv) / off(mv, SOURCE[list[0].method]));
           if (tr.roomId) {
             if (!byRoom.has(tr.roomId)) byRoom.set(tr.roomId, []);
             byRoom.get(tr.roomId).push(mv);
           }
         }
       }
-      absErrs.sort((a, b) => a - b);
+      absErrs.sort((a, b) => a - b); shares.sort((a, b) => a - b);
       errors[axis] = {
         n: absErrs.length,
         p50: percentile(absErrs, 50),
         p90: percentile(absErrs, 90),
-        p95: percentile(absErrs, 95)
+        p95: percentile(absErrs, 95),
+        p95OfLimit: percentile(shares, 95) // above 1: larger than the app allows for
       };
       const multi = [...byRoom.values()].filter(v => v.length >= 2);
       repeat[axis] = { groups: multi.length, sdCm: repeatabilitySd(multi) };
@@ -98,7 +109,20 @@ export function evaluateTrials(trials) {
 
     const repeatGroups = Math.max(...AXES.map(a => repeat[a].groups), 0);
     const worstWallP95 = Math.max(errors.length.p95 ?? 0, errors.width.p95 ?? 0);
-    const qualified = rooms.size >= MIN_ROOMS_FOR_QUAL && repeatGroups >= MIN_REPEAT_GROUPS && falsePositives === 0 && !list.some(t => t.synthetic === true);
+    const whole = new Map(), number = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
+    for (const t of completed) if (t.roomId && AXES.every(a => number(t.truth?.[a]) && number(t.measured?.[a]))) whole.set(t.roomId, (whole.get(t.roomId) || 0) + 1);
+    const again = [...whole.values()].filter(n => n >= MIN_REPEATS).length, just = byClearance['-5_to_0cm']?.total || 0, close = byClearance['0_to_3cm']?.total || 0;
+    const missing = [
+      list.some(t => t.synthetic === true) && 'synthetic trials are not evidence',
+      !SOURCE[list[0].method] && `no error limit for the method "${list[0].method}"`,
+      whole.size < MIN_ROOMS_FOR_QUAL && `rooms with all five lengths measured: ${whole.size} of ${MIN_ROOMS_FOR_QUAL}`,
+      again < MIN_REPEAT_GROUPS && `rooms measured completely at least ${MIN_REPEATS} times: ${again} of ${MIN_REPEAT_GROUPS}`,
+      ...AXES.filter(a => !(errors[a].p95OfLimit <= 1) || errors[a].p95OfLimit === null).map(a => errors[a].n ? `${a}: p95 error ${errors[a].p95} cm is above the limit of this method` : `${a}: never measured`),
+      negTotal < MIN_NEGATIVE && `checks of pieces that truly do not fit: ${negTotal} of ${MIN_NEGATIVE}`,
+      just < MIN_NEAR && `of them too large by less than 5 cm: ${just} of ${MIN_NEAR}`,
+      close < MIN_NEAR && `checks that fit by less than 3 cm: ${close} of ${MIN_NEAR}`,
+      falsePositives > 0 && `wrong "fits": ${falsePositives}`
+    ].filter(Boolean), qualified = !missing.length;
 
     report[key] = {
       trials: list.length,
@@ -114,7 +138,8 @@ export function evaluateTrials(trials) {
         byClearanceBand: byClearance
       },
       recommendedMarginCm: worstWallP95 > 0 ? Math.ceil(worstWallP95) : null,
-      status: qualified ? 'QUALIFIED' : 'UNVERIFIED'
+      status: qualified ? 'QUALIFIED' : 'UNVERIFIED',
+      missing
     };
   }
   return report;

@@ -1,7 +1,7 @@
 /* From a picture of a floor plan to rooms: picture, sheet, one known length, rooms, names. One question at a time.
    Everything is kept on the phone after every touch (T.keepDraft, T.keepPic), so a phone that falls asleep in the middle loses nothing.
    D is that draft. P = the picture, F = the straight picture with its lines, B = the large drawing under the finger. */
-import { S, save, openRoom, touched } from '../store.js';
+import { S, save, openRoom, touched, revive } from '../store.js';
 import { t, thing, addWords, metres, one } from '../words.js';
 import { bounds, area, inside, clamp, dist, walls } from '../geom.js';
 import { clean } from '../share-code.js';
@@ -32,12 +32,13 @@ function undo(redo) { hush(); const u = past(), from = redo ? u.fwd : u.back, in
 function stage() {
   if (!$('#trcss')) document.head.append(h('link', { rel: 'stylesheet', href: 'trace.css', id: 'trcss' })); clearTimeout(away); if (box && box.isConnected) return;
   const cv = h('canvas', { tabindex: '0', role: 'application', 'aria-label': t('tr_pic') }); file = h('input', { type: 'file', accept: 'image/*', cls: 'vh', id: 'tr-file', tabindex: '-1', 'aria-hidden': 'true', on: { change: () => { const f = file.files && file.files[0]; file.value = ''; if (f) open(f); } } }); box = h('div', { id: 'tr' }, cv, file); $('#over').before(box);
-  B = new T.Board(cv, { hit, drag, drop, tap, paint: (c, V, big) => { const f = busy ? null : PAINT[step()]; if (f) f(c, V, big); }, zoom: yes => { const b = $('#tr-whole'); if (yes && !b) { const w = btn(t('r_whole'), () => B.whole(), 'ic', 'whole'); w.id = 'tr-whole'; $('#over').prepend(w); } else if (!yes && b) b.remove(); } });
+  B = new T.Board(cv, { hit, drag, drop, tap, paint: (c, V, big) => { const f = busy || !B ? null : PAINT[step()]; /* the board draws once while it is being made */ if (f) f(c, V, big); }, zoom: yes => { const b = $('#tr-whole'); if (yes && !b) { const w = btn(t('r_whole'), () => B.whole(), 'ic', 'whole'); w.id = 'tr-whole'; $('#over').prepend(w); } else if (!yes && b) b.remove(); } });
   cv.addEventListener('keydown', keys); document.addEventListener('paste', paste); box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drop'); }); box.addEventListener('dragleave', () => box.classList.remove('drop')); box.addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drop'); const f = [...e.dataTransfer.files].find(q => /^image\//.test(q.type)); if (f) open(f); });
 }
 const paste = e => { const f = e.clipboardData && [...e.clipboardData.files].find(q => /^image\//.test(q.type)); if (f && S.screen === 'trace' && step() === 'picture') { e.preventDefault(); open(f); } };
 function show() {
   if (!A || S.screen !== 'trace' || !B) return; el.replaceChildren(); $('#over').replaceChildren(); box.classList.toggle('busy', !!busy); const run = box.querySelector('.tr-run'); if (busy && !run) box.append(h('div', { cls: 'tr-run' })); else if (!busy && run) run.remove();
+  if (D && !busy && step() === 'scale' && !D.mode && T.clash(D)) D.mode = 'second';
   if (busy) { A.head({ word: t(busy) }); if (!B.pic) picture(); const r = box.querySelector('.tr-run').style, on = !!B.pic; r.left = (on ? B.x : 16) + 'px'; r.top = (on ? B.y : B.H * 0.25) + 'px'; r.width = (on ? B.w * B.s : B.W - 32) + 'px'; r.height = (on ? B.h * B.s : B.H / 2) + 'px'; } else VIEW[step()](); A.undoButtons(); if (B.z.k > 1.02) B.on.zoom(true); B.ask();
 }
 /* to another step: one entry for the back button each */
@@ -105,15 +106,15 @@ const VIEW = {
   },
   sheet() { picture(); early(); A.head({ word: t(D.sure ? 'tr_h2' : 'tr_h2b'), sub: t(D.sure ? 'tr_s2' : 'tr_s2b') }); add(el, foot(btn(t('tr_isFlat'), () => flatten(true), 'soft'), btn(t('tr_straight'), () => flatten(false), 'main')), links(btn(t('tr_other'), () => choose(), 'text'))); },
   scale() {
-    picture(); const two = D.mode === 'second', s = two ? D.second : D.first, go = btn(t('next'), () => { if (D.rooms && D.cm && Math.abs(T.scaleOf(D).cm / D.cm - 1) > 0.2 && !(D.u.rooms && D.u.rooms.back.length)) D.rooms = null; D.last = 'rooms'; to('rooms'); }, 'main'), ok = () => { go.disabled = !T.scaleOf(D); }; ok();
+    picture(); const two = D.mode === 'second', s = two ? D.second : D.first, go = btn(t('next'), () => { if (D.rooms && D.cm && Math.abs(T.scaleOf(D).cm / D.cm - 1) > 0.2 && !(D.u.rooms && D.u.rooms.back.length)) D.rooms = null; D.last = 'rooms'; to('rooms'); }, 'main'), ok = () => { go.disabled = !T.scaleOf(D) || T.clash(D); }; ok();
     if (!s) { const door = D.mode === 'door'; A.head({ word: t(two ? 'tr_h3s' : door ? 'tr_h3d' : 'tr_h3'), sub: tt(two ? 'tr_s3s' : door ? 'tr_s3d' : D.example ? 'tr_s3x' : 'tr_s3', { d: leaf(), n: metres(470) }) }); if (two) add(el, foot(btn(t('tr_nocheck'), () => { D.mode = ''; keep(); show(); }, 'soft'), go)); else add(el, foot(btn(t(door ? 'tr_num' : 'tr_noNum'), () => { D.mode = door ? '' : 'door'; keep(); show(); }, 'soft')), links(btn(t('tr_other'), () => choose(), 'text'), btn(t('tr_straight'), () => to('sheet'), 'text'))); return; }
     if (s.about) { const [z, odd] = house(); A.head({ word: t('tr_h3e', { d: leaf() }), sub: (z ? z + ' ' : '') + (odd ? '' : t('tr_s3e')), state: odd ? 'tight' : 'none' }); add(el, foot(btn(t('tr_num'), () => { mark(); D.first = null; D.mode = ''; keep(); show(); }, 'soft'), go)); return; }
-    const k = T.scaleOf({ first: D.first }), est = dist(s.a, s.b) * (k ? k.cm : 900 / Math.max(F.I.w, F.I.h)), more = h('div'), talk = () => {
+    const k = T.scaleOf({ first: D.first }), est = dist(s.a, s.b) * (k ? k.cm : 900 / Math.max(F.I.w, F.I.h)), more = h('div'), skip = two ? btn(t('tr_nocheck'), () => { mark(); D.mode = ''; D.second = null; D.both = false; keep(); show(); }, 'soft') : null, talk = () => {
       const c = two && s.cm ? T.compare(D) : null; if (!c) { const [z, odd] = s.cm && !two ? house() : ['', false]; A.head({ word: t('tr_h3b'), sub: z || t('tr_s3b'), state: odd ? 'tight' : 'none' }); } else { const v = { cm: small(c.cm), by: long(c.by), len: long(s.cm) }, even = D.both && c.level < 2; const q = even && T.scaleOf(D); A.head({ word: t(even ? 'tr_bothW' : 'tr_c' + c.level), sub: even ? t('tr_bothS', { p: one(Math.abs(q.sx / q.sy - 1) * 100) }) : tt(c.level ? `tr_c${c.level}s` : 'tr_c0s', v), state: ['fits', even ? 'fits' : 'tight', 'no'][c.level] }); }
-      more.replaceChildren(...(c && c.level < 2 && (c.level || D.both) ? [(() => { const b = btn(t('tr_both'), () => { mark(); D.both = !D.both; keep(); talk(); }, 'soft' + (D.both ? ' on' : '')); b.setAttribute('aria-pressed', !!D.both); return b; })()] : [])); more.hidden = !more.firstChild; ok();
+      more.replaceChildren(...(c && c.level === 2 ? [btn(t('tr_only1', { len: long(D.first.cm) }), () => keepOne(D.first), 'soft'), btn(t('tr_only2', { len: long(s.cm) }), () => keepOne(s), 'soft')] : c && c.level < 2 && (c.level || D.both) ? [(() => { const b = btn(t('tr_both'), () => { mark(); D.both = !D.both; keep(); talk(); }, 'soft' + (D.both ? ' on' : '')); b.setAttribute('aria-pressed', !!D.both); return b; })()] : [])); more.hidden = !more.firstChild; if (skip) skip.hidden = !!c && c.level === 2; ok();
     };
-    const tb = tapeBox({ id: 'tr-len', label: t('tr_len'), value: s.cm || est, metres: true, min: 30, max: 4000, keep: !s.cm, start: mark, on: v => { s.cm = v; if (two && D.both === null) D.both = false; tb.el.querySelector('.band').classList.remove('wait'); keep(); talk(); B.ask(); }, end: () => { unmark(); if (T.scaleOf(D)) scout().catch(() => { }); if (two) show(); } }); if (!s.cm) { tb.inp.placeholder = '?'; tb.el.querySelector('.band').classList.add('wait'); tb.inp.addEventListener('blur', () => { if (!s.cm) { tb.inp.value = ''; tb.inp.size = 2; } }); }
-    more.className = 'row'; talk(); add(el, tb.el, more, two ? foot(btn(t('tr_nocheck'), () => { mark(); D.mode = ''; D.second = null; D.both = false; keep(); show(); }, 'soft'), go) : foot(s.cm ? btn(t('tr_check'), () => { mark(); D.mode = 'second'; keep(); show(); }, 'soft') : null, go));
+    const tb = tapeBox({ id: 'tr-len', label: t('tr_len'), value: s.cm || est, metres: true, min: 30, max: 4000, keep: !s.cm, start: mark, on: v => { s.cm = v; if (two && D.both === null) D.both = false; tb.el.querySelector('.band').classList.remove('wait'); keep(); talk(); B.ask(); }, end: () => { unmark(); if (T.scaleOf(D)) scout().catch(() => { }); if (two || T.clash(D)) show(); } }); if (!s.cm) { tb.inp.placeholder = '?'; tb.el.querySelector('.band').classList.add('wait'); tb.inp.addEventListener('blur', () => { if (!s.cm) { tb.inp.value = ''; tb.inp.size = 2; } }); }
+    more.className = 'row'; talk(); add(el, tb.el, more, two ? foot(skip, go) : foot(s.cm ? btn(t('tr_check'), () => { mark(); D.mode = 'second'; keep(); show(); }, 'soft') : null, go));
     if (!two) { const c0 = !s.cm; if (c0) tb.inp.addEventListener('blur', () => setTimeout(() => { if (s.cm && step() === 'scale' && D.mode === '') show(); }, 60)); }
   },
   rooms() {
@@ -137,8 +138,10 @@ const VIEW = {
 };
 /* the size of the room under the finger, also while it is being pulled */
 function measures() { const c = current(), e = el && el.querySelector('.tr-one'); if (!c || !e || step() !== 'rooms') return; const p = cmPoly(c), b = bounds(p); e.children[0].textContent = areaOf(area(p)); e.children[1].textContent = `${metres(b[2] - b[0])} × ${metres(b[3] - b[1])}`; }
+/* of two lengths that contradict each other the person names the one that holds; undo brings the other back */
+function keepOne(s) { mark(); D.first = { ...s }; D.second = null; D.both = false; D.mode = ''; keep(); show(); scout().catch(() => { }); }
 /* a step that cannot be shown yet falls back to the one before it */
-const allowed = s => s === 'picture' || !D ? 'picture' : s !== 'sheet' && !D.flat ? 'sheet' : (s === 'rooms' || s === 'names') && !T.scaleOf(D) ? 'scale' : s === 'names' && !picked().length ? 'rooms' : s;
+const allowed = s => s === 'picture' || !D ? 'picture' : s !== 'sheet' && !D.flat ? 'sheet' : (s === 'rooms' || s === 'names') && (!T.scaleOf(D) || T.clash(D)) ? 'scale' : s === 'names' && !picked().length ? 'rooms' : s;
 /* gone at once, also when the app is closed the next second; the way back puts the picture in the store again */
 function forget() { const d = D, p = P, f = F; D = null; P = F = null; T.dropDraft(); T.dropPic(); show(); say(t('tr_forgot'), [t('tr_undo'), () => { job++; busy = ''; D = d; P = p; F = f; keep(true); if (p && !d.example) store4(p); show(); }], 8000); }
 
@@ -226,8 +229,9 @@ const PAINT = {
 
 /* ---------- into the app as normal rooms ---------- */
 function store() {
+  if (T.clash(D)) { to('scale'); return; }
   const list = T.toRooms({ ...D, rooms: picked() }, k => t('tr_n_' + k), D.id).map(r => { const q = clean(r); return q && Object.assign(q, { home: r.home, place: r.place }); }).filter(Boolean); if (!list.length) { say(t('tr_cross')); return; } const ids = new Set(list.map(r => r.id)); let left = 0;
-  const gone = r => { S.gone.push(r.id); return false; }; S.gone = S.gone.filter(id => !ids.has(id)); S.rooms = S.rooms.filter(r => ids.has(r.id) || (touched(r) && !((D.saved || []).includes(r.id) && !r.items.length) ? true : gone(r)));
+  const gone = r => { S.gone.push(r.id); return false; }; ids.forEach(revive); S.rooms = S.rooms.filter(r => ids.has(r.id) || (touched(r) && !((D.saved || []).includes(r.id) && !r.items.length) ? true : gone(r)));
   list.forEach((r, i) => { const at = S.rooms.findIndex(q => q.id === r.id); if (at < 0) S.rooms.push(r); else if (S.rooms[at].items.length) { left++; S.rooms[at].place = r.place; } else S.rooms[at] = r; S.meta[r.id] = { ...S.meta[r.id], real: true, t: Date.now() - 10 * (i + 1) }; });
   const main = list.slice().sort((a, b) => (b.type === 'living') - (a.type === 'living') || area(b.poly) - area(a.poly))[0]; facts.fit = facts.check = facts.gap = null; openRoom(main.id); save(); A.plan.walk(null); D.done = true; D.saved = [...ids]; D.last = 'rooms'; keep(true); A.go('home'); const m = list.length;
   say((m === 1 ? t('tr_saved1') : t('tr_saved', { n: m })) + (left ? ' ' + t('tr_left') : ''), [t('tr_fix'), () => { D.hist[n() + 1] = 'rooms'; keep(true); A.go('trace'); }], 9000);
@@ -236,7 +240,7 @@ function store() {
 export const trace = {
   mode: 'room', past, step: undo,
   draw(app, e) {
-    A = app; el = e; stage(); if (D === null && first && !(D = T.readDraft())) T.dropPic(); const k = n(); if (D) { if (first && D.open) D.hist[k] = D.step; D.step = allowed(D.hist[k] || 'picture'); if (D.mode !== 'second' && D.mode !== 'door' && D.mode !== 'draw' || D.step === 'names') D.mode = ''; D.open = true; if (D.step !== 'picture') D.last = D.step; keep(); } if (first) lit = performance.now(); first = false;
+    A = app; el = e; stage(); if (D === null && first && !(D = T.readDraft())) T.dropPic(); const k = n(); if (D) { if (first && D.open) D.hist[k] = D.step; D.step = allowed(D.hist[k] || 'picture'); if (D.step === 'scale' && T.clash(D)) D.mode = 'second'; if (D.mode !== 'second' && D.mode !== 'door' && D.mode !== 'draw' || D.step === 'names') D.mode = ''; D.open = true; if (D.step !== 'picture') D.last = D.step; keep(); } if (first) lit = performance.now(); first = false;
     if (busy) { show(); return; } if (D && (!P || !F && !['picture', 'sheet'].includes(D.step))) { wake(); if (D.step !== 'picture') return; } show();
   },
   leave() { if (D) { D.open = false; keep(true); } job++; busy = ''; B.stop(); box.remove(); box = B = null; plan = null; document.removeEventListener('paste', paste); T.rest(); away = setTimeout(() => { P = F = demo = hunt = ahead = null; }, 40000); },

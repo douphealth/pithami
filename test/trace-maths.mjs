@@ -25,6 +25,10 @@ test('one length gives all others', () => {
 test('two lengths: they agree, nearly, not at all', () => {
   const D = cm => ({ first: { a: [0, 0], b: [200, 0], cm: 400 }, second: { a: [0, 0], b: [0, 150], cm } }); ok(T.compare(D(300)).level === 0, 'equal'); ok(T.compare(D(303)).level === 0, '1 % is nothing'); ok(T.compare(D(309)).level === 1, '3 % is said'); const c = T.compare(D(360)); ok(c.level === 2 && near(c.by, 300) && near(c.cm, 60), '20 % is a no: ' + JSON.stringify(c)); ok(T.compare({ first: D(1).first, second: null }) === null, 'nothing to compare');
 });
+test('two lengths that contradict each other give no rooms', () => {
+  const D = cm => ({ first: { a: [0, 0], b: [200, 0], cm: 400 }, second: { a: [0, 0], b: [0, 150], cm }, both: false, rooms: [{ id: 'a', poly: box(0, 0, 200, 150), type: 'living' }], doors: [], names: {} }), make = d => T.toRooms(d, () => 'R', i => 'r' + i), worst = L => Math.max(...L.flatMap(r => r.sure.walls.map(m => m.e)));
+  ok(T.clash(D(900)) && make(D(900)).length === 0, '400 and 900 on one drawing'); ok(!T.clash(D(300)) && make(D(300)).length === 1, 'they agree'); const e = worst(make(D(309))); ok(e >= 400 * 0.045, 'the doubt of every wall is at least as large as the difference that is let through: ' + e); ok(!T.clash({ ...D(300), second: null }), 'one length cannot contradict itself');
+});
 test('both lengths true at once', () => {
   const D = { first: { a: [0, 0], b: [200, 0], cm: 400 }, second: { a: [0, 0], b: [0, 150], cm: 309 }, both: true }, k = T.scaleOf(D); ok(near(T.spanCm(D.first, k), 400, 0.5) && near(T.spanCm(D.second, k), 309, 0.5), JSON.stringify(k));
   const E = { ...D, second: { a: [0, 0], b: [150, 0], cm: 309 } }, e = T.scaleOf(E); ok(isFinite(e.sx) && isFinite(e.sy) && e.sx > 0 && e.sy > 0 && near(e.sx, e.sy, 0.2), 'two lengths the same way cannot stretch the other way: ' + JSON.stringify(e));

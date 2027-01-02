@@ -41,6 +41,7 @@ jobs:
               npm run test:browser
               npm run test:new
               npm run test:aim-photo
+              npm run test:trust
           - name: remediation gates
             run: npm run test:remediation
           - name: full acceptance
@@ -99,6 +100,8 @@ jobs:
     concurrency:
       group: deploy-production
       cancel-in-progress: false
+    outputs:
+      released: ${{ steps.may.outputs.go }}
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -129,33 +132,26 @@ jobs:
           done
           echo "::error::The live site answers $got, not $want"; exit 1
 
+  # After every release, and by hand: the live site as a signed-out visitor gets it. Changes nothing there.
   production-smoke-readonly:
-    if: github.event_name == 'workflow_dispatch' && inputs.production_smoke == true
+    needs: deploy-production
+    if: ${{ !cancelled() && ((github.event_name == 'workflow_dispatch' && inputs.production_smoke) || needs.deploy-production.outputs.released == 'yes') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/site/see/big-*
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Signed-out read-only production smoke check
-        run: |
-          node -e "
-          const assert = require('node:assert/strict');
-          (async () => {
-            const [home, el, offer, sw] = await Promise.all([
-              fetch('https://pithami.pages.dev/en/').then(r => r.text()),
-              fetch('https://pithami.pages.dev/el/').then(r => r.text()),
-              fetch('https://pithami.pages.dev/api/offer').then(r => r.json()),
-              fetch('https://pithami.pages.dev/sw.js').then(r => r.text())
-            ]);
-            assert(home.includes('lang=\"en\"') && el.includes('lang=\"el\"'));
-            assert.equal(offer.enabled, false, 'payments must stay disabled unless explicitly enabled');
-            const m = sw.match(/const V = '([^']+)'/);
-            assert(m && m[1].startsWith('pithami2-'));
-            console.log('LIVE SMOKE OK:', m[1], 'offer:', JSON.stringify(offer));
-          })();
-          "
+      - name: Every file, the offer, the large model and one check in both languages
+        env:
+          NO_SANDBOX: "1"
+        run: npm run test:live

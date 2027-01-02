@@ -37,7 +37,8 @@ export function readLength(text, key, unit) {
 }
 
 /* What a person means in a box of centimetres or metres: 4,20 is metres also where centimetres are asked, 420 is centimetres
-   also where metres are asked. Only taken where the other reading is impossible for this length; anything else stays an error. */
+   also where metres are asked. Only taken where the chosen unit is impossible for this length; anything else stays an error.
+   A number that is possible in the chosen unit is never turned into another one: see otherReading. */
 const SUFFIX = [[/\s*(?:mm|χιλ\.?)$/i, 'mm'], [/\s*(?:cm|εκ\.?)$/i, 'cm'], [/\s*(?:m|μ\.?)$/i, 'm'], [/\s*(?:in|″|")$/i, 'in']];
 export function understand(text, key, unit) {
   let s = String(text).trim(), said = null;
@@ -45,13 +46,22 @@ export function understand(text, key, unit) {
   if (said === 'mm') return /^\d+(?:[.,]\d+)?$/.test(s) ? readLength(String(Number(s.replace(',', '.')) / 10), key, 'cm') : NaN;
   if (said) return readLength(s, key, said);
   const v = readLength(s, key, unit);
-  if (unit === 'cm' && (Number.isNaN(v) || key === 'h' && v !== null && v <= 6)) return readLength(s, key, 'm');
+  // 2,05: nobody measures in hundredths of a centimetre, so this one can only be metres
+  if (unit === 'cm' && (Number.isNaN(v) || key === 'h' && v !== null && v <= 6 && /[.,]\d\d/.test(s))) return readLength(s, key, 'm');
   return unit === 'm' && Number.isNaN(v) ? readLength(s, key, 'cm') : v;
+}
+/* A piece "2,1" or "5" cm high is possible, and hardly ever meant: the same number as metres, in cm, to ask about. Otherwise null. */
+export function otherReading(text, key, unit) {
+  if (unit !== 'cm' || key !== 'h' || SUFFIX.some(([r]) => r.test(String(text).trim()))) return null;
+  const v = readLength(text, key, 'cm'); if (v === null || !(v <= 6) || /[.,]\d\d/.test(text)) return null;
+  const m = readLength(text, key, 'm'); return Number.isNaN(m) ? null : m;
 }
 /* "218 x 88 x 88 cm", copied from the page of a shop: width, depth and, if it is there, height. Otherwise null. */
 export function readDims(text, unit) {
   const all = String(text).trim().replace(/\s+/g, ' '), tail = SUFFIX.find(([r]) => r.test(all)), L = all.split(/\s*[x×χ*✕]\s*/i);
   if (L.length < 2 || L.length > 3) return null;
+  // three numbers of one page have one unit: if one of them can only be metres, all of them are
+  if (!tail && unit === 'cm' && !L.some(s => SUFFIX.some(([r]) => r.test(s)))) for (const u of ['cm', 'm']) { const all = L.map((s, i) => readLength(s, 'wdh'[i], u)); if (!all.some(v => v === null || Number.isNaN(v))) return all; }
   const last = tail ? all.match(tail[0])[0].trim() : '';
   const out = L.map((s, i) => understand(last && !SUFFIX.some(([r]) => r.test(s)) ? s + ' ' + last : s, 'wdh'[i], unit));
   return out.some(v => v === null || Number.isNaN(v)) ? null : out;

@@ -19,12 +19,23 @@ export function rectIn(p, q, W, H) {
   }
   return best;
 }
+/* Does anybody know how high this ceiling is? A usual height, or one from a photo without a known length, is a guess: nothing is too tall for it.
+   The same reading as heightM in sure.js, which builds on this file. */
+export function roofKnown(room) {
+  const g = room.guess || {}, q = room.sure?.h;
+  if (g.draft) return false;
+  if (g.verified && !g.illustrative) return true;
+  if (q && typeof q === 'object' && Number.isFinite(q.v) && Math.abs(q.v - room.h) <= 0.6) return !q.gone && q.s !== 'guess' && q.s !== 'photo';
+  return g.height === false;
+}
+/* state: fits | tight | no, and 'unsure' where only a guessed ceiling says tight or no */
 export function headroom(room, it) {
   const top = (it.h || 0) + upOf(it);
   const gap = room.h - top;
   // A planning allowance, not a claim about a particular installation method.
   const buffer = 3 + (room.guess?.height === false && !it.guess ? 0 : 2);
-  return { top, gap, buffer, state: gap < -1e-7 ? 'no' : gap < buffer ? 'tight' : 'fits' };
+  const known = roofKnown(room);
+  return { top, gap, buffer, known, state: gap >= buffer ? 'fits' : !known ? 'unsure' : gap < -1e-7 ? 'no' : 'tight' };
 }
 export function doorCheck(o, dims, buffer = 3) {
   const [a,b] = [...dims].sort((a,b) => a - b);

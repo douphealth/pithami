@@ -1,5 +1,5 @@
 /* Puts the parts together: one drawing that stays, one screen of controls under it, the way back, undo, saving. */
-import { S, load, save, saveSoon, flush, mark, unmark, undo, redo, meta, touched, nameOf, onSync, resolveConflict } from './store.js';
+import { S, load, save, saveSoon, flush, mark, unmark, undo, redo, meta, touched, nameOf, onSync, resolveConflict, keepLost } from './store.js';
 import { t, lang, setLang, metres } from './words.js';
 import { $, h, icon, btn, say, hush, sheet, shut, sheetOpen, fitWord } from './dom.js';
 import { bounds, simple, area } from './geom.js';
@@ -47,7 +47,9 @@ export const A = {
   /* the room changed: keep it, show it. glide = false while a finger is on it */
   changed(quick) { if (quick) saveSoon(); else save(); A.plan.set({ room: S.room, sel: S.sel }); A.undoButtons(); if (A.see3d) A.see3d(S.room); if (!quick) A.label(); if (!quick) A.tell(); },
   /* this phone does not keep the room: said once, as soon as there is something to lose */
-  tell() { if (A.told || S.screen !== 'answer' || !S.room.items.length || S.kept && !S.full) return; A.told = true; say(t(S.kept ? 'full' : 'notKept'), [t('sendRoom'), () => A.share('link')], 12000); },
+  tell() { if (A.told || S.screen !== 'answer' || !S.room.items.length || S.kept && !S.full) return; A.told = true; A.unsaved(); },
+  /* not saved: it stays in this tab, the address stays as it is, and a file of it is one tap away */
+  unsaved() { say(t(S.kept ? 'full' : 'notKept'), [t('saveCopy'), () => import('./screens/doubt.js').then(m => m.file(A)).catch(A.lost)], 20000); },
   use(r) { const i = S.rooms.findIndex(q => q.id === r.id); if (i >= 0) S.rooms[i] = r; else S.rooms.push(r); S.room = r; },
   /* the words above the drawing. state colours the whole screen */
   head({ word, sub = '', big = false, state = 'none', detail = '' }) {
@@ -113,6 +115,8 @@ function start() {
   if (got.bad) say(t('badLink'), null, 9000); else if (got.got && !got.mine) say(t('gotRoom')); else if (S.conflicts.length) showConflictToast(S.conflicts[0]); if (navigator.storage && navigator.storage.persist && !S.first && !/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(() => { });
   onSync(ev => {
     if (ev.type === 'conflict') { showConflictToast(ev.conflict); return; }
+    if (ev.type === 'full') { if (S.screen !== 'home' && S.rooms.some(touched)) { A.told = true; A.unsaved(); } return; }
+    if (ev.type === 'lost') { if (A.sc) { if (A.sc.again) A.sc.again(A); A.draw(); } say(t('lostRoom', { name: ev.name }), [t('lostKeep'), () => { if (keepLost(ev.id)) { A.go('answer', 'same'); } }], 20000); return; }
     if (ev.type === 'sync' && ev.activeChanged && A.sc) { if (A.sc.again) A.sc.again(A); A.draw(); }
   });
   const idle = window.requestIdleCallback || (f => setTimeout(f, 300)); idle(() => { ahead(); setTimeout(keepFiles, 2500); setTimeout(sweep, 4000); if (matchMedia('(any-pointer: fine)').matches) import('./drop.js').then(m => m.start(A)).catch(() => { }); });

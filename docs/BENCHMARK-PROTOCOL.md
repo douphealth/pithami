@@ -62,4 +62,11 @@ The evaluator reports per `(deviceClass, method)`:
 - Absolute error `p50`, `p90`, `p95` (cm) for `length`, `width`, `height`, `doorW`, `doorH`.
 - Repeatability standard deviation (cm) across repeated trials of the same room.
 - False-positive `"fits"` rate (`predictedState === 'fits'` when `actualClearanceCm < 0`) stratified by clearance band.
-- Recommended empirical planning margins (`ceil(p95)` floored at existing safety bounds) and explicit qualification status (`QUALIFIED` only when sample floors are met and false-positive `"fits"` rate is `0%`).
+- Recommended empirical planning margins (`ceil(p95)` floored at existing safety bounds) and explicit qualification status, with `missing` listing every rule that is not met.
+
+`QUALIFIED` needs all of these for that device class and method. Anything less is `UNVERIFIED`:
+- At least 12 real rooms with a completed trial in which all five lengths have both a true and a measured value.
+- At least 4 of those rooms measured completely 3 times or more.
+- For each of the five lengths, the 95th percentile of the error stays within the doubt the app itself adds for that source (`off()` in `site/js/sure.js`: for example LiDAR 2 cm or 1 %, tracking and a photo with one known length 4 cm or 5 %, whichever is larger).
+- At least 30 `verdictChecks` of pieces that truly do not fit, 10 of them too large by less than 5 cm, plus 10 that fit by less than 3 cm.
+- No wrong `"fits"` and no synthetic trial.

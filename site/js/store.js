@@ -1,5 +1,5 @@
 /* The person's rooms. Kept on this phone only, after every change; undo survives closing the page too.
-   If the browser refuses to keep anything, the room lives in the page's address, so a reload still brings it back.
+   If the browser refuses to keep anything, the room waits in this tab alone (never in the address, which people copy), so a reload still brings it back.
    Per-room revisions, dirty-room/field transactional merges, cross-tab synchronization (storage + BroadcastChannel),
    and visible conflict preservation ensure concurrent tabs never silently overwrite each other. */
 import { firstRoom, make } from './fit.js';
@@ -10,7 +10,7 @@ const KEY = 'pithami.2', PAST = 'pithami.2.back', OLD = 'pithami.1';
 const ROOM_FIELDS = ['name', 'type', 'poly', 'h', 'guess', 'openings', 'items', 'fixed', 'style', 'floor', 'look', 'sure', 'home', 'place'];
 const TAB_ID = 't' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
 
-export const S = { rooms: [], meta: {}, room: null, sel: null, screen: 'size', back: [], fwd: [], kept: true, full: false, first: true, gone: [], conflicts: [] };
+export const S = { rooms: [], meta: {}, room: null, sel: null, screen: 'size', back: [], fwd: [], kept: true, full: false, first: true, gone: [], conflicts: [], lost: [] };
 
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const stable = v => JSON.stringify(v === undefined ? null : v);
@@ -22,6 +22,9 @@ const BASE_ROOMS = new Map();
 const BASE_META = new Map();
 const BASE_REVS = new Map();
 let BASE_TOP = null;
+/* rooms that this tab itself brings back after they were deleted: undo, or a floor plan that is saved again */
+const REVIVED = new Set();
+export const revive = id => { REVIVED.add(id); S.gone = S.gone.filter(q => q !== id); };
 const listeners = new Set();
 let channel = null;
 
@@ -134,8 +137,11 @@ export function load() {
   const hash = loc.hash || '', code = /[#&]r=/.test(hash) ? unpack(hash) : null; let got = null, bad = false;
   if (/[#&]r=/.test(hash)) { if (!code) bad = true; else if (S.kept) { const same = S.rooms.find(r => pack(r) === pack(code)); if (same) got = same; else { code.id = freshId(); S.rooms.push(code); S.meta[code.id] = { real: true, got: 1, t: Date.now() }; got = code; } } else { S.rooms = [code]; got = code; } }
   if (S.kept && typeof history !== 'undefined' && (want || /[#&]r=/.test(hash))) { q.delete('lang'); const s = q.toString(); try { history.replaceState(history.state, '', loc.pathname + (s ? '?' + s : '')); } catch { } }
+  /* what could not be saved before this tab was loaded again */
+  const aside = code || bad ? null : takeAside(); let back = null;
+  if (aside) { const i = S.rooms.findIndex(r => r.id === aside.id); if (i >= 0 && (revs[aside.id] || S.meta[aside.id]?.rev || 1) === aside.rev) { back = S.rooms[i] = Object.assign(aside.room, { id: aside.id, ...(S.rooms[i].home ? { home: S.rooms[i].home, place: S.rooms[i].place } : {}) }); } else if (i < 0 && !(d?.gone || {})[aside.id]) { back = Object.assign(aside.room, { id: aside.id }); S.rooms.push(back); } else { back = Object.assign(aside.room, { id: freshId() }); S.rooms.push(back); } }
   S.first = !S.rooms.length;
-  S.room = got || S.rooms.find(r => d && r.id === d.now) || S.rooms.slice().sort((a, b) => (meta(b.id).t || 0) - (meta(a.id).t || 0))[0] || null;
+  S.room = got || back || S.rooms.find(r => d && r.id === d.now) || S.rooms.slice().sort((a, b) => (meta(b.id).t || 0) - (meta(a.id).t || 0))[0] || null;
   if (!S.room) { S.room = firstRoom(); S.rooms.push(S.room); }
   S.screen = got ? 'answer' : d && d.screen || (S.first ? 'size' : 'answer');
   S.sel = d && !got && d.sel && S.room.items.some(i => i.id === d.sel) ? d.sel : null;
@@ -143,6 +149,7 @@ export function load() {
   if (p && p.id === S.room.id && Array.isArray(p.back)) { S.back = p.back; S.fwd = p.fwd || []; for (const [L, K] of [[S.back, p.kb], [S.fwd, p.kf]]) if (Array.isArray(K)) L.forEach((s, i) => { if (typeof K[i] === 'string') told.set(s, K[i]); }); }
   else { S.back = []; S.fwd = []; }
   snapshotBase(revs);
+  if (back) { S.unsaved = true; BASE_ROOMS.set(back.id, JSON.stringify((d?.rooms || []).find(r => r.id === back.id) || null)); if (!(d?.rooms || []).some(r => r.id === back.id)) BASE_ROOMS.delete(back.id); }
   if (got && !revs[got.id]) BASE_ROOMS.delete(got.id); // ensure newly received shared room persists on next save
   if (S.first && S.room) BASE_ROOMS.delete(S.room.id);
   syncConflictsFromMeta();
@@ -151,16 +158,28 @@ export function load() {
 }
 const freshId = () => 'm' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
 
-const inAddress = r => { try { if (typeof history === 'undefined' || typeof location === 'undefined') return; const c = pack(r); if (c && c.length < 6000) history.replaceState({ ...history.state, mine: 1 }, '', location.pathname + location.search + '#r=' + c); } catch { } };
+/* Not saved: the room waits in this tab, in its session or, where that is refused too, in the record of this step of the history. Both outlive a reload and neither is seen or sent */
+const ASIDE = 'pithami.aside', hist = o => { try { if (typeof history !== 'undefined' && typeof location !== 'undefined') history.replaceState({ ...history.state, aside: o }, '', location.pathname + location.search + location.hash); } catch { } };
+function putAside(r) {
+  const o = { id: r.id, rev: BASE_REVS.get(r.id) && BASE_ROOMS.has(r.id) ? BASE_REVS.get(r.id) : 0, code: pack(r) }; if (!o.code) return;
+  try { sessionStorage.setItem(ASIDE, JSON.stringify(o)); } catch { hist(o); }
+}
+function takeAside() {
+  let o = null; try { o = JSON.parse(sessionStorage.getItem(ASIDE)); } catch { } if (!o) try { o = history.state && history.state.aside; } catch { }
+  if (!o || typeof o.id !== 'string' || typeof o.code !== 'string') return null; const room = unpack('#r=' + o.code); return room ? { id: o.id, rev: o.rev || 0, room } : null;
+}
+function dropAside() { try { sessionStorage.removeItem(ASIDE); } catch { } try { if (typeof history !== 'undefined' && history.state && history.state.aside) hist(undefined); } catch { } }
 
 function broadcast(msg) { try { if (channel) channel.postMessage({ ...msg, from: TAB_ID }); } catch { } }
 
-/* there is space again: the copy in the address would come back as an old second room */
+/* versions before this one put an unsaved room into the address: there it would come back as an old second room */
 const offAddress = () => { try { if (/[#&]r=/.test(location.hash)) history.replaceState({ ...history.state, mine: undefined }, '', location.pathname + location.search); } catch { } };
+/* this tab took the room from the shared store, and it is no longer there: somebody deleted it, however long ago */
+const removed = (disk, id) => !!disk && Array.isArray(disk.rooms) && disk.rooms.length > 0 && BASE_ROOMS.has(id) && !disk.rooms.some(q => q && q.id === id);
 /* Transactional read-merge-write: only locally modified rooms/fields are written; remote edits to other rooms are preserved. */
 export function save(opts = {}) {
   const r = S.room; if (!r) return;
-  if (!S.kept) { meta().t = Date.now(); inAddress(r); return; }
+  if (!S.kept) { meta().t = Date.now(); putAside(r); return; }
 
   const dirtyRooms = new Set();
   for (const q of S.rooms) if (JSON.stringify(q) !== BASE_ROOMS.get(q.id)) dirtyRooms.add(q.id);
@@ -187,7 +206,12 @@ export function save(opts = {}) {
 
     const mergedGone = { ...diskGone };
     for (const id of deleted) mergedGone[id] = nowMs;
-    for (const id of dirtyRooms) delete mergedGone[id];
+    for (const id of REVIVED) delete mergedGone[id];
+    /* deleted in another tab while this one still had it open: the deletion stands. What was changed here is offered as a new room, never written back by itself */
+    const away = id => !REVIVED.has(id) && (!!mergedGone[id] || removed(disk, id));
+    const lost = [...dirtyRooms].filter(id => !deleted.has(id) && away(id)), lostMeta = new Map(lost.map(id => [id, clone(S.meta[id])]));
+    for (const id of lost) dirtyRooms.delete(id);
+    if (lost.includes(r.id)) { S.back = []; S.fwd = []; } // an undo would write it back
     // Prune old tombstones (keep last 50 within 7 days)
     const goneEntries = Object.entries(mergedGone).filter(([, ts]) => nowMs - ts < 7 * 86400e3).sort((a, b) => b[1] - a[1]).slice(0, 50);
     const cleanGone = Object.fromEntries(goneEntries);
@@ -200,7 +224,7 @@ export function save(opts = {}) {
     for (const id of allIds) {
       if (deleted.has(id)) continue;
       const diskR = diskRooms.get(id), localR = localById.get(id);
-      if (cleanGone[id] && !dirtyRooms.has(id)) continue;
+      if (!dirtyRooms.has(id) && (cleanGone[id] || away(id))) continue;
       if (!dirtyRooms.has(id)) {
         const unchangedOnDisk = localR && diskRaw.get(id) === BASE_ROOMS.get(id);
         const chosen = unchangedOnDisk || !diskR ? localR : clone(diskR);
@@ -280,8 +304,9 @@ export function save(opts = {}) {
     for (const k of Object.keys(S.meta)) if (!(k in mergedMeta)) delete S.meta[k];
     for (const [k, v] of Object.entries(mergedMeta)) if (S.meta[k] !== v) S.meta[k] = v;
     S.sel = nextSel;
-    S.gone = [];
-    if (S.full || typeof history !== 'undefined' && history.state && history.state.mine) offAddress();
+    S.gone = []; REVIVED.clear();
+    if (S.full || S.unsaved) dropAside(); S.unsaved = false;
+    if (typeof history !== 'undefined' && history.state && history.state.mine) offAddress();
     S.full = false;
     snapshotBase(mergedRevs);
     syncConflictsFromMeta();
@@ -290,10 +315,20 @@ export function save(opts = {}) {
       broadcast({ type: 'sync', changed: [...dirtyRooms], deleted: [...deleted], revs: mergedRevs });
     }
     for (const c of newConflicts) notify({ type: 'conflict', id: c.id, conflict: c });
+    for (const id of lost) setLost(localById.get(id), lostMeta.get(id));
   } catch {
-    S.full = true;
-    inAddress(r);
+    const news = !S.full; S.full = true;
+    putAside(r); if (news) notify({ type: 'full' });
   }
+}
+
+/* the last rooms that were deleted elsewhere with changes of this tab in them: only in memory, until the person says what to do */
+function setLost(room, about) { if (!room || S.lost.some(q => q.id === room.id)) return; const keep = clone(room); S.lost = [...S.lost, { id: room.id, name: nameOf(room), room: keep, meta: about }].slice(-3); notify({ type: 'lost', id: room.id, name: nameOf(room), activeChanged: true }); }
+/* as a room of its own, next to the others; the deleted one stays deleted */
+export function keepLost(id) {
+  const q = S.lost.find(l => l.id === id); S.lost = S.lost.filter(l => l !== q); if (!q) return null;
+  const r = clean({ ...q.room, id: freshId(), name: (q.name + ' (2)').slice(0, 40) }); if (!r) return null;
+  S.rooms.push(r); S.meta[r.id] = { ...(q.meta || {}), rev: undefined, mine: 1, t: Date.now() }; openRoom(r.id); return r;
 }
 
 /* Pull remote updates from another tab cleanly without discarding local unsaved edits. */
@@ -308,7 +343,7 @@ export function syncNow() {
 
   let changed = false, activeChanged = false;
   const localById = new Map(S.rooms.map(q => [q.id, q]));
-  const nextRooms = [], newConflicts = [];
+  const nextRooms = [], newConflicts = [], missed = [];
 
   for (const [id, diskR] of diskRooms.entries()) {
     const localR = localById.get(id), baseStr = BASE_ROOMS.get(id), rawStr = diskRaw.get(id), diskStr = JSON.stringify(diskR);
@@ -347,8 +382,9 @@ export function syncNow() {
   }
   // Keep locally-created unsaved rooms not yet on disk
   for (const localR of S.rooms) {
-    if (!diskRooms.has(localR.id) && !diskGone[localR.id]) nextRooms.push(localR);
-    else if (!diskRooms.has(localR.id) && diskGone[localR.id]) { changed = true; if (S.room && S.room.id === localR.id) activeChanged = true; }
+    if (diskRooms.has(localR.id)) continue;
+    if (REVIVED.has(localR.id) || !diskGone[localR.id] && !removed(disk, localR.id)) nextRooms.push(localR);
+    else { changed = true; if (S.room && S.room.id === localR.id) activeChanged = true; if (JSON.stringify(localR) !== BASE_ROOMS.get(localR.id)) missed.push([localR, clone(S.meta[localR.id])]); }
   }
   if (!nextRooms.length) nextRooms.push(firstRoom());
 
@@ -373,6 +409,7 @@ export function syncNow() {
     notify({ type: 'sync', activeChanged });
   }
   for (const c of newConflicts) notify({ type: 'conflict', id: c.id, conflict: c });
+  for (const [r, about] of missed) { BASE_ROOMS.delete(r.id); setLost(r, about); }
   return changed;
 }
 
@@ -436,7 +473,7 @@ export function newRoom() { const r = firstRoom(); r.id = freshId(); S.rooms.pus
 export function openRoom(id) { const r = S.rooms.find(q => q.id === id); if (!r) return; S.room = r; S.sel = null; S.back = []; S.fwd = []; save(); savePast(); }
 /* the steps no longer lead anywhere sensible (a piece went to another room, another tab changed this one): also the copy that outlives a reload */
 export function forget() { S.back = []; S.fwd = []; savePast(); }
-export function removeRoom(id) { const i = S.rooms.findIndex(q => q.id === id); if (i < 0) return null; const [r] = S.rooms.splice(i, 1), was = clone(S.meta[id]); S.gone.push(id); if (S.room.id === id) { if (S.rooms.length) openRoom(S.rooms.slice().sort((a, b) => (meta(b.id).t || 0) - (meta(a.id).t || 0))[0].id); else newRoom(); } save(); return () => { S.gone = S.gone.filter(q => q !== id); S.rooms.splice(i, 0, r); if (was) S.meta[id] = was; openRoom(id); }; } // the way in, its boxes and where the room came from belong to it
+export function removeRoom(id) { const i = S.rooms.findIndex(q => q.id === id); if (i < 0) return null; const [r] = S.rooms.splice(i, 1), was = clone(S.meta[id]); S.gone.push(id); if (S.room.id === id) { if (S.rooms.length) openRoom(S.rooms.slice().sort((a, b) => (meta(b.id).t || 0) - (meta(a.id).t || 0))[0].id); else newRoom(); } save(); return () => { revive(id); S.rooms.splice(i, 0, r); if (was) S.meta[id] = was; openRoom(id); }; } // the way in, its boxes and where the room came from belong to it
 /* did the person do anything with it? An untouched example is no room of theirs. */
 export const touched = r => r.items.length > 0 || !r.guess.size || !r.guess.door || !!r.name || !!(S.meta[r.id] && S.meta[r.id].mine);
 /* pictures without the name of the app: chosen once, kept with the rooms */

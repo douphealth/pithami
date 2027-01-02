@@ -4,7 +4,7 @@
      recordDelivery()  tracks rendered / download_requested / share_completed / print_requested separately without falsely inferring receipt from preview
      delivered()       explicit server fulfillment signal, never triggered by opening preview alone
    The room stays on this device all the time. The server gets a random code and the language, nothing about the room. */
-import { flush } from './store.js';
+import { S, flush, save } from './store.js';
 import { t, lang } from './words.js';
 import './words-more.js';
 import { h, btn, sheet, shut, say } from './dom.js';
@@ -55,8 +55,14 @@ export async function gate(A, payEnabled = SITE.pay) {
   if (s === 'refunded') { set(null); say(t('pay_back'), null, 8000); }
   return false;
 }
+/* nobody is sent to pay unless this device surely keeps the room and the code that opens the report again */
+export function keeps(code) {
+  save(); flush(); if (!S.kept || S.full) return false;
+  const was = get(); set({ ...(was || {}), code: code || was?.code || 'try', state: code ? 'pending' : was?.state || 'none', seen: was && !code ? was.seen : 0 });
+  const ok = (get() || {}).code === (code || was?.code || 'try'); if (!code) set(was); return ok;
+}
 function show(A, o) {
-  const go = btn(t('pay_go', { price: price(o) }), async () => { go.disabled = true; try { flush(); const q = await api('checkout', { lang: lang(), ...(consent() ? { count: consent() } : {}) }); if (!/^https:\/\/checkout\.stripe\.com\//.test(q.url)) throw new Error('address'); set({ code: q.code, state: 'pending', seen: 0 }); track('checkout_start'); location.assign(q.url); } catch (e) { console.warn(e); go.disabled = false; say(t('pay_err'), null, 8000); } }, 'main');
+  const go = btn(t('pay_go', { price: price(o) }), async () => { go.disabled = true; if (!keeps()) { go.disabled = false; say(t('pay_noKeep'), [t('saveCopy'), () => import('./screens/doubt.js').then(m => m.file(A)).catch(A.lost)], 12000); return; } try { const q = await api('checkout', { lang: lang(), ...(consent() ? { count: consent() } : {}) }); if (!/^https:\/\/checkout\.stripe\.com\//.test(q.url)) throw new Error('address'); if (typeof q.code !== 'string' || !keeps(q.code)) throw new Error('not kept'); track('checkout_start'); location.assign(q.url); } catch (e) { console.warn(e); go.disabled = false; say(t('pay_err'), null, 8000); } }, 'main');
   const text = (title, body) => btn(t(title), () => sheet(t(title), [h('p', { cls: 'pay-text' }, body), h('div', { cls: 'foot' }, btn(t('back'), () => show(A, o), 'soft', 'back'))]), 'text');
   sheet(t('pay_h'), [h('p', null, t('pay_get')), h('p', { cls: 'hint' }, t('pay_s')), h('p', { cls: 'hint' }, t('pay_refund', { n: o.refundDays }) + ' ' + t('pay_seller', { name: o.seller + ', ' + o.contact })), h('div', { cls: 'row' }, text('pay_terms', o.terms[lang()]), text('pay_privacy', o.privacy[lang()]), btn(t('pay_code'), () => code(A), 'text')), h('div', { cls: 'foot' }, go)]);
 }

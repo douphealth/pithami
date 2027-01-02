@@ -11,7 +11,7 @@ import { fit, check } from '../engine.js';
 import { stage, unstage, kept } from '../start-kit.js';
 import { M, spot, hardest, kindest, askFor, RANK } from '../sure.js';
 import { word, longWord, span, named, askText, leftText, tidy } from '../words-sure.js';
-import { road, solve, verdict as wayVerdict, deliveryState } from './way.js';
+import { road, solve, verdict as wayVerdict, deliveryState, routeWord } from './way.js';
 import { breakdown } from '../delivery.js';
 import { mini } from '../shop-card.js';
 import { READY, product } from '../products.js';
@@ -69,7 +69,7 @@ function card(r) {
   if (r.old) lines.push(t('cmp_instead', { A: thing(r.old.kind) }));
   if (r.placed) { lines.push(leftText(r.hard)); if (r.walk !== null) lines.push(t('cmp_walk', { n: span(r.walk) })); if (crowd(r)) lines.unshift(crowd(r)); }
   const W = r.wayWord, turns = r.way.each, P = r.parts || breakdown(r.way, r.room, S.room), lbl = s => s === 'none' ? '–' : deliveryState(s);
-  const routeDetail = r.way.at >= 0 ? `${t('wa_v_openings')}: ${lbl(P.openings)} · ${t('wa_v_turns')}: ${lbl(P.turns)} · ${t('wa_v_continuous')}: ${P.continuousRoute === 'unsure' ? t('wa_v_unverified') : lbl(P.continuousRoute)}` : null;
+  const routeDetail = r.way.at >= 0 ? `${t('wa_v_openings')}: ${lbl(P.openings)} · ${t('wa_v_turns')}: ${lbl(P.turns)} · ${t('wa_v_continuous')}: ${routeWord(P.continuousRoute)}` : null;
   return h('li', { cls: 'cmp-card' + (on ? ' on' : '') }, h('button', { type: 'button', cls: 'cmp-top', 'aria-pressed': String(on), on: { click: () => { sel = p.id; draw(false); } } }, h('b', null, p.name), h('small', null, [p.maker, p.dims.map(exact).join(' × ') + ' ' + t('cm')].filter(Boolean).join(' · '))),
     h('div', { cls: 'cmp-chips' }, chip(r.room, t('cmp_room') + ': ' + word(r.room)), chip(turns ? 'unsure' : r.way.state, t('cmp_way') + ': ' + (turns ? t('su_each') : r.way.state === 'none' ? t('wa_none') : W.word))),
     ...lines.map(s => h('p', null, s)), routeDetail ? h('p', { cls: 'cmp-src' }, routeDetail) : null, ...r.asks.map(what => h('p', { cls: 'cmp-ask' }, icon('ruler'), t('cmp_why_open', { what }))), h('p', { cls: 'cmp-src' }, r.boxed ? t('cmp_boxes', { l: p.cartons.map(b => b.map(exact).join('×')).join(', ') }) : t('cmp_noBox')), h('p', { cls: 'cmp-src' }, source(p) + ' ', p.url ? h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, t('cmp_page')) : null),

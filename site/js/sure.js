@@ -5,7 +5,7 @@
 import { walls, bounds, turn } from './geom.js';
 import { OPEN } from './catalog.js';
 import { gaps } from './fit.js';
-import { headroom, doorCheck } from './clearance.js';
+import { headroom, doorCheck, roofKnown } from './clearance.js';
 
 /* the order is part of the link format: only ever add at the end */
 export const SOURCES = ['guess', 'photo', 'cal', 'track', 'depth', 'lidar', 'typed', 'tape', 'shop'];
@@ -45,8 +45,8 @@ export function provenance(room) {
   const g = room?.guess || {};
   if (g.draft) return 'no_geometry';
   if (g.illustrative) return 'illustrative';
+  if (walls(room.poly).some((_, i) => wallM(room, i).gone)) return 'no_geometry';
   const w = roomWorst(room);
-  if (w.gone) return 'no_geometry';
   if (w.s === 'tape' && w.ok) return 'measured';
   if (w.s === 'typed' || w.s === 'shop') return 'entered';
   if (w.s === 'lidar' || w.s === 'depth' || w.s === 'track' || w.s === 'cal') return 'calibrated_estimate';
@@ -68,7 +68,9 @@ export function list(room) {
 /* the least certain of the lengths of the room, for one word about the whole */
 const WORST = ['guess', 'photo', 'cal', 'track', 'depth', 'lidar', 'typed', 'shop', 'tape'];
 export const worst = L => L.reduce((a, b) => WORST.indexOf(b.s) < WORST.indexOf(a.s) ? b : a);
-export const roomWorst = room => { const ws = walls(room.poly); return worst([...ws.map((w, i) => wallM(room, i, ws)), heightM(room)]); };
+export const roomWorst = room => worst([wallsWorst(room), heightM(room)]);
+/* the walls alone: an unmeasured ceiling says nothing about them */
+export const wallsWorst = room => { const ws = walls(room.poly); return worst(ws.map((w, i) => wallM(room, i, ws))); };
 
 /* ---------- writing ---------- */
 /* the same room with a note of where its new lengths come from; walls that kept their length keep their history */
@@ -81,7 +83,7 @@ export const note = (thing, k, s = 'typed', o) => { thing.sure = { ...(thing.sur
 export function judge({ slack, e, need = 0, soft: s }) { if (slack + e < -0.05) return 'no'; if (slack - e >= need - 0.05) return s ? 'unsure' : 'fits'; return s ? 'unsure' : 'tight'; }
 export const RANK = { fits: 0, tight: 1, unsure: 2, no: 3 };
 /* of all that takes part, the one length worth measuring: the one that may be off most. Nothing, if no measurement could change the answer */
-export function askFor(c) { const L = c.parts.filter(p => p.m.e >= 0.5 || soft(p.m)); if (!L.length) return null; const state = judge(c); if (state === 'fits' || state === 'no') return null; if (!c.soft && c.slack - c.e >= 0 && c.slack + c.e < c.need) return null; return L.sort((a, b) => soft(b.m) - soft(a.m) || b.m.e - a.m.e)[0]; }
+export function askFor(c) { if (c.open) return c.parts[0]; const L = c.parts.filter(p => p.m.e >= 0.5 || soft(p.m)); if (!L.length) return null; const state = judge(c); if (state === 'fits' || state === 'no') return null; if (!c.soft && c.slack - c.e >= 0 && c.slack + c.e < c.need) return null; return L.sort((a, b) => soft(b.m) - soft(a.m) || b.m.e - a.m.e)[0]; }
 const check = (axis, slack, need, parts) => { const c = { axis, slack: r1(slack), need, parts, e: r1(parts.reduce((s, p) => s + p.m.e, 0)), soft: parts.some(p => soft(p.m)) }; return { ...c, state: judge(c), low: r1(slack - c.e), high: r1(slack + c.e) }; };
 
 /* the doubt of the room along the page (0) or up the page (1), from the walls that run that way */
@@ -105,7 +107,7 @@ export function spot(room, it) {
     out.push(isDraft ? { ...res, soft: true, state: 'unsure' } : ungrounded && res.state !== 'no' ? { ...res, soft: true, state: 'unsure' } : res);
   }
   /* a ceiling that even its lowest guess leaves far above the piece is no question worth asking */
-  const H = headroom(room, it), up = check('up', H.gap, 3, [{ what: 'height', m: heightM(room) }, { what: 'item', id: it.id, kind: it.kind, key: 'h', m: itemM(it, 'h') }]); /* with a ceiling that nobody measured: far more than enough is enough, and too tall is too tall until somebody measures */ out.push(isDraft ? { ...up, soft: true, state: 'unsure' } : !ungrounded && up.state === 'unsure' && up.low > 30 ? { ...up, soft: false, state: 'fits' } : up.soft && up.slack < -0.05 ? { ...up, state: 'no' } : ungrounded && up.state !== 'no' ? { ...up, soft: true, state: 'unsure' } : up); return out;
+  const H = headroom(room, it), up = check('up', H.gap, 3, [{ what: 'height', m: heightM(room) }, { what: 'item', id: it.id, kind: it.kind, key: 'h', m: itemM(it, 'h') }]); /* with a ceiling that nobody measured: far more than enough is enough, and nothing is too tall for it */ out.push(isDraft ? { ...up, soft: true, state: 'unsure' } : !roofKnown(room) && up.low <= 30 ? { ...up, soft: true, state: 'unsure', open: true } : !ungrounded && up.state === 'unsure' && up.low > 30 ? { ...up, soft: false, state: 'fits' } : up.soft && up.slack < -0.05 ? { ...up, state: 'no' } : ungrounded && up.state !== 'no' ? { ...up, soft: true, state: 'unsure' } : up); return out;
 }
 /* the axis that decides */
 export const hardest = L => L.slice().sort((a, b) => RANK[b.state] - RANK[a.state] || a.low - b.low)[0] || null;

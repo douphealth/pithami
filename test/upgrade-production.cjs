@@ -65,7 +65,7 @@ async function test(){
       const a=pithami.app,{make}=await import('/js/fit.js'),r=a.S.room;
       const {flush}=await import('/js/store.js'),{road}=await import('/js/screens/way.js');
       r.name='Δωμάτιο upgrade';r.h=220;
-      r.guess.size=false;r.guess.door=false;
+      r.guess.size=false;r.guess.door=false;r.guess.height=false;
       Object.assign(r.openings[0],{w:80,h:150});
       const w=make('wardrobe',{w:110,d:50,h:240,x:200,y:130});
       r.items=[w];a.S.sel=w.id;
@@ -94,7 +94,7 @@ async function test(){
       assert.deepEqual(actual,[oldRoom.id,'Δωμάτιο upgrade',220,oldRoom.item,240,80,150,[candidate]]);
       assert(cachedCount>=shellCount,'atomic core shell cached: '+cachedCount+' >= '+shellCount);
       await page.waitForFunction(()=>document.querySelector('#sub').textContent.includes('Too tall by 20 cm'));
-      assert.match(await page.locator('#live').textContent(),/Too tall by 20 cm.*Estimated/);
+      assert.match(await page.locator('#live').textContent(),/Too tall by 20 cm/);
       assert.equal(await page.locator('#start').count(),0);
     };
     await validate(p);

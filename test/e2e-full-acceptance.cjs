@@ -3,7 +3,7 @@
    - P0.1: Draft room consistency across Materials, Shop, Compare, Print, Report PDF/HTML, JSON, Filename + recovery via valid manual calibration
    - P0.2: Quick Fit diagonal rotation recalculation, unit conversion (cm/m/in), narrow clearance, 2D planner rotation recalculation + undo, obstruction collision, 3D parity
    - P0.3: Real Floor Plan trace screen -> Door editing panel unknown-height warning -> confirm measured 80x185 door -> Delivery rejection (~5 cm) -> Report PDF/HTML (before: ?, after: 185)
-   - P0.4: Genuine 2-tab visible conflict toast -> click Review -> click Keep both UI button; visibilitychange/pagehide flush; QuotaExceededError -> #r= recovery; JSON export/import; undo across reload
+   - P0.4: Genuine 2-tab visible conflict toast -> click Review -> click Keep both UI button; visibilitychange/pagehide flush; QuotaExceededError -> the room stays out of the address and comes back after a reload; JSON export/import; undo across reload
    - P0.6: All 4 delivery scenarios (fits room/blocked door, independent pass/unverified continuous, carton vs assembled, independent route override + Use room door reset button)
    - P0.7: Full real-browser + real Cloudflare functions/api/* + real SQLite + mock Stripe funnel (unavailable fail-closed, corrupt offer, checkout -> cancel retaining room, signed webhook, duplicate/out-of-order, recovery code, refund revocation, consent/event counting)
    - P1.1: A4 & US Letter PDF /MediaBox + tagged Unicode extraction, HTML print-media check, mobile navigator.share success/abort/fallback, CDP Accessibility Tree audit
@@ -432,7 +432,7 @@ async function main() {
       const widths = await p2.evaluate(() => pithami.app.S.rooms.map(r => r.poly[1][0]).sort((a, b) => a - b));
       assert.deepEqual(widths, [320, 360, 400], 'UI conflict resolution + visibilitychange/pagehide retained all 3 rooms');
 
-      // QuotaExceededError storage failure -> URL #r= fallback -> fresh tab restores room!
+      // QuotaExceededError storage failure -> the room stays on this tab, never in the address, and a reload brings it back
       const fallbackUrl = await p2.evaluate(async () => {
         const { setSize } = await import('/js/fit.js'), { S, put } = await import('/js/store.js');
         const orig = Storage.prototype.setItem;
@@ -444,11 +444,14 @@ async function main() {
         } finally { Storage.prototype.setItem = orig; }
       });
       assert.equal(fallbackUrl.full, true, 'QuotaExceededError flagged S.full');
-      assert(fallbackUrl.href.includes('#r=2'), 'QuotaExceededError preserved room in URL hash');
+      assert(!fallbackUrl.href.includes('r='), 'the room does not go into the address by itself');
+      await p2.reload(); await p2.waitForFunction(() => window.pithami?.ready);
+      assert(await p2.evaluate(() => pithami.app.S.rooms.some(r => r.id === 'cB' && r.poly[1][0] === 455)), 'the unsaved room is back after a reload');
+      const sent = await p2.evaluate(async () => { const { pack } = await import('/js/share-code.js'); return location.origin + location.pathname + '#r=' + pack(pithami.app.S.rooms.find(r => r.id === 'cB')); });
 
       // Fresh context loads #r=... URL + verifies JSON export/import & undo across reload
       const p3 = await newPage();
-      await p3.goto(fallbackUrl.href);
+      await p3.goto(sent);
       await p3.waitForFunction(() => window.pithami?.ready && pithami.app.S.room.poly[1][0] === 455);
       // Edit + undo survives reload
       await p3.evaluate(async () => {
@@ -462,7 +465,7 @@ async function main() {
       assert.equal(await p3.evaluate(() => pithami.app.S.room.poly[1][0]), 455, 'undo survived page reload');
       await p3.context().close();
       await ctx.close();
-      console.log('PASS ACCEPT P0.4: 2-tab visible conflict UI -> Keep both, visibilitychange/pagehide, QuotaExceededError #r= fallback, undo across reload');
+      console.log('PASS ACCEPT P0.4: 2-tab visible conflict UI -> Keep both, visibilitychange/pagehide, full storage, undo across reload');
     }
 
     /* ==================== 5. P0.6: All 4 delivery scenarios + explicit route override UI reset ==================== */

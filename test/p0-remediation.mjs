@@ -281,6 +281,23 @@ const ROOT = path.dirname(HERE);
   assert.equal(stat.status, 'UNVERIFIED', 'must stay UNVERIFIED below 12 rooms');
   assert.equal(stat.falsePositiveFits.count, 0);
   assert(stat.abstentionRate > 0.3 && stat.errorsCm.length.p50 === 3 && stat.repeatabilityCm.length.sdCm > 0);
+  assert(stat.missing.length >= 4);
+  // A set that is large enough but wrong or incomplete must never qualify; only a complete and accurate one does
+  const set = (edit = t => t) => Array.from({ length: 20 }, (_, i) => {
+    const r = i < 12 ? i : Math.floor((i - 12) / 2), truth = { length: 400 + r, width: 300 + r, height: 260, doorW: 80, doorH: 203 };
+    return edit({ trialId: 't' + i, roomId: 'q' + r, deviceClass: 'ios_lidar_companion', method: 'lidar', abstained: false, truth, measured: Object.fromEntries(Object.entries(truth).map(([k, v]) => [k, v + (i % 3 - 1)])), verdictChecks: [{ actualClearanceCm: -12, predictedState: 'no' }, { actualClearanceCm: -2, predictedState: 'tight' }, { actualClearanceCm: 1, predictedState: 'tight' }] });
+  }), judge = edit => evaluateTrials(set(edit))['ios_lidar_companion::lidar'], keep = (t, o) => ({ ...t, ...o });
+  assert.deepEqual([judge().status, judge().missing], ['QUALIFIED', []]);
+  const bad = {
+    'errors of 200 cm': t => keep(t, { measured: { ...t.measured, length: t.truth.length + 200 } }),
+    'no door height': t => keep(t, { measured: { ...t.measured, doorH: undefined } }),
+    'nothing that does not fit': t => keep(t, { verdictChecks: [{ actualClearanceCm: 1, predictedState: 'fits' }] }),
+    'only two repeats': t => +t.trialId.slice(1) > 15 ? keep(t, { abstained: true }) : t,
+    'one wrong yes': t => t.trialId === 't3' ? keep(t, { verdictChecks: [...t.verdictChecks, { actualClearanceCm: -1, predictedState: 'fits' }] }) : t,
+    'made up': t => keep(t, { synthetic: true }),
+    'unknown method': t => keep(t, { method: 'guessing' })
+  };
+  for (const [why, edit] of Object.entries(bad)) { const out = Object.values(evaluateTrials(set(edit)))[0]; assert.equal(out.status, 'UNVERIFIED', why); assert(out.missing.length, why); }
   console.log('PASS P0.5 RoomPlan opening-edge honesty & empirical benchmark evaluator');
 }
 

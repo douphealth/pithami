@@ -99,6 +99,8 @@ export function scaleOf(D) {
 }
 /* what the second length would be by the first one, and how far that is from what the person typed */
 export function compare(D) { const p = D.first, q = D.second; if (!p || !q || !p.cm || !q.cm) return null; const by = long(q) * p.cm / long(p), cm = Math.abs(by - q.cm), part = cm / q.cm; return { by, cm, part, level: part <= 0.015 || cm < 2.5 ? 0 : part <= 0.045 ? 1 : 2 }; }
+/* two lengths that contradict each other: until one is measured again or set aside by the person, no room comes out of this picture */
+export const clash = D => { const c = D && compare(D); return !!c && c.level === 2; };
 export const spanCm = (s, k) => Math.hypot((s.b[0] - s.a[0]) * k.sx, (s.b[1] - s.a[1]) * k.sy);
 export const polyCm = (p, k) => p.map(q => [q[0] * k.sx, q[1] * k.sy]);
 
@@ -111,7 +113,7 @@ export function guessTypes(rooms, k) {
 /* ================= normal rooms of the app ================= */
 /* D.rooms with their names → rooms that know their place in the same home: home = which home, place = where their own 0, 0 lies in it, in cm */
 export function toRooms(D, nameFor, id) {
-  const k = scaleOf(D), R = D.rooms.filter(r => fair(r.poly)); if (!k || !R.length) return []; const C = R.map(r => clockwise(polyCm(r.poly, k)).map(p => p.map(Math.round))), all = C.map(bounds), ox = Math.min(...all.map(b => b[0])), oy = Math.min(...all.map(b => b[1])), count = {}, used = {}, now = Date.now(), calibrated = !!(D.first && !D.first.about), wallSrc = calibrated ? 'cal' : 'guess'; for (const r of R) if (!r.name) count[r.type] = (count[r.type] || 0) + 1;
+  const k = scaleOf(D), R = D.rooms.filter(r => fair(r.poly)); if (!k || !R.length || clash(D)) return []; const C = R.map(r => clockwise(polyCm(r.poly, k)).map(p => p.map(Math.round))), all = C.map(bounds), ox = Math.min(...all.map(b => b[0])), oy = Math.min(...all.map(b => b[1])), count = {}, used = {}, now = Date.now(), calibrated = !!(D.first && !D.first.about), wallSrc = calibrated ? 'cal' : 'guess'; for (const r of R) if (!r.name) count[r.type] = (count[r.type] || 0) + 1;
   return R.map((r, i) => {
     const b = all[i], poly = C[i].map(p => [p[0] - b[0], p[1] - b[1]]), n = poly.length, flip = turnOf(r.poly) < 0, wall = j => { const a = poly[j], c = poly[(j + 1) % n]; return Math.hypot(c[0] - a[0], c[1] - a[1]); }, openings = [], usedIds = new Set();
     const traced = Array.isArray(r.doors) ? r.doors : [];

@@ -201,7 +201,7 @@ async function reports(p) {
     const {solve,road}=await import('/js/screens/way.js');
     const card=await import('/js/shop-card.js'), print=await import('/js/print.js');
     const {firstRoom,make}=await import('/js/fit.js');
-    const a=pithami.app,r=firstRoom(720,550);r.h=220;
+    const a=pithami.app,r=firstRoom(720,550);r.h=220;r.guess.height=false; /* typed: only then is a piece too tall */
     r.items=Array.from({length:17},(_,i)=>make('wardrobe',{w:90+i,d:50,h:i===16?240:180,x:90+130*(i%5),y:65+115*Math.floor(i/5)}));
     a.use(r);
     const w=road();w.list=Array.from({length:13},(_,i)=>({kind:'door',w:i===11?72:120,h:i===11?150:230,set:{w:1,h:1}}));

@@ -9,6 +9,9 @@ const W = {
   ceiling: ['Ύψος οροφής', 'Ceiling height'],
   tooTall: ['Ξεπερνά την οροφή κατά {n} εκ.', 'Too tall by {n} cm'],
   closeTop: ['Μένουν {n} εκ. ως την οροφή. Έλεγξε τη συναρμολόγηση.', '{n} cm to ceiling. Check assembly space.'],
+  roofNone: ['δεν έχει μετρηθεί', 'not measured'],
+  roofAsk: ['Μέτρησε το ύψος ως το ταβάνι. Αυτό έχει ύψος {n} εκ.', 'Measure the ceiling height. This is {n} cm tall.'],
+  roofFloor: ['Χωράει στο δάπεδο. Το ταβάνι δεν έχει μετρηθεί.', 'It fits on the floor. The ceiling has not been measured.'],
   estimated: ['Εκτίμηση', 'Estimated'],
   calEstimate: ['Εκτίμηση με αναφορά', 'Estimated (calibrated)'],
   draftStatus: ['Πρόχειρο (χωρίς τοίχους)', 'Incomplete draft (no walls)'],
@@ -125,7 +128,7 @@ const W = {
   wa_way: ['Μπαίνει στο σπίτι;', 'Will it fit through?'], wa_shop: ['Κάρτα για το μαγαζί', 'Card for the shop'], wa_mat: ['Πόσα υλικά θέλω;', 'How much do I need?'], wa_seeWay: ['Δες πώς', 'See how'],
   myRooms: ['Τα δωμάτιά μου', 'My rooms'], lineDraw: ['Γραμμικό σχέδιο', 'Line drawing'], newPhoto: ['Από φωτογραφία', 'From a photo'], newRoom: ['Νέο δωμάτιο', 'New room'], sendPic: ['Στείλε εικόνα', 'Send picture'], sendRoom: ['Στείλε το δωμάτιο', 'Send the room'], print: ['Τύπωσέ το σε κλίμακα', 'Print to scale'], look: ['Χρώματα', 'Colours'], shape: ['Σχήμα δωματίου', 'Room shape'], size: ['Μέγεθος δωματίου', 'Room size'], doors: ['Πόρτα', 'Door'], windowsToo: ['Παράθυρα', 'Windows'], view3d: ['Δες το σε 3D', 'See it in 3D'], view2d: ['Σχέδιο', 'Plan'], inPhoto: ['Στη δική σου φωτογραφία', 'In your own photo'], language: ['Γλώσσα', 'Language'],
   roomName: ['Όνομα', 'Name'], rename: ['Άλλαξε όνομα', 'Rename'], deleteRoom: ['Σβήσε το δωμάτιο', 'Delete the room'], deleted: ['Το «{name}» σβήστηκε', '“{name}” was deleted'], bringBack: ['Φέρ’ το πίσω', 'Bring it back'], aRoom: ['Δωμάτιο {n}', 'Room {n}'], openNow: ['Ανοιχτό τώρα', 'Open now'],
-  keptHere: ['Τα δωμάτιά σου μένουν μόνο σε αυτή τη συσκευή.', 'Your rooms stay on this device only.'], keptApple: ['Το iPhone τα σβήνει αν δεν ανοίξεις την Πιθαμή για 7 μέρες. Στείλε το δωμάτιο στον εαυτό σου, ή βάλε την Πιθαμή στην αρχική οθόνη.', 'The iPhone may erase them after 7 days without a visit. Send the room to yourself, or add Pithami to the home screen.'], notKept: ['Αυτός ο browser δεν κρατάει το δωμάτιο όταν κλείσει. Στείλ’ το στον εαυτό σου.', 'This browser forgets the room when it closes. Send it to yourself.'], full: ['Δεν έχει χώρο για αποθήκευση. Στείλε το δωμάτιο στον εαυτό σου.', 'There is no space to save. Send the room to yourself.'],
+  keptHere: ['Τα δωμάτιά σου μένουν μόνο σε αυτή τη συσκευή.', 'Your rooms stay on this device only.'], keptApple: ['Το iPhone τα σβήνει αν δεν ανοίξεις την Πιθαμή για 7 μέρες. Στείλε το δωμάτιο στον εαυτό σου, ή βάλε την Πιθαμή στην αρχική οθόνη.', 'The iPhone may erase them after 7 days without a visit. Send the room to yourself, or add Pithami to the home screen.'], notKept: ['Δεν αποθηκεύεται σε αυτόν τον browser. Κατέβασε αντίγραφο πριν τον κλείσεις.', 'Not saved: this browser keeps nothing. Download a copy before you close it.'], full: ['Δεν αποθηκεύτηκε: ο χώρος είναι γεμάτος. Κατέβασε αντίγραφο.', 'Not saved: storage is full. Download a copy.'], saveCopy: ['Κατέβασε αντίγραφο', 'Download a copy'], lostRoom: ['«{name}»: διαγράφηκε σε άλλη καρτέλα. Οι τελευταίες αλλαγές σου εδώ δεν αποθηκεύτηκαν.', '“{name}” was deleted in another tab. Your last changes here were not saved.'], lostKeep: ['Κράτα το ως νέο αντίγραφο', 'Keep it as a new copy'],
   gotRoom: ['Σου έστειλαν ένα δωμάτιο', 'Someone sent you a room'], badLink: ['Ο σύνδεσμος δεν ανοίγει. Ζήτα να σου τον ξαναστείλουν.', 'This link does not open. Ask for it again.'],
 
   // share
@@ -163,7 +166,7 @@ const INCH = {
   boxHint: ['Βάλε τις εξωτερικές διαστάσεις κάθε κιβωτίου σε ίντσες από τον προμηθευτή. Ο έλεγχος δωματίου αφορά το συναρμολογημένο έπιπλο.', 'Use the supplier’s outside dimensions in inches for each carton. Room fit uses the assembled piece.'], boxError: ['Συμπλήρωσε όλες τις διαστάσεις με θετικούς αριθμούς έως 787 ίντσες.', 'Enter every dimension from 0.4 to 787 inches.'], cmp_bad: ['Συμπλήρωσε όνομα και τρεις διαστάσεις σε ίντσες.', 'Enter a name and three sizes in inches.'],
   pc_doorHow: ['Οι ανοιγόμενες θέλουν 30″ μπροστά, οι συρόμενες 24″.', 'Hinged doors need 30″ in front, sliding ones 24″.'], b_noneMore: ['Δοκίμασα τα έπιπλά σου και αλλιώς. Καμία άλλη θέση δεν δίνει 4″ περισσότερα στο πιο στενό σημείο.', 'I tried your pieces in other places. None gives 4″ more at the tightest point.'],
   wa_h_packHow: ['Μένει ½″ γύρω αντί για {n} εκ.', '½″ stays free all round instead of {n} cm.'], wa_h_leafHow: ['Βγαλμένο από τους μεντεσέδες, κερδίζεις περίπου 1½″.', 'Lifted off its hinges, that wins about 1½″.'], wa_limit2: ['Το έπιπλο λογαριάζεται σαν κουτί. Ένας μαλακός καναπές υποχωρεί περίπου 1″, κι όποιος έχει κεκλιμένη πλάτη περνά πιο εύκολα.', 'The piece is counted as a box. A soft sofa gives way about 1″, one with a sloping back passes more easily.'], wa_airHint: ['Τόσο μένει ελεύθερο σε κάθε πλευρά.', 'This much stays free on every side.'], wa_p_north: ['Οι αριθμοί στους τοίχους είναι πόδια και ίντσες, από γωνία σε γωνία.', 'The numbers on the walls are feet and inches, from corner to corner.']
-}, MARGIN = /^(su_plusminus|su_boxOff|marginError|cmp_box)$/, MORE = /^(tooTall|wa_stuck|wa_need\w*|l_lack[WD]?|w_overlap|w_overlapWall|w_outside|least)$/, LESS = /^(largest|most|l_pass|l_passOnly|closeTop|wa_left|wa_least|wa_lots|w_pass|w_passTo|w_front|w_frontSit|w_bed|k_pass\w*)$/;
+}, MARGIN = /^(su_plusminus|su_boxOff|marginError|cmp_box)$/, MORE = /^(tooTall|roofAsk|wa_stuck|wa_need\w*|l_lack[WD]?|w_overlap|w_overlapWall|w_outside|least)$/, LESS = /^(largest|most|l_pass|l_passOnly|closeTop|wa_left|wa_least|wa_lots|w_pass|w_passTo|w_front|w_frontSit|w_bed|k_pass\w*)$/;
 /* what stands before one of these is not a length in centimetres */
 const OTHER = /\{(\w+)\}(?=%| ?(?:m²|τ\.μ\.|mm\b|χιλ|m\b|μ\.|fullness|σούρα|widths|φάρδη))/g;
 export function t(key, v) {
@@ -172,6 +175,7 @@ export function t(key, v) {
   if (ft && MARGIN.test(key)) s = s.replace(/\((?:cm|εκ\.)\)/, '(' + t('cm') + ')');
   const feet = v && ft && /\} (cm\b|εκ\.)/.test(s), other = feet ? new Set([...s.matchAll(OTHER)].map(m => m[1])) : null;
   if (v) s = s.replace(/\{(\w+)\}/g, (m, k) => v[k] === undefined ? '' : feet && !other.has(k) && /^\d+(\.\d+)?$/.test(v[k]) ? short(+v[k], k === 'have' || k === 'm' || LESS.test(key) ? Math.floor : k === 'need' || MORE.test(key) ? Math.ceil : Math.round) : v[k]);
+  if (v) s = s.replace(/(εκ|μ)\.\.(?!\.)/g, '$1.'); // a unit that ends with a full stop, at the end of a sentence
   if (feet) s = s.replace(/″ εκ\.$/, '″.').replace(/″ (cm\b|εκ\.)/g, '″');
   return s;
 }

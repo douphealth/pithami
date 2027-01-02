@@ -2,7 +2,7 @@ import { $, h, add, icon, btn, sheet, shut } from '../dom.js';
 import { t, lang, thing } from '../words.js';
 import { S, touched, openRoom, meta } from '../store.js';
 import { pack } from '../share-code.js';
-import { choices, limits, units, understand, readDims, preset, measure, place, adoptPose, asRoom } from '../quick-fit.js';
+import { choices, limits, units, understand, otherReading, readDims, preset, measure, place, adoptPose, asRoom } from '../quick-fit.js';
 import { inchNo, unit } from '../units.js';
 import { paintTrial } from '../quick-drawing.js';
 import { roads, shot, kept, units as applyPlannerUnit } from '../start-kit.js';
@@ -23,12 +23,15 @@ function recall() {
     const d = JSON.parse(localStorage.getItem(KEY)), p = d && d.p; if (!p || !choices.includes(p.kind) || !Object.hasOwn(units, d.u)) return null;
     for (const k in limits) { const v = p[k]; if (v == null && /h/i.test(k)) continue; if (!Number.isFinite(v) || v < limits[k][0] || v > limits[k][1]) return null; }
     if (![p.x, p.y, p.r].every(Number.isFinite)) return null;
-    return { u: d.u, p: { W: p.W, D: p.D, H: p.H ?? null, kind: p.kind, w: p.w, d: p.d, h: p.h ?? null, x: p.x, y: p.y, r: p.r, entered: true, custom: !!p.custom, autoAngle: !!p.autoAngle } };
+    return { u: d.u, sent: d.sent && typeof d.sent.id === 'string' && typeof d.sent.face === 'string' ? d.sent : null, p: { W: p.W, D: p.D, H: p.H ?? null, kind: p.kind, w: p.w, d: p.d, h: p.h ?? null, x: p.x, y: p.y, r: p.r, entered: true, custom: !!p.custom, autoAngle: !!p.autoAngle } };
   } catch { return null; }
 }
-const remember = () => { if (!trial.entered) return; try { localStorage.setItem(KEY, JSON.stringify({ u, p: trial })); } catch { } };
+const remember = () => { if (!trial.entered) return; try { localStorage.setItem(KEY, JSON.stringify({ u, p: trial, ...(sent ? { sent } : {}) })); } catch { } };
 const old = recall();
 let trial = old ? old.p : preset(), u = old ? old.u : 'cm', dispose;
+/* the room that the last check made, and the very numbers it was made from */
+let sent = old ? old.sent : null;
+const face = p => JSON.stringify(['W', 'D', 'H', 'kind', 'w', 'd', 'h', 'x', 'y', 'r', 'custom'].map(k => p[k] ?? null));
 /* until the person has typed a size, the example speaks the unit of this phone; in inches its sizes are round ones too */
 const half = v => Math.round(Math.round(v / 1.27) * 12.7) / 10;
 function sample(kind, room) {
@@ -61,11 +64,12 @@ export function tools(A) {
       ['furniture-fit','st_fit'],['door-clearance','st_way'],['room-planner','st_furnish'],
       ['paint-flooring','st_materials'],['floor-plan','st_trace'],['photo-estimate','photoGuide'],['room-scan','st_scan']
     ].map(([slug,label])=>h('a',{href:'/'+lang()+'/'+slug+'/'},t(label)))));
+  const away = h('div'); import('../install.js').then(m => away.append(m.offlineLine())).catch(() => {});
   sheet(t('moreTools'), [h('div',{cls:'q-stack'},
     btn(tr('Scan my room','Σκανάρισε το δωμάτιό μου'), () => A.go('capture'), 'soft q-full','camera'),
     btn(tr('Detailed room plan','Αναλυτική κάτοψη'), () => A.go('size'), 'soft q-full','plan'),
     btn(tr('Compare products','Σύγκρινε προϊόντα'), () => A.go('compare'), 'soft q-full','bag')),
-    roads(A,['scan']), guides, more, btn(tr('Install the app','Εγκατάσταση της εφαρμογής'), () => A.install(), 'text b-put', 'plus')
+    roads(A,['scan']), guides, more, btn(tr('Install the app','Εγκατάσταση της εφαρμογής'), () => A.install(), 'text b-put', 'plus'), away
   ]);
 }
 
@@ -90,7 +94,7 @@ function describe(m) {
 function measurements(onApply, first) {
   const draft = { ...trial };
   let unit = u;
-  const fields = {}, errors = h('p',{cls:'q-error',role:'alert',id:'q-error'});
+  const fields = {}, meant = {}, errors = h('p',{cls:'q-error',role:'alert',id:'q-error'}), ask = h('div',{cls:'row',id:'q-ask'});
   const factor = () => units[unit];
   const format = n => n == null ? '' : shown(n, unit);
   const keys = ['W','D','H','w','d','h'];
@@ -102,7 +106,7 @@ function measurements(onApply, first) {
       'aria-label':name(key)+' ('+unitName(unit)+')', 'aria-describedby':'q-error',
       placeholder:key.toLowerCase()==='h'?tr('Optional','Προαιρετικό'):null});
     field.addEventListener('focus',()=>field.select());
-    field.addEventListener('input',()=>{ field.removeAttribute('aria-invalid'); errors.textContent=''; });
+    field.addEventListener('input',()=>{ field.removeAttribute('aria-invalid'); errors.textContent=''; ask.replaceChildren(); });
     // 4,20 in a box of centimetres turns into 420 before the eyes of the person, never silently
     field.addEventListener('change',()=>{ const v=understand(field.value,key,unit), typed=Number(field.value.trim().replace(',','.'))*factor();
       if(v!=null && !Number.isNaN(v) && !(Math.abs(typed-v)<.06)) field.value=format(v); });
@@ -129,9 +133,17 @@ function measurements(onApply, first) {
         errors.textContent=name(k)+' · '+lo+'–'+hi+' '+unitName(unit);
         field.setAttribute('aria-invalid','true'); field.focus(); return false;
       }
+      // possible in the chosen unit, yet hardly meant: the person says which, nothing is turned around in silence
+      const other=meant[k] === field.value ? null : otherReading(field.value,k,unit);
+      if (other !== null) {
+        const typed=field.value, take=v=>()=>{ meant[k]=typed; field.value=format(v); if (v===value) meant[k]=field.value; ask.replaceChildren(); errors.textContent=''; apply(); };
+        errors.textContent=name(k)+': '+tr('which one do you mean?','ποιο εννοείς;');
+        ask.replaceChildren(...[value,other].map(v=>btn(format(v)+' '+unitName(unit),take(v),'soft')));
+        field.setAttribute('aria-invalid','true'); ask.firstChild.focus(); return false;
+      }
       draft[k]=value;
     }
-    errors.textContent='';
+    errors.textContent=''; ask.replaceChildren();
     return true;
   }
   function apply() {
@@ -158,7 +170,7 @@ function measurements(onApply, first) {
   const body = h('div',{cls:'q-edit'},opts,
     h('p',null,tr('Replace the examples with the clear room size and the widest points of your furniture.',
       'Βάλε τις καθαρές διαστάσεις του δωματίου και τις μέγιστες διαστάσεις του επίπλου.')),
-    group(room(),keys.slice(0,3)),group(thing(trial.kind),keys.slice(3)),errors,
+    group(room(),keys.slice(0,3)),group(thing(trial.kind),keys.slice(3)),errors,ask,
     btn(tr('Check these sizes','Έλεγχος διαστάσεων'), apply,'main q-full','check'));
   sheet(edit(),body);
   if (first) fields[first].focus();
@@ -175,20 +187,25 @@ function glyph(kind) {
   s.firstChild.setAttribute('d',paths[kind]); return s;
 }
 
+const timeless = q => JSON.parse(JSON.stringify(q, (k, v) => k === 't' ? undefined : v));
 /* next: 'answer', the plan; 'way', whether it comes through the door */
 function plan(A, next = 'answer') {
-  const r = asRoom(trial), had = S.rooms.find(q => q.items.length && pack(q) === pack(r));
+  /* the code of a room also carries when it was measured: two looks at the same numbers are a minute apart and still the same room */
+  const code = q => pack(timeless(q));
+  const r = asRoom(trial), had = S.rooms.find(q => sent && q.id === sent.id && sent.face === face(trial) && q.items.some(i => i.kind === trial.kind)) ||
+    S.rooms.find(q => q.items.length && code(q) === code(r));
   // A new planner follows the trial units. Leave an existing planner preference alone.
   if (!kept().unit && !S.rooms.some(touched)) {
     kept().unit = u === 'in' ? 'ft' : 'm';
     applyPlannerUnit();
   }
-  // The same check once more: the room it made before, if nothing was changed there.
-  if (had) { openRoom(had.id); S.sel = had.items[0].id; A.go(next); return; }
+  // The same check once more: the room it made before, with whatever was changed there since.
+  if (had) { sent = { id: had.id, face: face(trial) }; remember(); openRoom(had.id); S.sel = (had.items.find(i => i.kind === trial.kind) || had.items[0]).id; A.go(next); return; }
   // Reuse only the untouched shell. Never replace a measured room, even by accident.
   if (!touched(S.room)) r.id = S.room.id;
   A.use(r); openRoom(r.id); S.sel = r.items[0].id;
   meta().mine = 1; meta().real = true;
+  sent = { id: S.room.id, face: face(trial) }; remember();
   A.go(next);
 }
 

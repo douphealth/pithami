@@ -47,3 +47,9 @@ No price is decided yet. The price lives only in Stripe. The page and the server
 5. Refund in full. The report closes.
 6. Close the tab right after paying, open the site again, enter the code from the receipt.
 7. Repeat 1 on a phone.
+
+## While payments are off
+
+`site/_redirects` answers `/api/offer` with the file `site/api/offer.json`: `{"enabled":false}`, so the address says plainly that nothing is for sale. When `functions/` is deployed, its `api/offer` has to answer instead: remove that line then, and check the address after the release. `npm run test:live` runs after every release and fails if the offer is enabled; that check has to be changed on purpose, together with the owner's decision.
+
+The checkout asks first whether this device keeps the room and the recovery code. If it does not, no payment page is opened.
